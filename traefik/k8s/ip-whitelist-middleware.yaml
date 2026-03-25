@@ -1,9 +1,9 @@
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
-  name: ip-whitelist
+  name: ip-allowlist
   namespace: traefik
 spec:
-  ipWhiteList:
+  ipAllowList:
     sourceRange:
       - 172.16.0.0/22
