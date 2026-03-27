@@ -5,6 +5,24 @@
     dest: /tmp/vaultwarden-config/
     mode: '0644'
 
+- name: Template Vaultwarden filen-auth secret
+  template:
+    src: secret-filen-auth.yaml.j2
+    dest: /tmp/vaultwarden-config/secret-filen-auth.yaml
+    mode: '0600'
+
+- name: Template Vaultwarden gotify-backup-alert secret
+  template:
+    src: secret-gotify-backup-alert.yaml.j2
+    dest: /tmp/vaultwarden-config/secret-gotify-backup-alert.yaml
+    mode: '0600'
+
+- name: Template Vaultwarden ghcr-creds secret
+  template:
+    src: secret-ghcr-creds.yaml.j2
+    dest: /tmp/vaultwarden-config/secret-ghcr-creds.yaml
+    mode: '0600'
+
 - name: Apply Vaultwarden namespace
   command:
     cmd: kubectl apply -f /tmp/vaultwarden-config/namespace.yaml
@@ -16,6 +34,24 @@
     cmd: kubectl apply -f /tmp/vaultwarden-config/pvc.yaml
   register: vaultwarden_pvc
   changed_when: "'created' in vaultwarden_pvc.stdout or 'configured' in vaultwarden_pvc.stdout"
+
+- name: Apply Vaultwarden filen-auth secret
+  command:
+    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-filen-auth.yaml
+  register: vaultwarden_filen_secret
+  changed_when: "'created' in vaultwarden_filen_secret.stdout or 'configured' in vaultwarden_filen_secret.stdout"
+
+- name: Apply Vaultwarden gotify-backup-alert secret
+  command:
+    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-gotify-backup-alert.yaml
+  register: vaultwarden_gotify_secret
+  changed_when: "'created' in vaultwarden_gotify_secret.stdout or 'configured' in vaultwarden_gotify_secret.stdout"
+
+- name: Apply Vaultwarden ghcr-creds secret
+  command:
+    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-ghcr-creds.yaml
+  register: vaultwarden_ghcr_secret
+  changed_when: "'created' in vaultwarden_ghcr_secret.stdout or 'configured' in vaultwarden_ghcr_secret.stdout"
 
 - name: Apply Vaultwarden deployment
   command:
@@ -40,6 +76,12 @@
     cmd: kubectl apply -f /tmp/vaultwarden-config/ingress.yaml
   register: vaultwarden_ingress
   changed_when: "'created' in vaultwarden_ingress.stdout or 'configured' in vaultwarden_ingress.stdout"
+
+- name: Apply Vaultwarden backup CronJob
+  command:
+    cmd: kubectl apply -f /tmp/vaultwarden-config/backup-cronjob.yaml
+  register: vaultwarden_backup
+  changed_when: "'created' in vaultwarden_backup.stdout or 'configured' in vaultwarden_backup.stdout"
 
 - name: Wait for Vaultwarden to be ready
   command:
