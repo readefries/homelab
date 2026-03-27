@@ -9,7 +9,7 @@ esp8266:
 # with values for your WiFi.
 wifi:
   ssid: xs4some.local
-  password: 56RZnI4NwAOqUIQX
+  password: !secret wifi_password
 
 # Enable logging.
 logger:

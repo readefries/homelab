@@ -1,0 +1,50 @@
+---
+# Flash the doorbell ESPHome config via OTA.
+# Renders doorbell.yaml.j2 from vault secrets, then compiles and flashes.
+#
+# Usage:
+#   ansible-playbook flash-doorbell.yaml
+#
+# The doorbell must be reachable on the network (OTA update).
+# First-time flash must be done via USB with the rendered config.
+
+- name: Flash doorbell via ESPHome OTA
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    esphome_config_template: "{{ playbook_dir }}/../../doorbell.yaml.j2"
+    esphome_rendered: "/tmp/doorbell-rendered.yaml"
+
+  tasks:
+    - name: Render doorbell config from vault
+      template:
+        src: "{{ esphome_config_template }}"
+        dest: "{{ esphome_rendered }}"
+        mode: '0600'
+
+    - name: Flash doorbell via OTA
+      command:
+        cmd: /home/vscode/.local/bin/esphome run "{{ esphome_rendered }}" --no-logs --device 172.16.0.74
+      register: flash_result
+      changed_when: true
+      failed_when: false
+
+    - name: Show firmware path for USB flash if OTA failed
+      debug:
+        msg: >
+          OTA failed (device likely offline or on old WiFi).
+          Flash manually via USB: esphome upload --file
+          {{ esphome_rendered | regex_replace('/tmp/doorbell-rendered.yaml', '') }}
+          .esphome/build/doorbell/.pioenvs/doorbell/firmware.bin
+      when: flash_result.rc != 0
+
+    - name: Clean up rendered config
+      file:
+        path: "{{ esphome_rendered }}"
+        state: absent
+
+    - name: Flash output
+      debug:
+        msg: "{{ flash_result.stdout_lines }}"
