@@ -44,3 +44,21 @@
   until: dns_wait.rc == 0
   retries: 5
   delay: 5
+
+- name: Apply DoH ingress routes
+  command:
+    cmd: kubectl apply -f /tmp/dns-config/doh-ingress.yaml
+  register: dns_doh
+  changed_when: "'created' in dns_doh.stdout or 'configured' in dns_doh.stdout"
+
+- name: Apply DoT ingress routes
+  command:
+    cmd: kubectl apply -f /tmp/dns-config/dot-ingress.yaml
+  register: dns_dot
+  changed_when: "'created' in dns_dot.stdout or 'configured' in dns_dot.stdout"
+
+- name: Apply DNS cert-sync CronJob
+  command:
+    cmd: kubectl apply -f /tmp/dns-config/cert-sync.yaml
+  register: dns_certsync
+  changed_when: "'created' in dns_certsync.stdout or 'configured' in dns_certsync.stdout"

@@ -12,7 +12,7 @@ spec:
       middlewares:
         - name: ip-allowlist
       services:
-        - name: traefik-dashboard
-          port: 8080
+        - name: api@internal
+          kind: TraefikService
   tls:
     certResolver: letsencrypt

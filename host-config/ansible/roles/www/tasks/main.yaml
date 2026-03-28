@@ -1,0 +1,28 @@
+---
+- name: Copy www manifests
+  copy:
+    src: "{{ playbook_dir }}/../../www/k8s/"
+    dest: /tmp/www-config/
+    mode: '0644'
+
+- name: Apply www deployment and service
+  command:
+    cmd: kubectl apply -f /tmp/www-config/deployment.yaml
+  register: www_deploy
+  changed_when: "'created' in www_deploy.stdout or 'configured' in www_deploy.stdout"
+
+- name: Apply www IngressRoutes
+  command:
+    cmd: kubectl apply -f /tmp/www-config/ingress.yaml
+  register: www_ingress
+  changed_when: "'created' in www_ingress.stdout or 'configured' in www_ingress.stdout"
+
+- name: Wait for website to be ready
+  command:
+    cmd: kubectl wait --namespace default --for=condition=ready pod --selector=app=website --timeout=120s
+  register: www_wait
+  changed_when: false
+  failed_when: false
+  until: www_wait.rc == 0
+  retries: 5
+  delay: 5

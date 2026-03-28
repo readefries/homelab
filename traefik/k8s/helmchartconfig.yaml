@@ -12,6 +12,8 @@ spec:
       ipFamilies:
         - IPv4
         - IPv6
+      spec:
+        externalTrafficPolicy: Local
 
     persistence:
       enabled: true
@@ -19,27 +21,37 @@ spec:
       size: 128Mi
       path: /data
 
-    env:
-      - name: CLOUDNS_SUB_AUTH_ID
-        valueFrom:
-          secretKeyRef:
-            name: traefik-acme-cloudns
-            key: subauth-id
-      - name: CLOUDNS_AUTH_PASSWORD
-        valueFrom:
-          secretKeyRef:
-            name: traefik-acme-cloudns
-            key: auth-password
+
+    ports:
+      dot:
+        port: 853
+        expose:
+          default: true
+        exposedPort: 853
+        protocol: TCP
+      dot-kids:
+        port: 8530
+        expose:
+          default: true
+        exposedPort: 8530
+        protocol: TCP
 
     certificatesResolvers:
       letsencrypt:
         acme:
           email: readefries@xs4some.nl
           storage: /data/acme.json
-          dnsChallenge:
-            provider: cloudns
-            delayBeforeCheck: 180
-            resolvers:
-              - "86.54.11.100:53"
-              - "9.9.9.9:53"
-            disablePropagationCheck: false
+          httpChallenge:
+            entryPoint: web
+
+    # The node's /etc/resolv.conf has 'search xs4some.nl' and ndots:5.
+    # xs4some.nl has a wildcard DNS record (*.xs4some.nl → 86.83.157.220),
+    # so any external hostname with <5 dots gets xs4some.nl appended first
+    # and resolves to the homelab's public IP (which port-forwards to Traefik).
+    # Setting ndots:2 means hostnames with 2+ dots are tried absolute-first,
+    # so api.cloudns.net and acme-v02.api.letsencrypt.org resolve correctly.
+    deployment:
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
