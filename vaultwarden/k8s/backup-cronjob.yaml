@@ -15,12 +15,11 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          # If your GHCR image is private, add the imagePullSecrets entry below
           imagePullSecrets:
-          - name: ghcr-creds
+          - name: codeberg-creds
           containers:
           - name: backup
-            image: ghcr.io/readefries/backup-runner-filen:latest
+            image: codeberg.org/readefries/container-backup:latest
             imagePullPolicy: Always
             env:
             - name: TARGET_DIR

@@ -43,10 +43,10 @@ spec:
     spec:
       restartPolicy: Never
       imagePullSecrets:
-      - name: ghcr-creds
+      - name: codeberg-creds
       containers:
       - name: restore-test
-        image: ghcr.io/readefries/backup-runner-filen:latest
+        image: codeberg.org/readefries/container-backup:latest
         command: ["/bin/bash", "-c"]
         args:
         - |

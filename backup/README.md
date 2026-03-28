@@ -8,8 +8,8 @@ Files added:
 
 Quick build (on host where you build images):
 ```bash
-podman build -t ghcr.io/readefries/backup-runner-filen:latest .
-podman push ghcr.io/readefries/backup-runner-filen:latest
+podman build -t codeberg.org/readefries/container-backup:latest .
+podman push codeberg.org/readefries/container-backup:latest
 ```
 
 Then create a per-service CronJob by copying `k8s/backup-cronjob-template.yaml` and replacing placeholders:
@@ -27,10 +27,10 @@ kubectl -n vaultwarden create secret generic filen-auth \
   --from-file=.filen-cli-auth-config=/path/to/.filen-cli-auth-config
 
 # If using private GHCR images, create image pull secret:
-kubectl -n vaultwarden create secret docker-registry ghcr-creds \
-  --docker-server=ghcr.io \
-  --docker-username=YOUR_GITHUB_USERNAME \
-  --docker-password=YOUR_GITHUB_PAT
+kubectl -n vaultwarden create secret docker-registry codeberg-creds \
+  --docker-server=codeberg.org \
+  --docker-username=YOUR_CODEBERG_USERNAME \
+  --docker-password=YOUR_CODEBERG_PAT
 ```
 
 Environment variables:

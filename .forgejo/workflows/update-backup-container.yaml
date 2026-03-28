@@ -45,6 +45,6 @@ jobs:
           file: backup/Containerfile
           push: true
           provenance: false
-          tags: codeberg.org/readefries/xs4some:latest
-          cache-from: type=registry,ref=codeberg.org/readefries/xs4some:cache,ignore-error=true
-          cache-to: type=registry,ref=codeberg.org/readefries/xs4some:cache,mode=max
+          tags: codeberg.org/readefries/container-backup:latest
+          cache-from: type=registry,ref=codeberg.org/readefries/container-backup:cache,ignore-error=true
+          cache-to: type=registry,ref=codeberg.org/readefries/container-backup:cache,mode=max

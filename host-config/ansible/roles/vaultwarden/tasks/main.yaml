@@ -17,10 +17,10 @@
     dest: /tmp/vaultwarden-config/secret-gotify-backup-alert.yaml
     mode: '0600'
 
-- name: Template Vaultwarden ghcr-creds secret
+- name: Template Vaultwarden codeberg-creds secret
   template:
-    src: secret-ghcr-creds.yaml.j2
-    dest: /tmp/vaultwarden-config/secret-ghcr-creds.yaml
+    src: secret-codeberg-creds.yaml.j2
+    dest: /tmp/vaultwarden-config/secret-codeberg-creds.yaml
     mode: '0600'
 
 - name: Apply Vaultwarden namespace
@@ -47,11 +47,11 @@
   register: vaultwarden_gotify_secret
   changed_when: "'created' in vaultwarden_gotify_secret.stdout or 'configured' in vaultwarden_gotify_secret.stdout"
 
-- name: Apply Vaultwarden ghcr-creds secret
+- name: Apply Vaultwarden codeberg-creds secret
   command:
-    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-ghcr-creds.yaml
-  register: vaultwarden_ghcr_secret
-  changed_when: "'created' in vaultwarden_ghcr_secret.stdout or 'configured' in vaultwarden_ghcr_secret.stdout"
+    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-codeberg-creds.yaml
+  register: vaultwarden_codeberg_secret
+  changed_when: "'created' in vaultwarden_codeberg_secret.stdout or 'configured' in vaultwarden_codeberg_secret.stdout"
 
 - name: Apply Vaultwarden deployment
   command:
