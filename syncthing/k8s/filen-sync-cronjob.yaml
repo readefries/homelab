@@ -9,44 +9,48 @@ spec:
     spec:
       template:
         spec:
-          containers:
-          - name: filen-sync
-            image: ghcr.io/readefries/syncthing:latest
-            imagePullPolicy: Never
-            command:
-            - sh
-            - -c
-            - "filen sync && echo 'Sync completed at $(date)'"
-            volumeMounts:
-            - name: data
-              mountPath: /var/syncthing/data
-            - name: filen-config
-              mountPath: /root/.config/filen-cli
-          volumes:
-          - name: data
-            persistentVolumeClaim:
-              claimName: syncthing-data
-          - name: filen-config
-            emptyDir: {}
           initContainers:
-          - name: setup-filen
-            image: ghcr.io/readefries/syncthing:latest
-            imagePullPolicy: Never
+          - name: setup-config
+            image: codeberg.org/readefries/container-syncthing:latest
+            imagePullPolicy: Always
             command:
             - sh
             - -c
             - |
-              mkdir -p /filen-config-rw
-              cp -rL /filen-config-ro/* /filen-config-rw/ || true
-              cp /filen-auth-ro/.filen-cli-auth-config /filen-config-rw/.filen-cli-auth-config
-              chmod 600 /filen-config-rw/.filen-cli-auth-config
+              mkdir -p /config-rw
+              cp /config-ro/syncPairs.json /config-rw/syncPairs.json
             volumeMounts:
             - name: filen-config-cm
-              mountPath: /filen-config-ro
-              readOnly: true
-            - name: filen-auth
-              mountPath: /filen-auth-ro
+              mountPath: /config-ro
               readOnly: true
             - name: filen-config
-              mountPath: /filen-config-rw
+              mountPath: /config-rw
+          containers:
+          - name: filen-sync
+            image: codeberg.org/readefries/container-syncthing:latest
+            imagePullPolicy: Always
+            command:
+            - sh
+            - -c
+            - "filen sync && echo 'Sync completed at $(date)'"
+            env:
+            - name: FILEN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: filen-auth
+                  key: email
+            - name: FILEN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: filen-auth
+                  key: password
+            volumeMounts:
+            - name: filen-config
+              mountPath: /root/.config/filen-cli
+          volumes:
+          - name: filen-config-cm
+            configMap:
+              name: filen-config
+          - name: filen-config
+            emptyDir: {}
           restartPolicy: OnFailure

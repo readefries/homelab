@@ -15,56 +15,41 @@ spec:
       labels:
         app: syncthing
     spec:
-      dnsPolicy: None
-      dnsConfig:
-        nameservers:
-          - 9.9.9.9
-          - 10.43.0.10
-        searches:
-          - syncthing.svc.cluster.local
-          - svc.cluster.local
-          - cluster.local
-        options:
-          - name: ndots
-            value: "5"
       initContainers:
-      - name: setup-filen
-        image: ghcr.io/readefries/syncthing:latest
-        imagePullPolicy: Never
+      - name: setup-config
+        image: codeberg.org/readefries/container-syncthing:latest
+        imagePullPolicy: Always
         command:
         - sh
         - -c
         - |
-          mkdir -p /filen-config-rw
-          cp /filen-config-ro/syncPairs.json /filen-config-rw/syncPairs.json
-          cp /filen-auth-ro/.filen-cli-auth-config /filen-config-rw/.filen-cli-auth-config
-          chmod 600 /filen-config-rw/.filen-cli-auth-config
-          ls -la /filen-config-rw/
+          mkdir -p /config-rw
+          cp /config-ro/syncPairs.json /config-rw/syncPairs.json
         volumeMounts:
         - name: filen-config
-          mountPath: /filen-config-ro
-          readOnly: true
-        - name: filen-auth
-          mountPath: /filen-auth-ro
+          mountPath: /config-ro
           readOnly: true
         - name: filen-config-rw
-          mountPath: /filen-config-rw
+          mountPath: /config-rw
       containers:
       - name: syncthing
-        image: ghcr.io/readefries/syncthing:latest
-        imagePullPolicy: Never
-        command:
-        - sh
-        - -c
-        - |
-          mkdir -p /etc/periodic/15min
-          cat > /etc/periodic/15min/sync-filen << 'EOF'
-          #!/bin/sh
-          filen sync
-          EOF
-          chmod +x /etc/periodic/15min/sync-filen
-          crond
-          exec syncthing
+        image: codeberg.org/readefries/container-syncthing:latest
+        imagePullPolicy: Always
+        env:
+        - name: FILEN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: filen-auth
+              key: email
+        - name: FILEN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: filen-auth
+              key: password
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
         ports:
         - containerPort: 8384
           name: web
@@ -77,15 +62,6 @@ spec:
         - containerPort: 21027
           name: discovery
           protocol: UDP
-        env:
-        - name: PUID
-          value: "1000"
-        - name: PGID
-          value: "1000"
-        - name: STGUIADDRESS
-          value: "0.0.0.0:8384"
-        - name: PATH
-          value: "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
         volumeMounts:
         - name: config
           mountPath: /var/syncthing
@@ -111,10 +87,6 @@ spec:
       - name: filen-config
         configMap:
           name: filen-config
-      - name: filen-auth
-        secret:
-          secretName: filen-auth
-          defaultMode: 0600
       - name: filen-config-rw
         emptyDir: {}
 ---

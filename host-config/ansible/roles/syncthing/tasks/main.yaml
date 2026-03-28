@@ -1,0 +1,36 @@
+---
+- name: Create syncthing config directory
+  file:
+    path: /tmp/syncthing-config
+    state: directory
+    mode: '0700'
+
+- name: Template syncthing filen-auth secret
+  template:
+    src: secret-filen-auth.yaml.j2
+    dest: /tmp/syncthing-config/secret-filen-auth.yaml
+    mode: '0600'
+
+- name: Apply syncthing namespace
+  command:
+    cmd: kubectl apply -f /workspaces/homelab/syncthing/k8s/namespace.yaml
+  register: syncthing_ns
+  changed_when: "'created' in syncthing_ns.stdout or 'configured' in syncthing_ns.stdout"
+
+- name: Apply syncthing filen-auth secret
+  command:
+    cmd: kubectl apply -f /tmp/syncthing-config/secret-filen-auth.yaml
+  register: syncthing_filen_secret
+  changed_when: "'created' in syncthing_filen_secret.stdout or 'configured' in syncthing_filen_secret.stdout"
+
+- name: Apply syncthing manifests
+  command:
+    cmd: kubectl apply -f /workspaces/homelab/syncthing/k8s/{{ item }}
+  loop:
+    - configmap.yaml
+    - pvc.yaml
+    - deployment.yaml
+    - ingress.yaml
+    - filen-sync-cronjob.yaml
+  register: syncthing_apply
+  changed_when: "'created' in syncthing_apply.stdout or 'configured' in syncthing_apply.stdout"
