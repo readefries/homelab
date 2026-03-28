@@ -50,19 +50,12 @@ BACKUP_FILE=/tmp/backup-${TIMESTAMP}.tar.gz
 echo "Creating backup of ${TARGET_DIR} -> ${BACKUP_FILE}"
 tar -C "${TARGET_DIR}" -czf "${BACKUP_FILE}" .
 
-# Ensure filen auth is in place.
-# Prefer FILEN_AUTH_CONFIG env var (secret injected as env) to avoid mounting files into the image.
-if [ -n "${FILEN_AUTH_CONFIG-}" ]; then
-  mkdir -p /root/.config/filen-cli
-  printf '%s' "$FILEN_AUTH_CONFIG" > /root/.config/filen-cli/.filen-cli-auth-config
-  chmod 600 /root/.config/filen-cli/.filen-cli-auth-config
-  echo "Wrote filen auth from env to /root/.config/filen-cli/.filen-cli-auth-config"
-fi
-
-if [ ! -f /root/.config/filen-cli/.filen-cli-auth-config ]; then
-  echo "filen auth config not found at /root/.config/filen-cli/.filen-cli-auth-config; set FILEN_AUTH_CONFIG or mount secret"
-  exit 1
-fi
+# Filen authentication: requires FILEN_EMAIL and FILEN_PASSWORD env vars.
+# The filen CLI reads these natively — no config file is written to the
+# container filesystem (avoids stale overlayfs inode issues).
+: ${FILEN_EMAIL:?FILEN_EMAIL must be set}
+: ${FILEN_PASSWORD:?FILEN_PASSWORD must be set}
+echo "Using FILEN_EMAIL/FILEN_PASSWORD for filen authentication"
 
 echo "Uploading to Filen: ${FILEN_DEST}"
 if command -v filen >/dev/null 2>&1; then
