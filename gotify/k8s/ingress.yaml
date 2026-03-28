@@ -1,24 +1,16 @@
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
 metadata:
   name: gotify
   namespace: gotify
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
-  ingressClassName: traefik
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`gotify.xs4some.nl`)
+      kind: Rule
+      services:
+        - name: gotify
+          port: 80
   tls:
-  - hosts:
-    - gotify.xs4some.nl
-    secretName: gotify-tls
-  rules:
-  - host: gotify.xs4some.nl
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: gotify
-            port:
-              number: 80
+    certResolver: letsencrypt

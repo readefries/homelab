@@ -48,14 +48,8 @@ kind: Service
 metadata:
   name: gotify
   namespace: gotify
-  annotations:
-    metallb.universe.tf/address-pool: dynamic-pool
 spec:
-  type: LoadBalancer
-  ipFamilyPolicy: PreferDualStack
-  ipFamilies:
-  - IPv4
-  - IPv6
+  type: ClusterIP
   selector:
     app: gotify
   ports:
