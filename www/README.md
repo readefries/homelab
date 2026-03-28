@@ -43,8 +43,8 @@ kubectl apply -f k8s/ingress.yaml
 
 To rebuild the container image:
 ```bash
-podman build -t codeberg.org/readefries/static-page:latest -f Containerfile .
-podman push codeberg.org/readefries/static-page:latest
+podman build -t codeberg.org/readefries/xs4some:latest -f Containerfile .
+podman push codeberg.org/readefries/xs4some:latest
 ```
 
 ## Monitoring

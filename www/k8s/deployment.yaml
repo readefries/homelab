@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: ghcr.io/readefries/static-page/staticpage:latest
+        image: codeberg.org/readefries/xs4some:latest
         imagePullPolicy: Always
         securityContext:
           appArmorProfile:

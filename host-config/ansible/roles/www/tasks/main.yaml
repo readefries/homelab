@@ -17,6 +17,12 @@
   register: www_ingress
   changed_when: "'created' in www_ingress.stdout or 'configured' in www_ingress.stdout"
 
+- name: Apply website nightly restart CronJob
+  command:
+    cmd: kubectl apply -f /tmp/www-config/nightly-restart.yaml
+  register: www_cronjob
+  changed_when: "'created' in www_cronjob.stdout or 'configured' in www_cronjob.stdout"
+
 - name: Wait for website to be ready
   command:
     cmd: kubectl wait --namespace default --for=condition=ready pod --selector=app=website --timeout=120s
