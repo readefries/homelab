@@ -1,0 +1,52 @@
+---
+- name: Copy codeberg-runner manifests
+  copy:
+    src: "{{ playbook_dir }}/../../codeberg-runner/k8s/"
+    dest: /tmp/codeberg-runner-config/
+    mode: '0644'
+
+- name: Template runner token secret
+  template:
+    src: secret-runner-token.yaml.j2
+    dest: /tmp/codeberg-runner-config/secret-runner-token.yaml
+    mode: '0600'
+
+- name: Apply codeberg-runner namespace
+  command:
+    cmd: kubectl apply -f /tmp/codeberg-runner-config/namespace.yaml
+  register: runner_ns
+  changed_when: "'created' in runner_ns.stdout or 'configured' in runner_ns.stdout"
+
+- name: Apply codeberg-runner PVC
+  command:
+    cmd: kubectl apply -f /tmp/codeberg-runner-config/pvc.yaml
+  register: runner_pvc
+  changed_when: "'created' in runner_pvc.stdout or 'configured' in runner_pvc.stdout"
+
+- name: Apply runner config ConfigMap
+  command:
+    cmd: kubectl apply -f /tmp/codeberg-runner-config/configmap.yaml
+  register: runner_cm
+  changed_when: "'created' in runner_cm.stdout or 'configured' in runner_cm.stdout"
+
+- name: Apply runner token secret
+  command:
+    cmd: kubectl apply -f /tmp/codeberg-runner-config/secret-runner-token.yaml
+  register: runner_secret
+  changed_when: "'created' in runner_secret.stdout or 'configured' in runner_secret.stdout"
+
+- name: Apply codeberg-runner StatefulSet
+  command:
+    cmd: kubectl apply -f /tmp/codeberg-runner-config/statefulset.yaml
+  register: runner_deploy
+  changed_when: "'created' in runner_deploy.stdout or 'configured' in runner_deploy.stdout"
+
+- name: Wait for codeberg-runner to be ready
+  command:
+    cmd: kubectl wait --namespace codeberg-runner --for=condition=ready pod --selector=app=codeberg-runner --timeout=120s
+  register: runner_wait
+  changed_when: false
+  failed_when: false
+  until: runner_wait.rc == 0
+  retries: 5
+  delay: 10

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runner-config
+  namespace: codeberg-runner
+data:
+  config.yaml: |
+    log:
+      level: info
+    runner:
+      file: /data/.runner
+      capacity: 2
+      timeout: 3h
+      insecure: false
+    cache:
+      enabled: false
+    container:
+      network: host
+      privileged: false
+      valid_volumes:
+        - '**'
+      docker_host: tcp://localhost:2375
