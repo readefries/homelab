@@ -44,14 +44,8 @@ spec:
           httpChallenge:
             entryPoint: web
 
-    # The node's /etc/resolv.conf has 'search xs4some.nl' and ndots:5.
-    # xs4some.nl has a wildcard DNS record (*.xs4some.nl → 86.83.157.220),
-    # so any external hostname with <5 dots gets xs4some.nl appended first
-    # and resolves to the homelab's public IP (which port-forwards to Traefik).
-    # Setting ndots:2 means hostnames with 2+ dots are tried absolute-first,
-    # so api.cloudns.net and acme-v02.api.letsencrypt.org resolve correctly.
-    deployment:
-      dnsConfig:
-        options:
-          - name: ndots
-            value: "2"
+
+    accessLog: {}
+    logs:
+      access:
+        enabled: true

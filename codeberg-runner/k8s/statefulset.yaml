@@ -14,10 +14,6 @@ spec:
       labels:
         app: codeberg-runner
     spec:
-      dnsConfig:
-        options:
-          - name: ndots
-            value: "1"
       volumes:
         - name: runner-data
           persistentVolumeClaim:
