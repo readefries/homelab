@@ -75,6 +75,13 @@ spec:
         prometheus.io/port: "9153"
         prometheus.io/path: "/metrics"
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: coredns-kids
       initContainers:
       - name: download-blocklist
         image: curlimages/curl:latest

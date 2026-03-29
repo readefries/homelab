@@ -1,0 +1,14 @@
+# Shared variables for all hosts
+
+# IPv6 dynamic pool is shared across nodes (both nodes are on the same /64)
+metallb_ipv6_pool_dynamic: "2a02:a457:f2c0:0:1::100-2a02:a457:f2c0:0:1::1ff"
+
+# DNS LoadBalancer IPs - lb = asgard (primary), lb2 = midgard (redundancy)
+dns_kids_ipv4_lb: "172.16.2.1"
+dns_kids_ipv4_lb2: "172.16.3.0"
+dns_kids_ipv6_lb: "2a02:a457:f2c0:0:1::d0"
+dns_kids_ipv6_lb2: "2a02:a457:f2c0:0:1::d1"
+dns_standard_ipv4_lb: "172.16.2.3"
+dns_standard_ipv4_lb2: "172.16.3.2"
+dns_standard_ipv6_lb: "2a02:a457:f2c0:0:1::d2"
+dns_standard_ipv6_lb2: "2a02:a457:f2c0:0:1::d3"

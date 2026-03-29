@@ -20,6 +20,13 @@ spec:
       labels:
         app: doh-server-kids
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: doh-server-kids
       containers:
       - name: doh-server
         image: satishweb/doh-server:latest

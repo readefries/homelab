@@ -1,9 +1,32 @@
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
-  name: default-advertisement
+  name: asgard-advertisement
   namespace: metallb-system
 spec:
   ipAddressPools:
-  - static-pool
+  - static-pool-asgard
+  nodeSelectors:
+  - matchLabels:
+      kubernetes.io/hostname: asgard
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: midgard-advertisement
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - static-pool-midgard
+  nodeSelectors:
+  - matchLabels:
+      kubernetes.io/hostname: midgard
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: dynamic-advertisement
+  namespace: metallb-system
+spec:
+  ipAddressPools:
   - dynamic-pool
