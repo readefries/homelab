@@ -17,6 +17,10 @@ spec:
     spec:
       hostNetwork: true
       dnsPolicy: Default
+      nodeSelector:
+        kubernetes.io/hostname: midgard
+      securityContext:
+        fsGroup: 1000
       containers:
       - name: plex
         image: plexinc/pms-docker:plexpass
@@ -37,13 +41,8 @@ spec:
           mountPath: /transcode
         - name: media-movies
           mountPath: /media/movies
-          readOnly: false
         - name: media-series
           mountPath: /media/series
-          readOnly: false
-        - name: media-music
-          mountPath: /media/music
-          readOnly: false
         resources:
           limits:
             cpu: "1"
@@ -61,26 +60,15 @@ spec:
           protocol: TCP
       volumes:
       - name: config
-        hostPath:
-          path: /srv/plex/config
-          type: DirectoryOrCreate
+        persistentVolumeClaim:
+          claimName: plex-config
       - name: transcode
-        hostPath:
-          path: /srv/plex/transcode
-          type: DirectoryOrCreate
+        emptyDir: {}
       - name: media-movies
         hostPath:
-          path: /Media/Movies
+          path: /mnt/Media/Movies
           type: Directory
       - name: media-series
         hostPath:
-          path: /Media/Series
-          type: Directory
-      - name: media-music
-        hostPath:
-          path: /Media/Music
-          type: Directory
-      - name: dri
-        hostPath:
-          path: /dev/dri
+          path: /mnt/Media/Series
           type: Directory
