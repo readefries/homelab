@@ -1,11 +1,11 @@
-# Exposing Midgard (Proxmox/k3s node) with custom host header via URL scheme
+# Exposing Asgard (Proxmox/k3s node) with custom host header via URL scheme
 
 ---
-# Service pointing to Midgard
+# Service pointing to Asgard
 apiVersion: v1
 kind: Service
 metadata:
-  name: midgard
+  name: asgard
   namespace: default
 spec:
   ports:
@@ -15,11 +15,11 @@ spec:
 apiVersion: v1
 kind: Endpoints
 metadata:
-  name: midgard
+  name: asgard
   namespace: default
 subsets:
 - addresses:
-  - ip: 172.16.0.8
+  - ip: 172.16.0.97
   ports:
   - port: 8006
     name: https
@@ -28,28 +28,28 @@ subsets:
 apiVersion: traefik.io/v1alpha1
 kind: ServersTransport
 metadata:
-  name: midgard-transport
+  name: asgard-transport
   namespace: default
 spec:
-  serverName: "172.16.0.8"
+  serverName: "172.16.0.97"
   insecureSkipVerify: true
 ---
 # IngressRoute
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: midgard
+  name: asgard
   namespace: default
 spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`midgard.xs4some.nl`)
+    - match: Host(`proxmox.xs4some.nl`)
       kind: Rule
       services:
-        - name: midgard
+        - name: asgard
           port: 8006
           scheme: https
-          serversTransport: midgard-transport
+          serversTransport: asgard-transport
   tls:
     certResolver: letsencrypt
