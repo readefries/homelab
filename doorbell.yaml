@@ -22,7 +22,7 @@ ota:
   - platform: esphome
 
 mqtt:
-  broker: 172.16.3.4
+  broker: 172.16.2.14
   port: 1883
   discovery: true
   discovery_prefix: homeassistant

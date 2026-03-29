@@ -4,13 +4,12 @@ metadata:
   name: mosquitto-lb
   namespace: mqtt
   annotations:
-    metallb.universe.tf/ip-address-pool: dynamic-pool
+    metallb.universe.tf/loadBalancerIPs: 172.16.2.14
 spec:
   type: LoadBalancer
-  ipFamilyPolicy: PreferDualStack
+  ipFamilyPolicy: SingleStack
   ipFamilies:
   - IPv4
-  - IPv6
   selector:
     app: mosquitto
   ports:
@@ -18,7 +17,6 @@ spec:
     port: 1883
     targetPort: 1883
     protocol: TCP
-  externalTrafficPolicy: Local
+  externalTrafficPolicy: Cluster
   loadBalancerSourceRanges:
   - 172.16.0.0/22
-  - 2a02:a457:f2c0::/48
