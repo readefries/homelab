@@ -14,6 +14,8 @@ spec:
       labels:
         app: codeberg-runner
     spec:
+      securityContext:
+        fsGroup: 1000
       volumes:
         - name: runner-data
           persistentVolumeClaim:
@@ -34,11 +36,12 @@ spec:
                   --no-interactive \
                   --instance https://codeberg.org \
                   --token "$(RUNNER_TOKEN)" \
-                  --name yggrasil \ # TODO: mike dynamic and deploy on all nodes
+                  --name yggdrasil \
                   --config /dev/null
               else
                 echo "Runner already registered, skipping."
               fi
+          workingDir: /data
           env:
             - name: RUNNER_TOKEN
               valueFrom:

@@ -40,12 +40,3 @@
     cmd: kubectl apply -f /tmp/longhorn-config/ingress.yaml
   register: longhorn_ingress
   changed_when: "'created' in longhorn_ingress.stdout or 'configured' in longhorn_ingress.stdout"
-
-- name: Disable Longhorn storage scheduling on proxmox (compute-only node)
-  command:
-    cmd: >
-      kubectl patch node.longhorn.io proxmox -n longhorn-system
-      --type=merge -p '{"spec":{"allowScheduling":false}}'
-  register: longhorn_proxmox_patch
-  changed_when: true
-  failed_when: longhorn_proxmox_patch.rc != 0 and 'not found' not in longhorn_proxmox_patch.stderr

@@ -17,6 +17,8 @@ spec:
       labels:
         app: prometheus
     spec:
+      securityContext:
+        fsGroup: 65534
       serviceAccountName: prometheus
       containers:
       - name: prometheus
@@ -93,6 +95,7 @@ metadata:
 spec:
   accessModes:
   - ReadWriteOnce
+  storageClassName: longhorn
   resources:
     requests:
       storage: 10Gi

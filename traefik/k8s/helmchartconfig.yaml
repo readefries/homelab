@@ -20,7 +20,30 @@ spec:
       name: data
       size: 128Mi
       path: /data
+      storageClass: longhorn
 
+    podSecurityContext:
+      fsGroup: 65532
+
+    deployment:
+      initContainers:
+        - name: fix-acme-permissions
+          image: busybox:latest
+          securityContext:
+            runAsUser: 65532
+            runAsNonRoot: true
+          command:
+            - sh
+            - -c
+            - |
+              [ -f /data/acme.json ] && chmod 600 /data/acme.json || true
+          volumeMounts:
+            - name: data
+              mountPath: /data
+
+    providers:
+      kubernetesCRD:
+        allowCrossNamespace: true
 
     ports:
       dot:
