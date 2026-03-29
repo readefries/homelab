@@ -1,4 +1,16 @@
 ---
+- name: Generate required locales
+  locale_gen:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - en_GB.UTF-8
+    - nl_NL.UTF-8
+
+- name: Set system locale
+  command: update-locale LANG=en_GB.UTF-8 LC_ALL=en_GB.UTF-8
+  changed_when: false
+
 - name: Configure IPv6 address on interface
   command:
     cmd: "ip addr add {{ dns_ipv6_bind }}/56 dev vmbr0"
