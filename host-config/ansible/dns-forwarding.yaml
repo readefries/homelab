@@ -1,6 +1,6 @@
 ---
 - name: Setup DNS forwarder services
-  hosts: proxmox
+  hosts: midgard
   become: yes
   roles:
     - dns-forward-ipv6-tcp

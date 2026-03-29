@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-REMOTE_HOST=${REMOTE_HOST:-root@proxmox}
+REMOTE_HOST=${REMOTE_HOST:-root@midgard}
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "🔔 Deploying Gotify to ${REMOTE_HOST}"

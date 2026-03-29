@@ -4,14 +4,14 @@
 set -e
 
 WORKSPACE="/workspaces/homelab"
-CLUSTER="${1:-floki}"
+CLUSTER="${1:-asgard}"
 
-if [ "$CLUSTER" = "floki" ]; then
+if [ "$CLUSTER" = "asgard" ]; then
     KUBECTL="kubectl"
-elif [ "$CLUSTER" = "proxmox" ]; then
-    KUBECTL="ssh root@proxmox kubectl"
+elif [ "$CLUSTER" = "midgard" ]; then
+    KUBECTL="ssh root@midgard kubectl"
 else
-    echo "Usage: $0 [floki|proxmox]"
+    echo "Usage: $0 [asgard|midgard]"
     exit 1
 fi
 

@@ -34,7 +34,7 @@ spec:
                   --no-interactive \
                   --instance https://codeberg.org \
                   --token "$(RUNNER_TOKEN)" \
-                  --name floki \
+                  --name yggrasil \ # TODO: mike dynamic and deploy on all nodes
                   --config /dev/null
               else
                 echo "Runner already registered, skipping."

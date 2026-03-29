@@ -1,5 +1,5 @@
 - name: Install k3s on hosts
-  hosts: proxmox
+  hosts: midgard
   become: yes
   roles:
     - k3s-install

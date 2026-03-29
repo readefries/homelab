@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 VALUES_SRC="$HERE/../helm/values.yaml"
 
 # Defaults
-REMOTE_HOST=${REMOTE_HOST:-root@proxmox}
+REMOTE_HOST=${REMOTE_HOST:-root@midgard}
 REMOTE_DIR=${REMOTE_DIR:-/root/plex}
 REMOTE_CHART=${REMOTE_CHART:-/root/plex/release/plex-media-server}
 RELEASE_NAME=${RELEASE_NAME:-plex}

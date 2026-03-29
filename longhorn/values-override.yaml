@@ -1,5 +1,5 @@
 defaultSettings:
-  # Single replica — extend to 2 when 3rd node joins (proxmox reinstall with ZFS NVMe)
+  # Single replica — extend to 2 when 3rd node joins (midgard reinstall with ZFS NVMe)
   defaultReplicaCount: 1
   # Clean up pods on node failure so they can reschedule
   nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
