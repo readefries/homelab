@@ -27,7 +27,22 @@ spec:
   - match: Host(`alertmanager.xs4some.nl`)
     kind: Rule
     services:
-    - name: alertmanager
-      port: 9093
+  tls:
+    certResolver: letsencrypt
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  entryPoints:
+  - websecure
+  routes:
+  - match: Host(`grafana.xs4some.nl`)
+    kind: Rule
+    services:
+    - name: grafana
+      port: 3000
   tls:
     certResolver: letsencrypt

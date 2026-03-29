@@ -4,7 +4,7 @@ metadata:
   name: mosquitto-lb
   namespace: mqtt
   annotations:
-    metallb.universe.tf/address-pool: dynamic-pool
+    metallb.universe.tf/ip-address-pool: dynamic-pool
 spec:
   type: LoadBalancer
   ipFamilyPolicy: PreferDualStack

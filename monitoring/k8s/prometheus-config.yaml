@@ -111,6 +111,19 @@ data:
       static_configs:
       - targets: ['alertmanager:9093']
 
+    # Node exporter (host metrics: CPU, memory, disk, network)
+    - job_name: 'node-exporter'
+      kubernetes_sd_configs:
+      - role: node
+      relabel_configs:
+      - source_labels: [__address__]
+        action: replace
+        regex: '(.*):.*'
+        replacement: '${1}:9100'
+        target_label: __address__
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+
     # Traefik metrics
     - job_name: 'traefik'
       static_configs:
