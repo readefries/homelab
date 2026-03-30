@@ -4,7 +4,7 @@ metadata:
   name: codeberg-runner
   namespace: codeberg-runner
 spec:
-  replicas: 1
+  replicas: 4
   selector:
     matchLabels:
       app: codeberg-runner
@@ -16,10 +16,14 @@ spec:
     spec:
       securityContext:
         fsGroup: 1000
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: codeberg-runner
       volumes:
-        - name: runner-data
-          persistentVolumeClaim:
-            claimName: runner-data
         - name: runner-config
           configMap:
             name: runner-config
@@ -36,7 +40,7 @@ spec:
                   --no-interactive \
                   --instance https://codeberg.org \
                   --token "$(RUNNER_TOKEN)" \
-                  --name yggdrasil \
+                  --name "$(POD_NAME)" \
                   --config /dev/null
               else
                 echo "Runner already registered, skipping."
@@ -48,6 +52,10 @@ spec:
                 secretKeyRef:
                   name: runner-token
                   key: token
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
           volumeMounts:
             - name: runner-data
               mountPath: /data
@@ -85,3 +93,14 @@ spec:
           volumeMounts:
             - name: runner-data
               mountPath: /data
+
+  volumeClaimTemplates:
+  - metadata:
+      name: runner-data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      storageClassName: longhorn
+      resources:
+        requests:
+          storage: 1Gi
