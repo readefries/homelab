@@ -49,7 +49,7 @@
       sh /tmp/k3s-install.sh
       --cluster-cidr=10.42.0.0/16,fd00:10:42::/56
       --service-cidr=10.43.0.0/16,fd00:10:43::/112
-      --node-ip=172.16.0.97,{{ dns_ipv6_bind }}
+      --node-ip={{ k3s_node_ip }},{{ dns_ipv6_bind }}
       --disable=servicelb
   args:
     creates: /usr/local/bin/k3s
@@ -79,3 +79,102 @@
 - name: Load containerd AppArmor profile override
   command: apparmor_parser -r /etc/apparmor.d/cri-containerd.apparmor.d
   changed_when: false
+
+# UFW rules for k3s
+# k3s manages its own iptables chains; UFW must explicitly allow cluster traffic
+# to avoid breaking pod networking or blocking kubectl access from the LAN.
+- name: Install ufw
+  apt:
+    name: ufw
+    state: present
+  tags: [ufw, kubeconfig]
+
+- name: Allow SSH before enabling UFW (prevent lockout)
+  ufw:
+    rule: allow
+    name: OpenSSH
+  tags: [ufw, kubeconfig]
+
+# k3s sets bridge-nf-call-iptables=1 on the Proxmox host, which forces all
+# Proxmox VM bridge traffic through iptables. Allow the full LAN subnet so
+# VMs, the router, and other LAN devices are never blocked by UFW.
+- name: Allow all traffic from LAN subnet (Proxmox bridge traffic)
+  ufw:
+    rule: allow
+    src: "{{ item }}"
+  loop:
+    - "172.16.0.0/22"
+    - "2a02:a457:f2c0::/48"
+  tags: [ufw, kubeconfig]
+
+- name: Allow HTTP and HTTPS for ingress
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "80"
+    - "443"
+  tags: [ufw, kubeconfig]
+
+- name: Allow k3s API server from LAN (kubectl access)
+  ufw:
+    rule: allow
+    port: "6443"
+    proto: tcp
+    src: "{{ item }}"
+  loop:
+    - "172.16.0.0/22"
+    - "2a02:a457:f2c0::/48"
+  tags: [ufw, kubeconfig]
+
+- name: Allow pod CIDR traffic through UFW (flannel overlay)
+  ufw:
+    rule: allow
+    src: "{{ item }}"
+  loop:
+    - "10.42.0.0/16"
+    - "10.43.0.0/16"
+    - "fd00:10:42::/56"
+    - "fd00:10:43::/112"
+  tags: [ufw, kubeconfig]
+
+- name: Allow DNS ports for CoreDNS/Unbound LoadBalancer IPs
+  ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+  loop:
+    - { port: "53", proto: "tcp" }
+    - { port: "53", proto: "udp" }
+    - { port: "853", proto: "tcp" }
+    - { port: "8530", proto: "udp" }
+  tags: [ufw, kubeconfig]
+
+- name: Allow MQTT port
+  ufw:
+    rule: allow
+    port: "1883"
+    proto: tcp
+  tags: [ufw, kubeconfig]
+
+- name: Enable UFW (default deny incoming, allow outgoing)
+  ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+  tags: [ufw, kubeconfig]
+
+- name: Allow routed/forwarded traffic (required for pod egress to LAN)
+  ufw:
+    policy: allow
+    direction: routed
+  tags: [ufw, kubeconfig]
+
+
+
+- name: Print kubeconfig fetch instructions
+  debug:
+    msg: >
+      Run on your laptop:
+      scp root@{{ k3s_node_ip }}:/etc/rancher/k3s/k3s-external.yaml ~/.kube/config

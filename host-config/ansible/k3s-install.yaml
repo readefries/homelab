@@ -3,3 +3,25 @@
   become: yes
   roles:
     - k3s-install
+
+- name: Generate external kubeconfig on control plane
+  hosts: asgard
+  become: yes
+  tags: [kubeconfig]
+  tasks:
+    - name: Read k3s kubeconfig
+      slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_kubeconfig_raw
+
+    - name: Write kubeconfig with external server address
+      copy:
+        content: "{{ k3s_kubeconfig_raw.content | b64decode | replace('https://127.0.0.1:6443', 'https://' + k3s_node_ip + ':6443') }}"
+        dest: /etc/rancher/k3s/k3s-external.yaml
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Print kubeconfig fetch instructions
+      debug:
+        msg: "Run on your laptop: scp root@{{ k3s_node_ip }}:/etc/rancher/k3s/k3s-external.yaml ~/.kube/config"
