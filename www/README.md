@@ -1,6 +1,6 @@
 # Static Website
 
-This directory contains the Kubernetes manifests and container configuration for deploying the static website serving multiple domains.
+This directory contains Kubernetes and Helm configuration for deploying the static website serving multiple domains.
 
 ## Overview
 
@@ -15,10 +15,8 @@ The website serves content for:
 - **Containerfile**: Builds nginx container with static content from GitHub repository
 - **nginx.conf**: Nginx configuration with language-based routing logic
 
-### Kubernetes Resources
-- **deployment.yaml**: Deployment with 2 replicas and Service
-- **ingress.yaml**: Traefik IngressRoutes for all domains with TLS
-- **pvc.yaml**: PersistentVolumeClaim (optional, for future use)
+### Helm Chart
+- **helm/chart/**: Helm chart for website Deployment, Service, IngressRoutes, and nightly restart CronJob
 
 ## Deployment
 
@@ -27,16 +25,14 @@ The website serves content for:
 - Traefik ingress controller installed
 - Let's Encrypt cert resolver configured in Traefik
 
-### Deploy
+### Deploy (Recommended: Helm)
 ```bash
-./deploy.sh
+helm upgrade --install website ./helm/chart -n website --create-namespace
 ```
 
-Or manually:
+### Render Before Apply (Optional)
 ```bash
-kubectl apply -f k8s/pvc.yaml
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/ingress.yaml
+helm template website ./helm/chart -n website
 ```
 
 ## Building Container Image
@@ -51,14 +47,14 @@ podman push codeberg.org/readefries/xs4some:latest
 
 Check deployment status:
 ```bash
-kubectl get pods -l app=website
-kubectl get svc website
-kubectl get ingressroute
+kubectl -n website get pods -l app=website
+kubectl -n website get svc website
+kubectl -n website get ingressroute
 ```
 
 View logs:
 ```bash
-kubectl logs -l app=website -f
+kubectl -n website logs -l app=website -f
 ```
 
 ## Configuration

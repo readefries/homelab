@@ -1,0 +1,37 @@
+replicaCount: 2
+
+image:
+  repository: codeberg.org/readefries/xs4some
+  tag: latest
+  pullPolicy: Always
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+securityContext:
+  appArmorProfile:
+    enabled: true
+    type: Unconfined
+
+ingressRoutes:
+  entryPoints:
+    - websecure
+  tls:
+    certResolver: letsencrypt
+  routes:
+    - name: xs4some
+      match: Host(`xs4some.nl`) || Host(`www.xs4some.nl`)
+    - name: readefries
+      match: Host(`readefries.nl`) || Host(`www.readefries.nl`)
+    - name: de-readefries
+      match: Host(`de.readefries.nl`)
+
+nightlyRestart:
+  enabled: true
+  schedule: "0 3 * * *"
+  kubectlImage: bitnami/kubectl:latest

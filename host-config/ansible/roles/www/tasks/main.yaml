@@ -1,31 +1,24 @@
 ---
-- name: Copy www manifests
+- name: Copy website Helm chart
   copy:
-    src: "{{ playbook_dir }}/../../www/k8s/"
-    dest: /tmp/www-config/
+    src: "{{ playbook_dir }}/../../www/helm/chart/"
+    dest: /tmp/www-chart/
     mode: '0644'
 
-- name: Apply www deployment and service
+- name: Install / upgrade website via Helm
   command:
-    cmd: kubectl apply -f /tmp/www-config/deployment.yaml
-  register: www_deploy
-  changed_when: "'created' in www_deploy.stdout or 'configured' in www_deploy.stdout"
-
-- name: Apply www IngressRoutes
-  command:
-    cmd: kubectl apply -f /tmp/www-config/ingress.yaml
-  register: www_ingress
-  changed_when: "'created' in www_ingress.stdout or 'configured' in www_ingress.stdout"
-
-- name: Apply website nightly restart CronJob
-  command:
-    cmd: kubectl apply -f /tmp/www-config/nightly-restart.yaml
-  register: www_cronjob
-  changed_when: "'created' in www_cronjob.stdout or 'configured' in www_cronjob.stdout"
+    cmd: >
+      helm upgrade --install website /tmp/www-chart
+      --namespace website
+      --create-namespace
+      --wait
+      --timeout 5m
+  register: www_helm
+  changed_when: "'has been upgraded' in www_helm.stdout or 'has been deployed' in www_helm.stdout"
 
 - name: Wait for website to be ready
   command:
-    cmd: kubectl wait --namespace default --for=condition=ready pod --selector=app=website --timeout=120s
+    cmd: kubectl wait --namespace website --for=condition=ready pod --selector=app=website --timeout=120s
   register: www_wait
   changed_when: false
   failed_when: false

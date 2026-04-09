@@ -1,0 +1,57 @@
+{{- if .Values.nightlyRestart.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "website.fullname" . }}-reloader
+  labels:
+    {{- include "website.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "website.fullname" . }}-reloader
+  labels:
+    {{- include "website.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: [{{ include "website.fullname" . | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "website.fullname" . }}-reloader
+  labels:
+    {{- include "website.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "website.fullname" . }}-reloader
+roleRef:
+  kind: Role
+  name: {{ include "website.fullname" . }}-reloader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "website.fullname" . }}-nightly-restart
+  labels:
+    {{- include "website.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.nightlyRestart.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: {{ include "website.fullname" . }}-reloader
+          restartPolicy: OnFailure
+          containers:
+            - name: kubectl
+              image: {{ .Values.nightlyRestart.kubectlImage }}
+              command:
+                - kubectl
+                - rollout
+                - restart
+                - deployment/{{ include "website.fullname" . }}
+{{- end }}
