@@ -1,8 +1,10 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: runner-config
-  namespace: codeberg-runner
+  name: {{ include "codeberg-runner.configMapName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "codeberg-runner.labels" . | nindent 4 }}
 data:
   config.yaml: |
     log:

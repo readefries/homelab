@@ -1,18 +1,20 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: codeberg-runner
-  namespace: codeberg-runner
+  name: {{ include "codeberg-runner.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "codeberg-runner.labels" . | nindent 4 }}
 spec:
-  replicas: 4
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: codeberg-runner
-  serviceName: codeberg-runner
+      {{- include "codeberg-runner.selectorLabels" . | nindent 6 }}
+  serviceName: {{ include "codeberg-runner.fullname" . }}
   template:
     metadata:
       labels:
-        app: codeberg-runner
+        {{- include "codeberg-runner.selectorLabels" . | nindent 8 }}
     spec:
       securityContext:
         fsGroup: 1000
@@ -22,15 +24,16 @@ spec:
         whenUnsatisfiable: DoNotSchedule
         labelSelector:
           matchLabels:
-            app: codeberg-runner
+            {{- include "codeberg-runner.selectorLabels" . | nindent 12 }}
       volumes:
         - name: runner-config
           configMap:
-            name: runner-config
+            name: {{ include "codeberg-runner.configMapName" . }}
 
       initContainers:
         - name: register
-          image: code.forgejo.org/forgejo/runner:12
+          image: code.forgejo.org/forgejo/runner:{{ .Values.runnerImage.tag }}
+          imagePullPolicy: {{ .Values.runnerImage.pullPolicy }}
           command:
             - sh
             - -c
@@ -38,7 +41,7 @@ spec:
               if [ ! -f /data/.runner ]; then
                 forgejo-runner register \
                   --no-interactive \
-                  --instance https://codeberg.org \
+                  --instance {{ .Values.instanceUrl }} \
                   --token "$(RUNNER_TOKEN)" \
                   --name "$(POD_NAME)" \
                   --config /dev/null
@@ -50,8 +53,8 @@ spec:
             - name: RUNNER_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: runner-token
-                  key: token
+                  name: {{ include "codeberg-runner.runnerTokenSecretName" . }}
+                  key: {{ .Values.runnerToken.secretKey }}
             - name: POD_NAME
               valueFrom:
                 fieldRef:
@@ -62,7 +65,8 @@ spec:
 
       containers:
         - name: runner
-          image: code.forgejo.org/forgejo/runner:12
+          image: code.forgejo.org/forgejo/runner:{{ .Values.runnerImage.tag }}
+          imagePullPolicy: {{ .Values.runnerImage.pullPolicy }}
           command:
             - sh
             - -c
@@ -83,6 +87,7 @@ spec:
 
         - name: dind
           image: docker:27-dind
+          imagePullPolicy: Always
           securityContext:
             privileged: true
           env:
@@ -97,10 +102,12 @@ spec:
   volumeClaimTemplates:
   - metadata:
       name: runner-data
+      labels:
+        {{- include "codeberg-runner.labels" . | nindent 8 }}
     spec:
       accessModes:
       - ReadWriteOnce
-      storageClassName: longhorn
+      storageClassName: {{ .Values.storage.storageClass }}
       resources:
         requests:
-          storage: 1Gi
+          storage: {{ .Values.storage.size }}
