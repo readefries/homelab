@@ -4,10 +4,10 @@ metadata:
   name: plex
   namespace: plex
   labels:
-    app: plex
+    {{- include "plex.labels" . | nindent 4 }}
 spec:
   selector:
-    app: plex
+    {{- include "plex.selectorLabels" . | nindent 4 }}
   ports:
   - name: http
     port: 32400

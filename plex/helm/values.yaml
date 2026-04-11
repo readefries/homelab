@@ -1,132 +1,43 @@
-## Sample values.yaml for plexinc/pms-docker Helm chart
-## Notes:
-## - This is a suggested set of overrides for running Plex on the host network with
-##   hostPath mounts for config/transcode and media mounts (read-write or read-only
-##   depending on your setup).
-## - The exact keys accepted depend on the chart version. Use `helm show values plexinc/pms-docker`
-##   (or inspect the chart) to adapt fields if needed.
-
 image:
   repository: plexinc/pms-docker
   tag: plexpass
   pullPolicy: IfNotPresent
 
-# Run the pod on the host network so Plex can bind to host ports directly
+# Pin to the node that has the media drives
+nodeSelector:
+  kubernetes.io/hostname: midgard
+
+# Plex needs host networking for LAN discovery and direct play
 hostNetwork: true
 
-# If AppArmor prevents s6 from performing operations, unconfine this pod
-podAnnotations:
-  container.apparmor.security.beta.kubernetes.io/plex: unconfined
+env:
+  TZ: Europe/Amsterdam
+  PLEX_CLAIM: ""
+  PLEX_UID: "1000"
+  PLEX_GID: "1000"
 
-podSecurityContext:
-  # Set fsGroup so mounted volumes get group ownership for the Plex user (GID 1000)
-  fsGroup: 1000
+storage:
+  config:
+    storageClass: longhorn
+    size: 10Gi
 
-securityContext:
-  # start as root so s6 can drop privileges; Plex will run as PLEX_UID/PLEX_GID
-  runAsUser: 0
-  runAsGroup: 0
-  allowPrivilegeEscalation: true
-
-service:
-  enabled: false
-
-container:
-  env:
-    - name: TZ
-      value: Europe/Amsterdam
-    - name: PLEX_CLAIM
-      value: "claim-AFAPPcGM9N9zrNXNKdxB"
-    - name: PLEX_UID
-      value: "1000"
-    - name: PLEX_GID
-      value: "1000"
-
-  ports: []
-
-# Extra volume mounts and volumes passed into the container
-extraVolumes:
-  - name: config
-    hostPath:
-      path: /srv/plex/config
-      type: DirectoryOrCreate
-  - name: transcode
-    hostPath:
-      path: /srv/plex/transcode
-      type: DirectoryOrCreate
-  - name: media-movies
-    hostPath:
-      path: /Media/Movies
-      type: Directory
-  - name: media-series
-    hostPath:
-      path: /Media/Series
-      type: Directory
-  - name: media-music
-    hostPath:
-      path: /Media/Music
-      type: Directory
-  - name: dri
-    hostPath:
-      path: /dev/dri
-      type: Directory
-
-extraVolumeMounts:
-  - name: config
-    mountPath: /config
-  - name: transcode
-    mountPath: /transcode
-  - name: media-movies
-    mountPath: /media/movies
-  - name: media-series
-    mountPath: /media/series
-  - name: media-music
-    mountPath: /media/music
-  - name: dri
-    mountPath: /dev/dri
-
-# Node / pod tolerations, affinities can be added here if needed
-affinity: {}
-tolerations: []
-
-# Optional: if you want the chart to perform chown on hostPath volumes at
-# startup you can add an initContainer here that runs as root and chowns the
-# mounted paths. Many clusters avoid this for security reasons; prefer setting
-# ownership on the host where possible.
-#initContainers:
-#  - name: fix-perms
-#    image: busybox
-#    command: ["sh","-c","chown -R 1000:1000 /config /transcode /media/movies /media/series /media/music || true"]
-
-# If AppArmor prevents s6 from performing operations, you can try to add this annotation
-# podAnnotations:
-#   container.apparmor.security.beta.kubernetes.io/plex: unconfined
-
-# Kubernetes v1.30+ deprecates the AppArmor annotations in favor of the
-# `appArmorProfile` fields inside the Pod and Container securityContext.
-# Use the fields below when your cluster API supports them (recommended):
-#
-# podSecurityContext:
-#   appArmorProfile:
-#     type: Localhost
-#     localhostProfile: unconfined
-#
-# container-level (example placed under the container's `securityContext`):
-# container:
-#   securityContext:
-#     appArmorProfile:
-#       type: Localhost
-#       localhostProfile: unconfined
-#
-# If your cluster is older and does not support `appArmorProfile` yet, keep the
-# annotation above. The deprecation warning can appear even when the cluster
-# doesn't support the new fields; in that case the annotation is the only
-# practical workaround until you upgrade Kubernetes.
+# hostPath roots for media libraries on the node
+media:
+  movies: /mnt/Media/Movies
+  series: /mnt/Media/Series
+  music: ""  # set to path on node to enable, e.g. /mnt/Media/Music
 
 resources:
   limits:
     cpu: "1"
-    memory: "1Gi"
+    memory: 1Gi
   requests:
-    cpu: "200m"
-    memory: "256Mi"
+    cpu: 200m
+    memory: 256Mi
+
+ingressRoute:
+  host: plex.xs4some.nl
+  certResolver: letsencrypt
+  forwardAuth:
+    name: forward-auth
+    namespace: kube-system
