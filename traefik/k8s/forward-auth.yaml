@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forward-auth
+  namespace: kube-system
+  labels:
+    app: forward-auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forward-auth
+  template:
+    metadata:
+      labels:
+        app: forward-auth
+    spec:
+      containers:
+      - name: forward-auth
+        image: thomseddon/traefik-forward-auth:2
+        ports:
+        - containerPort: 4181
+          name: http
+        env:
+        - name: DEFAULT_PROVIDER
+          value: "oidc"
+        - name: PROVIDERS_OIDC_ISSUER_URL
+          value: "https://id.xs4some.nl"
+        - name: AUTH_HOST
+          value: "auth.xs4some.nl"
+        - name: COOKIE_DOMAIN
+          value: "xs4some.nl"
+        - name: LOG_LEVEL
+          value: "warn"
+        - name: PROVIDERS_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: forward-auth-secret
+              key: PROVIDERS_OIDC_CLIENT_ID
+        - name: PROVIDERS_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: forward-auth-secret
+              key: PROVIDERS_OIDC_CLIENT_SECRET
+        - name: SECRET
+          valueFrom:
+            secretKeyRef:
+              name: forward-auth-secret
+              key: SECRET
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 4181
+          initialDelaySeconds: 10
+          periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forward-auth
+  namespace: kube-system
+spec:
+  selector:
+    app: forward-auth
+  ports:
+  - name: http
+    port: 4181
+    targetPort: 4181
+---
+# Handles the OAuth2 callback at auth.xs4some.nl/_oauth
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: forward-auth
+  namespace: kube-system
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`auth.xs4some.nl`)
+      kind: Rule
+      services:
+        - name: forward-auth
+          port: 4181
+  tls:
+    certResolver: letsencrypt

@@ -38,6 +38,12 @@
   register: traefik_middleware
   changed_when: "'created' in traefik_middleware.stdout or 'configured' in traefik_middleware.stdout"
 
+- name: Apply Traefik dashboard route
+  command:
+    cmd: kubectl apply -f /tmp/traefik-config/dashboard-ingressroute.yaml
+  register: traefik_dashboard
+  changed_when: "'created' in traefik_dashboard.stdout or 'configured' in traefik_dashboard.stdout"
+
 - name: Apply host services (external services exposed via Traefik)
   command:
     cmd: kubectl apply -f /tmp/traefik-hosts/

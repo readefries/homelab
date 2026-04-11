@@ -11,7 +11,7 @@ spec:
       kind: Rule
       middlewares:
         - name: ip-allowlist
-          namespace: traefik
+          namespace: kube-system
       services:
         - name: longhorn-frontend
           port: 80

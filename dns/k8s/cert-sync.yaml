@@ -38,7 +38,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: cert-sync-traefik
-  namespace: traefik
+  namespace: kube-system
 rules:
   - apiGroups: [""]
     resources: ["pods"]
@@ -51,7 +51,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: cert-sync-traefik
-  namespace: traefik
+  namespace: kube-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -74,7 +74,7 @@ data:
     CERTS_CHANGED=false
     
     # Get the Traefik pod name
-    TRAEFIK_POD=$(kubectl get pods -n traefik -l app=traefik -o jsonpath='{.items[0].metadata.name}')
+    TRAEFIK_POD=$(kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -o jsonpath='{.items[0].metadata.name}')
     
     if [ -z "$TRAEFIK_POD" ]; then
       echo "ERROR: Could not find Traefik pod"
@@ -84,7 +84,7 @@ data:
     echo "Found Traefik pod: $TRAEFIK_POD"
     
     # Get acme.json content
-    ACME_JSON=$(kubectl exec -n traefik "$TRAEFIK_POD" -- cat /data/acme.json 2>/dev/null)
+    ACME_JSON=$(kubectl exec -n kube-system "$TRAEFIK_POD" -- cat /data/acme.json 2>/dev/null)
     
     if [ -z "$ACME_JSON" ]; then
       echo "ERROR: Could not read acme.json"
