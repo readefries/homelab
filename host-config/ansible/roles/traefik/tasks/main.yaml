@@ -2,57 +2,83 @@
 # Configure k3s's built-in Traefik with Let's Encrypt support
 # Note: k3s Traefik runs in kube-system namespace, not a separate traefik namespace
 
-- name: Copy Traefik k8s manifests
-  copy:
-    src: "{{ playbook_dir }}/../../traefik/k8s/"
-    dest: /tmp/traefik-config/
-    mode: '0644'
+- name: Ensure forward-auth vault variables are provided
+  assert:
+    that:
+      - forward_auth_oidc_client_id is defined
+      - forward_auth_oidc_client_secret is defined
+      - forward_auth_secret is defined
+      - (forward_auth_secret | length) >= 16
+    fail_msg: "Missing forward-auth vault values. Add forward_auth_oidc_client_id, forward_auth_oidc_client_secret, and forward_auth_secret to vault.yaml."
 
-- name: Copy Traefik host service manifests
-  copy:
-    src: "{{ playbook_dir }}/../../traefik/hosts/"
-    dest: /tmp/traefik-hosts/
-    mode: '0644'
-
-- name: Template Traefik secret (CloudDNS credentials from vault)
-  template:
-    src: secret-cloudns.yaml.j2
-    dest: /tmp/traefik-config/secret-cloudns.yaml
-    mode: '0600'
-
-- name: Apply Traefik secret (CloudDNS credentials for Let's Encrypt DNS challenge)
-  command:
-    cmd: kubectl apply -f /tmp/traefik-config/secret-cloudns.yaml
-  register: traefik_secret
-  changed_when: "'created' in traefik_secret.stdout or 'configured' in traefik_secret.stdout"
+- name: Apply forward-auth secret
+  shell:
+    cmd: |
+      kubectl create secret generic forward-auth-secret \
+        --namespace kube-system \
+        --from-literal=PROVIDERS_OIDC_CLIENT_ID='{{ forward_auth_oidc_client_id }}' \
+        --from-literal=PROVIDERS_OIDC_CLIENT_SECRET='{{ forward_auth_oidc_client_secret }}' \
+        --from-literal=SECRET='{{ forward_auth_secret }}' \
+        --dry-run=client -o yaml | kubectl apply -f -
+  delegate_to: localhost
+  become: false
+  no_log: true
+  register: forward_auth_secret
+  changed_when: "'created' in forward_auth_secret.stdout or 'configured' in forward_auth_secret.stdout"
 
 - name: Apply Traefik HelmChartConfig (MetalLB pool, ACME cert resolver, env vars)
   command:
-    cmd: kubectl apply -f /tmp/traefik-config/helmchartconfig.yaml
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/k8s/helmchartconfig.yaml
+  delegate_to: localhost
+  become: false
   register: traefik_helmconfig
   changed_when: "'created' in traefik_helmconfig.stdout or 'configured' in traefik_helmconfig.stdout"
 
 - name: Apply Traefik ip-allowlist middleware
   command:
-    cmd: kubectl apply -f /tmp/traefik-config/ip-allowlist-middleware.yaml
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/k8s/ip-allowlist-middleware.yaml
+  delegate_to: localhost
+  become: false
   register: traefik_middleware
   changed_when: "'created' in traefik_middleware.stdout or 'configured' in traefik_middleware.stdout"
 
+- name: Apply forward-auth middleware
+  command:
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/k8s/forward-auth-middleware.yaml
+  delegate_to: localhost
+  become: false
+  register: forward_auth_middleware
+  changed_when: "'created' in forward_auth_middleware.stdout or 'configured' in forward_auth_middleware.stdout"
+
+- name: Apply forward-auth workload and callback route
+  command:
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/k8s/forward-auth.yaml
+  delegate_to: localhost
+  become: false
+  register: forward_auth_workload
+  changed_when: "'created' in forward_auth_workload.stdout or 'configured' in forward_auth_workload.stdout"
+
 - name: Apply Traefik dashboard route
   command:
-    cmd: kubectl apply -f /tmp/traefik-config/dashboard-ingressroute.yaml
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/k8s/dashboard-ingressroute.yaml
+  delegate_to: localhost
+  become: false
   register: traefik_dashboard
   changed_when: "'created' in traefik_dashboard.stdout or 'configured' in traefik_dashboard.stdout"
 
 - name: Apply host services (external services exposed via Traefik)
   command:
-    cmd: kubectl apply -f /tmp/traefik-hosts/
+    cmd: kubectl apply -f {{ playbook_dir }}/../../traefik/hosts/
+  delegate_to: localhost
+  become: false
   register: traefik_hosts
   changed_when: "'created' in traefik_hosts.stdout or 'configured' in traefik_hosts.stdout"
 
 - name: Wait for Traefik to be ready
   command:
     cmd: kubectl wait --namespace kube-system --for=condition=ready pod --selector=app.kubernetes.io/name=traefik --timeout=120s
+  delegate_to: localhost
+  become: false
   register: traefik_wait
   changed_when: false
   failed_when: false
