@@ -16,7 +16,3 @@ spec:
     - http01:
         ingress:
           ingressClassName: traefik
-    - dns01:
-        webhook:
-          groupName: acme.ixon.cloud   # must match the Helm value
-          solverName: cloudns
