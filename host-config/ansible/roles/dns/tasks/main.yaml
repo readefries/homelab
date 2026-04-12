@@ -1,64 +1,55 @@
 ---
-- name: Copy DNS manifests
-  copy:
-    src: "{{ playbook_dir }}/../../dns/k8s/"
-    dest: /tmp/dns-config/
-    mode: '0644'
-
-- name: Apply DNS namespace
-  command:
-    cmd: kubectl apply -f /tmp/dns-config/namespace.yaml
+- name: Ensure dns-system namespace exists
+  shell: |
+    kubectl create namespace dns-system --dry-run=client -o yaml | kubectl apply -f -
+  args:
+    executable: /bin/bash
   register: dns_ns
   changed_when: "'created' in dns_ns.stdout or 'configured' in dns_ns.stdout"
 
-- name: Apply DNS ConfigMaps
+- name: Ensure Pi-hole Helm repo exists
   command:
-    cmd: kubectl apply -f /tmp/dns-config/{{ item }}
-  loop:
-    - coredns-standard.yaml
-    - coredns-kids.yaml
-  register: dns_configs
-  changed_when: "'created' in dns_configs.stdout or 'configured' in dns_configs.stdout"
+    cmd: helm repo add mojo2600 https://mojo2600.github.io/pihole-kubernetes/
+  register: pihole_repo
+  failed_when: pihole_repo.rc != 0 and 'already exists' not in pihole_repo.stderr
+  changed_when: "'has been added' in pihole_repo.stdout"
 
-- name: Generate DNS LoadBalancer services from template
-  template:
-    src: dns-loadbalancer.yaml.j2
-    dest: /tmp/dns-config/dns-loadbalancer.yaml
-    mode: '0644'
-
-- name: Apply DNS LoadBalancer services
+- name: Update Helm repos
   command:
-    cmd: kubectl apply -f /tmp/dns-config/dns-loadbalancer.yaml
-  register: dns_lb
-  changed_when: "'created' in dns_lb.stdout or 'configured' in dns_lb.stdout"
-
-- name: Wait for DNS pods to be ready
-  command:
-    cmd: kubectl wait --namespace dns-system --for=condition=ready pod --selector=app={{ item }} --timeout=120s
-  loop:
-    - coredns-standard
-    - coredns-kids
-  register: dns_wait
+    cmd: helm repo update
   changed_when: false
-  failed_when: false
-  until: dns_wait.rc == 0
-  retries: 5
-  delay: 5
 
-- name: Apply DoH ingress routes
+- name: Deploy Unbound via Helm
   command:
-    cmd: kubectl apply -f /tmp/dns-config/doh-ingress.yaml
-  register: dns_doh
-  changed_when: "'created' in dns_doh.stdout or 'configured' in dns_doh.stdout"
+    cmd: helm upgrade --install dns-unbound {{ playbook_dir }}/../../dns/helm/unbound -n dns-system
+  register: unbound_result
+  changed_when: "'has been upgraded' in unbound_result.stdout or 'STATUS: deployed' in unbound_result.stdout"
 
-- name: Apply DoT ingress routes
+- name: Deploy Orbital Sync via Helm
   command:
-    cmd: kubectl apply -f /tmp/dns-config/dot-ingress.yaml
-  register: dns_dot
-  changed_when: "'created' in dns_dot.stdout or 'configured' in dns_dot.stdout"
+    cmd: helm upgrade --install orbital-sync {{ playbook_dir }}/../../dns/helm/orbital-sync -n dns-system
+  register: orbital_result
+  changed_when: "'has been upgraded' in orbital_result.stdout or 'STATUS: deployed' in orbital_result.stdout"
 
-- name: Apply DNS cert-sync CronJob
+- name: Deploy Pi-hole asgard via Helm
   command:
-    cmd: kubectl apply -f /tmp/dns-config/cert-sync.yaml
-  register: dns_certsync
-  changed_when: "'created' in dns_certsync.stdout or 'configured' in dns_certsync.stdout"
+    cmd: helm upgrade --install pihole-asgard mojo2600/pihole -n dns-system -f {{ playbook_dir }}/../../dns/pihole/primary-values.yaml
+  register: pihole_asgard_result
+  changed_when: "'has been upgraded' in pihole_asgard_result.stdout or 'STATUS: deployed' in pihole_asgard_result.stdout"
+
+- name: Deploy Pi-hole midgard via Helm
+  command:
+    cmd: helm upgrade --install pihole-midgard mojo2600/pihole -n dns-system -f {{ playbook_dir }}/../../dns/pihole/secondary-values.yaml
+  register: pihole_midgard_result
+  changed_when: "'has been upgraded' in pihole_midgard_result.stdout or 'STATUS: deployed' in pihole_midgard_result.stdout"
+
+- name: Deploy DNS exposure via Helm
+  command:
+    cmd: helm upgrade --install dns-exposure {{ playbook_dir }}/../../dns/helm/exposure -n dns-system
+  register: exposure_result
+  changed_when: "'has been upgraded' in exposure_result.stdout or 'STATUS: deployed' in exposure_result.stdout"
+
+- name: Wait for Pi-hole pods
+  command:
+    cmd: kubectl wait --namespace dns-system --for=condition=ready pod --selector=app=pihole --timeout=180s
+  changed_when: false

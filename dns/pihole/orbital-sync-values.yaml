@@ -1,0 +1,19 @@
+# Custom in-repo chart values for dns/helm/orbital-sync
+primaryBaseUrl: http://pihole-asgard-web.dns-system.svc.cluster.local
+secondaryBaseUrls:
+  - http://pihole-midgard-web.dns-system.svc.cluster.local
+
+credentialsSecret: orbital-sync-credentials
+
+updateGravity: true
+verbose: false
+runOnce: false
+intervalMinutes: 15
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

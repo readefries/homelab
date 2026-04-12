@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "orbital-sync.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "orbital-sync.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "orbital-sync.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "orbital-sync.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: orbital-sync
+          image: mattwebbio/orbital-sync:1.8.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PRIMARY_HOST_BASE_URL
+              value: {{ .Values.primaryBaseUrl | quote }}
+            - name: PRIMARY_HOST_PATH
+              value: "/"
+            - name: PRIMARY_HOST_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentialsSecret }}
+                  key: syncPassword
+            - name: UPDATE_GRAVITY
+              value: {{ .Values.updateGravity | quote }}
+            - name: VERBOSE
+              value: {{ .Values.verbose | quote }}
+            - name: RUN_ONCE
+              value: {{ .Values.runOnce | quote }}
+            - name: INTERVAL_MINUTES
+              value: {{ .Values.intervalMinutes | quote }}
+            - name: SYNC_GROUP
+              value: "true"
+            - name: SYNC_ADLIST
+              value: "true"
+            - name: SYNC_ADLIST_BY_GROUP
+              value: "true"
+            - name: SYNC_DOMAINLIST
+              value: "true"
+            - name: SYNC_DOMAINLIST_BY_GROUP
+              value: "true"
+            - name: SYNC_CLIENT
+              value: "true"
+            - name: SYNC_CLIENT_BY_GROUP
+              value: "true"
+            - name: DHCP_LEASES
+              value: "true"
+            - name: SYNC_CONFIG
+              value: "false"
+            - name: GRAVITY_UPDATE_RETRY_COUNT
+              value: "5"
+{{- range $index, $host := .Values.secondaryBaseUrls }}
+            - name: SECONDARY_HOST_{{ add $index 1 }}_BASE_URL
+              value: {{ $host | quote }}
+            - name: SECONDARY_HOST_{{ add $index 1 }}_PATH
+              value: "/"
+            - name: SECONDARY_HOST_{{ add $index 1 }}_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.credentialsSecret }}
+                  key: syncPassword
+{{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

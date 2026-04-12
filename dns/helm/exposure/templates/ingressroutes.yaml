@@ -1,0 +1,108 @@
+{{- if .Values.doh.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: doh-standard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.domains.standard }}`) && PathPrefix(`{{ .Values.doh.pathPrefix }}`)
+      kind: Rule
+      services:
+        - name: doh-standard
+          port: 443
+          scheme: http
+  tls:
+    certResolver: {{ .Values.certResolver }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: doh-kids
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.domains.kids }}`) && PathPrefix(`{{ .Values.doh.pathPrefix }}`)
+      kind: Rule
+      services:
+        - name: doh-kids
+          port: 443
+          scheme: http
+  tls:
+    certResolver: {{ .Values.certResolver }}
+{{- end }}
+{{- if .Values.dot.standardEntryPoint }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteTCP
+metadata:
+  name: dot-standard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.dot.standardEntryPoint }}
+  routes:
+    - match: HostSNI(`{{ .Values.domains.standard }}`)
+      services:
+        - name: {{ .Values.backends.standardDnsService }}
+          port: 53
+  tls:
+    passthrough: false
+    certResolver: {{ .Values.certResolver }}
+    domains:
+      - main: {{ .Values.domains.standard }}
+{{- end }}
+{{- if .Values.dot.kidsEntryPoint }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteTCP
+metadata:
+  name: dot-kids
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.dot.kidsEntryPoint }}
+  routes:
+    - match: HostSNI(`{{ .Values.domains.kids }}`)
+      services:
+        - name: {{ .Values.backends.kidsDnsService }}
+          port: 53
+  tls:
+    passthrough: false
+    certResolver: {{ .Values.certResolver }}
+    domains:
+      - main: {{ .Values.domains.kids }}
+{{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pihole-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.piholeWeb.host }}`)
+      kind: Rule
+      services:
+        - name: {{ .Values.piholeWeb.serviceName }}
+          port: {{ .Values.piholeWeb.servicePort }}
+          scheme: http
+  tls:
+    certResolver: {{ .Values.certResolver }}

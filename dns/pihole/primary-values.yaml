@@ -1,0 +1,56 @@
+replicaCount: 1
+
+virtualHost: pihole.xs4some.nl
+
+admin:
+  enabled: true
+  existingSecret: pihole-asgard-admin
+  passwordKey: password
+
+persistentVolumeClaim:
+  enabled: true
+  storageClass: longhorn
+  size: 2Gi
+  accessModes:
+    - ReadWriteOnce
+
+serviceDns:
+  mixedService: true
+  type: ClusterIP
+  port: 53
+
+serviceDhcp:
+  enabled: false
+
+serviceWeb:
+  type: ClusterIP
+  http:
+    enabled: true
+  https:
+    enabled: false
+
+nodeSelector:
+  kubernetes.io/hostname: asgard
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+DNS1: 10.43.238.134#53
+
+extraEnvVars:
+  FTLCONF_dns_listeningMode: all
+  TZ: Europe/Amsterdam
+
+dnsmasq:
+  enableCustomDnsMasq: true
+  customSettings:
+    - rebind-domain-ok=/plex.direct/
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

@@ -44,7 +44,7 @@ spec:
    - HTTP (80)
    - Service updated to LoadBalancer with dual-stack
 
-4. **DNS** (`dns/k8s/dns-loadbalancer.yaml`)
+4. **DNS** (`dns/helm/exposure/values.yaml`)
    - 4 LoadBalancer services for CoreDNS (standard + kids, each with 2 IPs)
    - UDP and TCP on port 53
 
@@ -123,7 +123,7 @@ The cluster-cidr and service-cidr **cannot be changed** after k3s installation. 
 - `vaultwarden/k8s/service.yaml` - Created with dual-stack
 - `vaultwarden/k8s/deployment.yaml` - Added ROCKET_ADDRESS=::
 - `gotify/k8s/deployment.yaml` - Service updated to LoadBalancer
-- `dns/k8s/dns-loadbalancer.yaml` - Updated to dual-stack
+- `dns/helm/exposure/values.yaml` - Load balancer dual-stack addresses
 - `mqtt/k8s/service-lb.yaml` - Updated to dual-stack
 
 ### Ansible

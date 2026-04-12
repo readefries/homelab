@@ -1,0 +1,138 @@
+{{- if .Values.certSync.enabled }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cert-sync
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cert-sync
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cert-sync
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cert-sync
+subjects:
+  - kind: ServiceAccount
+    name: cert-sync
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cert-sync-traefik
+  namespace: {{ .Values.certSync.traefikNamespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cert-sync-traefik
+  namespace: {{ .Values.certSync.traefikNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cert-sync-traefik
+subjects:
+  - kind: ServiceAccount
+    name: cert-sync
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cert-sync-script
+  namespace: {{ .Release.Namespace }}
+data:
+  sync-certs.sh: |
+    #!/bin/bash
+    set -e
+
+    CERTS_CHANGED=false
+    TRAEFIK_POD=$(kubectl get pods -n {{ .Values.certSync.traefikNamespace }} -l app.kubernetes.io/name=traefik -o jsonpath='{.items[0].metadata.name}')
+
+    if [ -z "$TRAEFIK_POD" ]; then
+      echo "ERROR: Could not find Traefik pod"
+      exit 1
+    fi
+
+    ACME_JSON=$(kubectl exec -n {{ .Values.certSync.traefikNamespace }} "$TRAEFIK_POD" -- cat /data/acme.json 2>/dev/null)
+
+    if [ -z "$ACME_JSON" ]; then
+      echo "ERROR: Could not read acme.json"
+      exit 1
+    fi
+
+    extract_cert() {
+      local domain=$1
+      local secret_name=$2
+      CERT=$(echo "$ACME_JSON" | jq -r --arg domain "$domain" '.letsencrypt.Certificates[] | select(.domain.main == $domain) | .certificate' | base64 -d)
+      KEY=$(echo "$ACME_JSON" | jq -r --arg domain "$domain" '.letsencrypt.Certificates[] | select(.domain.main == $domain) | .key' | base64 -d)
+      if [ -z "$CERT" ] || [ -z "$KEY" ]; then
+        echo "WARNING: Certificate not found for $domain"
+        return 1
+      fi
+      CURRENT_CERT=$(kubectl get secret "$secret_name" -n {{ .Release.Namespace }} -o jsonpath='{.data.tls\.crt}' 2>/dev/null | base64 -d || echo "")
+      if [ "$CERT" = "$CURRENT_CERT" ]; then
+        return 0
+      fi
+      kubectl create secret tls "$secret_name" --namespace={{ .Release.Namespace }} --cert=<(echo "$CERT") --key=<(echo "$KEY") --dry-run=client -o yaml | kubectl apply -f -
+      CERTS_CHANGED=true
+    }
+    extract_cert {{ .Values.domains.standard | quote }} "dot-standard-tls"
+    extract_cert {{ .Values.domains.kids | quote }} "dot-kids-tls"
+    if [ "$CERTS_CHANGED" = true ]; then
+      kubectl rollout restart deployment/{{ .Values.certSync.restartDeploymentName }} -n {{ .Release.Namespace }}
+      kubectl rollout status deployment/{{ .Values.certSync.restartDeploymentName }} -n {{ .Release.Namespace }} --timeout=60s
+    fi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cert-sync
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.certSync.schedule | quote }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: cert-sync
+          restartPolicy: OnFailure
+          containers:
+            - name: cert-sync
+              image: {{ .Values.certSync.image }}
+              command: ["/bin/bash", "/scripts/sync-certs.sh"]
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+          volumes:
+            - name: script
+              configMap:
+                name: cert-sync-script
+                defaultMode: 0755
+{{- end }}

@@ -1,0 +1,26 @@
+replicaCount: 2
+
+service:
+  clusterIP: 10.43.238.134
+
+resources:
+  unbound:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  exporter:
+    requests:
+      memory: 32Mi
+      cpu: 10m
+    limits:
+      memory: 64Mi
+      cpu: 100m
+
+upstreamServers:
+  - 9.9.9.9@853#dns.quad9.net
+  - 149.112.112.112@853#dns.quad9.net
+  - 2620:fe::fe@853#dns.quad9.net
+  - 2620:fe::9@853#dns.quad9.net
