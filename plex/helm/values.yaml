@@ -15,6 +15,8 @@ env:
   PLEX_CLAIM: ""
   PLEX_UID: "1000"
   PLEX_GID: "1000"
+  LIBVA_DRIVERS_PATH: /usr/lib/x86_64-linux-gnu/dri
+  LIBVA_DRIVER_NAME: radeonsi
 
 storage:
   config:
@@ -27,13 +29,17 @@ media:
   series: /mnt/Media/Series
   music: ""  # set to path on node to enable, e.g. /mnt/Media/Music
 
+# Mount /dev/dri into the container for AMD VAAPI hardware transcoding
+gpu:
+  enabled: true
+
 resources:
   limits:
-    cpu: "1"
-    memory: 1Gi
+    cpu: "8"
+    memory: 12Gi
   requests:
-    cpu: 200m
-    memory: 256Mi
+    cpu: 2
+    memory: 4Gi
 
 ingressRoute:
   host: plex.xs4some.nl

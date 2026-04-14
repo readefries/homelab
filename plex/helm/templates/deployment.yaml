@@ -7,6 +7,8 @@ metadata:
     {{- include "plex.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "plex.selectorLabels" . | nindent 6 }}
@@ -41,6 +43,12 @@ spec:
           value: {{ .Values.env.PLEX_UID | quote }}
         - name: PLEX_GID
           value: {{ .Values.env.PLEX_GID | quote }}
+        {{- if .Values.gpu.enabled }}
+        - name: LIBVA_DRIVERS_PATH
+          value: {{ .Values.env.LIBVA_DRIVERS_PATH | quote }}
+        - name: LIBVA_DRIVER_NAME
+          value: {{ .Values.env.LIBVA_DRIVER_NAME | quote }}
+        {{- end }}
         ports:
         - containerPort: 32400
           hostPort: 32400
@@ -58,6 +66,12 @@ spec:
         {{- if .Values.media.music }}
         - name: media-music
           mountPath: /media/music
+        {{- end }}
+        {{- if .Values.gpu.enabled }}
+        - name: dri
+          mountPath: /dev/dri
+        - name: dri-drivers
+          mountPath: /usr/lib/x86_64-linux-gnu/dri
         {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
@@ -79,5 +93,15 @@ spec:
       - name: media-music
         hostPath:
           path: {{ .Values.media.music }}
+          type: Directory
+      {{- end }}
+      {{- if .Values.gpu.enabled }}
+      - name: dri
+        hostPath:
+          path: /dev/dri
+          type: Directory
+      - name: dri-drivers
+        hostPath:
+          path: /usr/lib/x86_64-linux-gnu/dri
           type: Directory
       {{- end }}
