@@ -21,7 +21,8 @@ spec:
     - kind: Rule
       match: Host(`syncthing.xs4some.nl`)
       middlewares:
-        - name: ip-allowlist
+        - name: forward-auth
+          namespace: kube-system
       services:
         - name: syncthing
           port: 8384

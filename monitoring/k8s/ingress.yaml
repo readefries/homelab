@@ -9,6 +9,9 @@ spec:
   routes:
   - match: Host(`prometheus.xs4some.nl`)
     kind: Rule
+    middlewares:
+    - name: forward-auth
+      namespace: kube-system
     services:
     - name: prometheus
       port: 9090
@@ -26,6 +29,9 @@ spec:
   routes:
   - match: Host(`alertmanager.xs4some.nl`)
     kind: Rule
+    middlewares:
+    - name: forward-auth
+      namespace: kube-system
     services:
   tls:
     certResolver: letsencrypt
@@ -41,6 +47,9 @@ spec:
   routes:
   - match: Host(`grafana.xs4some.nl`)
     kind: Rule
+    middlewares:
+    - name: forward-auth
+      namespace: kube-system
     services:
     - name: grafana
       port: 3000

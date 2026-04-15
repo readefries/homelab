@@ -41,6 +41,8 @@ spec:
           value: "::"
         - name: WEBSOCKET_ADDRESS
           value: "::"
+        - name: SSO_ENABLED
+          value: "false"
         volumeMounts:
         - name: data
           mountPath: /data

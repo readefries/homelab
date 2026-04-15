@@ -5,6 +5,7 @@ metadata:
   namespace: smokeping
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-forward-auth@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

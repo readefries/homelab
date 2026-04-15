@@ -9,6 +9,9 @@ spec:
   routes:
     - match: Host(`gotify.xs4some.nl`)
       kind: Rule
+      middlewares:
+        - name: forward-auth
+          namespace: kube-system
       services:
         - name: gotify
           port: 80
