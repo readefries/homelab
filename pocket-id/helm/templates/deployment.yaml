@@ -38,7 +38,7 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: data
-              mountPath: /app/backend/data
+              mountPath: /app/data
           livenessProbe:
             httpGet:
               path: /healthz
