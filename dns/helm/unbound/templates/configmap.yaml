@@ -32,7 +32,6 @@ data:
       harden-dnssec-stripped: yes
       use-caps-for-id: yes
       harden-algo-downgrade: yes
-      tls-cert-bundle: /etc/ssl/certs/ca-certificates.crt
       verbosity: 1
       log-queries: no
       use-syslog: no
@@ -54,10 +53,3 @@ data:
       control-interface: 127.0.0.1
       control-port: 8953
       control-use-cert: no
-
-    forward-zone:
-      name: "."
-      forward-tls-upstream: yes
-{{- range .Values.upstreamServers }}
-      forward-addr: {{ . }}
-{{- end }}

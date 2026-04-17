@@ -40,7 +40,8 @@ resources:
     cpu: 500m
     memory: 512Mi
 
-DNS1: 10.43.238.134#53
+DNS1: 10.43.238.135#53
+DNS2: 10.43.238.134#53
 
 extraEnvVars:
   FTLCONF_dns_listeningMode: all

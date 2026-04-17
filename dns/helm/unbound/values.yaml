@@ -1,7 +1,8 @@
-replicaCount: 2
-
-service:
-  clusterIP: 10.43.238.134
+nodes:
+  - name: asgard
+    clusterIP: 10.43.238.134
+  - name: midgard
+    clusterIP: 10.43.238.135
 
 resources:
   unbound:
@@ -18,9 +19,3 @@ resources:
     limits:
       memory: 64Mi
       cpu: 100m
-
-upstreamServers:
-  - 9.9.9.9@853#dns.quad9.net
-  - 149.112.112.112@853#dns.quad9.net
-  - 2620:fe::fe@853#dns.quad9.net
-  - 2620:fe::9@853#dns.quad9.net
