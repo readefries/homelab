@@ -5,15 +5,15 @@ Privacy-focused DNS setup with device-specific ad/content filtering.
 ## Architecture
 
 ```
-Kid Devices  → DoH :30054 → CoreDNS → Unbound → Root Servers
+Kid Devices  → DoH :30054 → CoreDNS → Unbound → Quad9
                              ↓ Blocks: porn, gambling, fakenews
                              
-Adult Devices → DoH :30055 → CoreDNS → Unbound → Root Servers
+Adult Devices → DoH :30055 → CoreDNS → Unbound → Quad9
                               ↓ Blocks: gambling, fakenews
 ```
 
 - **CoreDNS**: Ad/content blocking using Steven Black's hosts lists
-- **Unbound**: Recursive DNS resolver (queries root servers directly)
+- **Unbound**: DNS resolver forwarding to Quad9 over DNS-over-TLS
 - **DoH**: Encrypted DNS queries over HTTPS
 
 ## Deploy
