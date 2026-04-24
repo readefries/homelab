@@ -57,7 +57,7 @@ doh:
 
 dot:
   standardEntryPoint: dot
-  kidsEntryPoint: dot-kids
+  kidsEntryPoint: dot
 
 certSync:
   enabled: false

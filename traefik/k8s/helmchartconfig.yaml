@@ -52,12 +52,6 @@ spec:
           default: true
         exposedPort: 853
         protocol: TCP
-      dot-kids:
-        port: 8530
-        expose:
-          default: true
-        exposedPort: 8530
-        protocol: TCP
 
     certificatesResolvers:
       letsencrypt:
