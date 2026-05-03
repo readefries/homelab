@@ -1,34 +1,32 @@
-# DNS Over HTTPS with Ad Blocking
+# DNS With Technitium, Unbound, and Traefik
 
-Privacy-focused DNS setup with device-specific ad/content filtering.
+Privacy-focused DNS setup using Technitium DNS Server for filtering and Unbound for upstream resolution.
 
 ## Architecture
 
 ```
-Kid Devices  → DoH :30054 → CoreDNS → Unbound → Quad9
-                             ↓ Blocks: porn, gambling, fakenews
-                             
-Adult Devices → DoH :30055 → CoreDNS → Unbound → Quad9
-                              ↓ Blocks: gambling, fakenews
+LAN clients / DoH / DoT
+    |
+    v
+  Technitium DNS (asgard + midgard)
+    |
+    v
+  Unbound
 ```
 
-- **CoreDNS**: Ad/content blocking using Steven Black's hosts lists
-- **Unbound**: DNS resolver forwarding to Quad9 over DNS-over-TLS
-- **DoH**: Encrypted DNS queries over HTTPS
+- **Technitium DNS**: DNS frontend, web UI, blocklists, and forwarding
+- **Unbound**: Upstream recursive resolvers pinned one per node
+- **Exposure chart**: MetalLB, Traefik DoH/DoT, and admin ingress
 
 ## Deploy
 
 ```bash
-cd k8s
-kubectl apply -f namespace.yaml
-kubectl apply -f unbound-config.yaml -f unbound.yaml
-kubectl apply -f coredns-kids.yaml -f coredns-standard.yaml
-kubectl apply -f doh-kids.yaml -f doh-standard.yaml
+./deploy.sh
 ```
 
 ## Use It
 
-Configure devices to use DoH:
+Configure devices to use DoH or raw DNS:
 
 **Kid devices:** `http://10.89.0.3:30054/dns-query`  
 **Adult devices:** `http://10.89.0.3:30055/dns-query`
@@ -41,16 +39,20 @@ curl -H 'accept: application/dns-json' \
 
 ## Check Status
 
-```bash
-kubectl get pods -n dns-system
-kubectl logs -n dns-system deployment/coredns-kids
-```
+Admin UI: `https://pihole.xs4some.nl`
+
+The default migration keeps using the existing `pihole-asgard-admin` and `pihole-midgard-admin`
+secrets for the Technitium admin password.
 
 ## Update Blocklists
 
-Blocklists download automatically on pod restart:
+Check the rollout:
+
 ```bash
-kubectl rollout restart deployment/coredns-kids -n dns-system
+kubectl get pods -n dns-system
+kubectl get svc -n dns-system
+kubectl logs -n dns-system deployment/technitium-asgard
 ```
 
-Or change URLs in `coredns-kids.yaml` / `coredns-standard.yaml`
+Technitium only reads its bootstrap environment variables on first start. After the PVC is
+initialized, ongoing config changes should be made through the web UI or API.

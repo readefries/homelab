@@ -1,0 +1,39 @@
+appLabel: technitium-dns
+nodeName: asgard
+dnsServerDomain: technitium-asgard.xs4some.nl
+
+admin:
+  existingSecret: pihole-asgard-admin
+  passwordKey: password
+
+nodeSelector:
+  kubernetes.io/hostname: asgard
+
+env:
+  timezone: Europe/Amsterdam
+  webServiceLocalAddresses: 0.0.0.0,[::]
+  webServiceHttpPort: "5380"
+  webServiceEnableHttps: "false"
+  webServiceUseSelfSignedCert: "false"
+  recursion: AllowOnlyForPrivateNetworks
+  preferIpv6: "false"
+  enableBlocking: "true"
+  allowTxtBlockingReport: "true"
+  forwarderProtocol: Udp
+  forwarders:
+    - 10.43.238.134
+    - 10.43.238.135
+  blockListUrls:
+    - https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling/hosts
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

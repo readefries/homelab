@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "technitium.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "technitium.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "technitium.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "technitium.selectorLabels" . | nindent 8 }}
+        app: {{ .Values.appLabel }}
+        technitium.dns/node: {{ .Values.nodeName }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: technitium
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              protocol: TCP
+            - name: doh
+              containerPort: 80
+              protocol: TCP
+            - name: dot
+              containerPort: 853
+              protocol: TCP
+            - name: web
+              containerPort: 5380
+              protocol: TCP
+          env:
+            - name: DNS_SERVER_DOMAIN
+              value: {{ .Values.dnsServerDomain | quote }}
+            - name: DNS_SERVER_ADMIN_PASSWORD_FILE
+              value: /run/secrets/admin-password
+            - name: DNS_SERVER_PREFER_IPV6
+              value: {{ .Values.env.preferIpv6 | quote }}
+            - name: DNS_SERVER_WEB_SERVICE_LOCAL_ADDRESSES
+              value: {{ .Values.env.webServiceLocalAddresses | quote }}
+            - name: DNS_SERVER_WEB_SERVICE_HTTP_PORT
+              value: {{ .Values.env.webServiceHttpPort | quote }}
+            - name: DNS_SERVER_WEB_SERVICE_ENABLE_HTTPS
+              value: {{ .Values.env.webServiceEnableHttps | quote }}
+            - name: DNS_SERVER_WEB_SERVICE_USE_SELF_SIGNED_CERT
+              value: {{ .Values.env.webServiceUseSelfSignedCert | quote }}
+            - name: DNS_SERVER_RECURSION
+              value: {{ .Values.env.recursion | quote }}
+            - name: DNS_SERVER_ENABLE_BLOCKING
+              value: {{ .Values.env.enableBlocking | quote }}
+            - name: DNS_SERVER_ALLOW_TXT_BLOCKING_REPORT
+              value: {{ .Values.env.allowTxtBlockingReport | quote }}
+            - name: DNS_SERVER_FORWARDERS
+              value: {{ join "," .Values.env.forwarders | quote }}
+            - name: DNS_SERVER_FORWARDER_PROTOCOL
+              value: {{ .Values.env.forwarderProtocol | quote }}
+            - name: DNS_SERVER_BLOCK_LIST_URLS
+              value: {{ join "," .Values.env.blockListUrls | quote }}
+            - name: DNS_SERVER_OPTIONAL_PROTOCOL_DNS_OVER_HTTP
+              value: {{ .Values.env.enableDnsOverHttp | quote }}
+            - name: TZ
+              value: {{ .Values.env.timezone | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: web
+            failureThreshold: 30
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          volumeMounts:
+            - name: data
+              mountPath: /etc/dns
+            - name: admin-password
+              mountPath: /run/secrets/admin-password
+              subPath: admin-password
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "technitium.fullname" . }}-data
+        - name: admin-password
+          secret:
+            secretName: {{ .Values.admin.existingSecret }}
+            items:
+              - key: {{ .Values.admin.passwordKey }}
+                path: admin-password

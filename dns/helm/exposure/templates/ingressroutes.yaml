@@ -39,6 +39,47 @@ spec:
           scheme: http
   tls:
     certResolver: {{ .Values.certResolver }}
+{{- else }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: doh-standard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.domains.standard }}`) && PathPrefix(`{{ .Values.doh.pathPrefix }}`)
+      kind: Rule
+      services:
+        - name: technitium-asgard-doh
+          port: 80
+          scheme: http
+  tls:
+    certResolver: {{ .Values.certResolver }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: doh-kids
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dns-exposure.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.domains.kids }}`) && PathPrefix(`{{ .Values.doh.pathPrefix }}`)
+      kind: Rule
+      services:
+        - name: technitium-midgard-doh
+          port: 80
+          scheme: http
+  tls:
+    certResolver: {{ .Values.certResolver }}
 {{- end }}
 {{- if .Values.dot.standardEntryPoint }}
 ---
@@ -55,10 +96,9 @@ spec:
   routes:
     - match: HostSNI(`{{ .Values.domains.standard }}`)
       services:
-        - name: {{ .Values.backends.standardDnsService }}
+        - name: technitium-asgard-dns
           port: 53
   tls:
-    passthrough: false
     certResolver: {{ .Values.certResolver }}
     domains:
       - main: {{ .Values.domains.standard }}
@@ -80,10 +120,9 @@ spec:
   routes:
     - match: HostSNI(`{{ .Values.domains.kids }}`)
       services:
-        - name: {{ .Values.backends.kidsDnsService }}
+        - name: technitium-midgard-dns
           port: 53
   tls:
-    passthrough: false
     certResolver: {{ .Values.certResolver }}
     domains:
       - main: {{ .Values.domains.kids }}
@@ -92,7 +131,7 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: pihole-web
+  name: dns-admin
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "dns-exposure.labels" . | nindent 4 }}
@@ -100,11 +139,11 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`{{ .Values.piholeWeb.host }}`)
+    - match: Host(`{{ .Values.adminWeb.host }}`)
       kind: Rule
       services:
-        - name: {{ .Values.piholeWeb.serviceName }}
-          port: {{ .Values.piholeWeb.servicePort }}
+        - name: {{ .Values.adminWeb.serviceName }}
+          port: {{ .Values.adminWeb.servicePort }}
           scheme: http
   tls:
     certResolver: {{ .Values.certResolver }}

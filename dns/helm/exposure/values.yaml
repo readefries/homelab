@@ -1,8 +1,8 @@
 backends:
-  standardAppLabel: pihole
-  kidsAppLabel: pihole
-  standardDnsService: pihole-dns
-  kidsDnsService: pihole-dns
+  standardAppLabel: technitium-dns
+  kidsAppLabel: technitium-dns
+  standardDnsService: technitium-dns
+  kidsDnsService: technitium-dns
 
 domains:
   standard: dns.xs4some.nl
@@ -10,10 +10,10 @@ domains:
 
 certResolver: letsencrypt
 
-piholeWeb:
+adminWeb:
   host: pihole.xs4some.nl
-  serviceName: pihole-asgard-web
-  servicePort: 80
+  serviceName: technitium-asgard-web
+  servicePort: 5380
 
 loadBalancers:
   standard:
@@ -40,7 +40,7 @@ loadBalancers:
       ipv6: 2a02:a457:f2c0:0:1::d1
 
 doh:
-  enabled: true
+  enabled: false
   image: satishweb/doh-server:latest
   replicas: 2
   pathPrefix: /dns-query
