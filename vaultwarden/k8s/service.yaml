@@ -7,10 +7,9 @@ metadata:
     metallb.universe.tf/address-pool: dynamic-pool
 spec:
   type: LoadBalancer
-  ipFamilyPolicy: PreferDualStack
+  ipFamilyPolicy: SingleStack
   ipFamilies:
   - IPv4
-  - IPv6
   selector:
     app: vaultwarden
   ports:

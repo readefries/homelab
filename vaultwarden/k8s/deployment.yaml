@@ -20,7 +20,7 @@ spec:
         runAsUser: 0
       containers:
       - name: vaultwarden
-        image: vaultwarden/server:latest
+        image: vaultwarden/server:1.36.0
         securityContext:
           runAsNonRoot: false
           appArmorProfile:
