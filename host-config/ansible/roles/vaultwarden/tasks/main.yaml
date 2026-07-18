@@ -11,12 +11,6 @@
     dest: /tmp/vaultwarden-config/secret-filen-auth.yaml
     mode: '0600'
 
-- name: Template Vaultwarden gotify-backup-alert secret
-  template:
-    src: secret-gotify-backup-alert.yaml.j2
-    dest: /tmp/vaultwarden-config/secret-gotify-backup-alert.yaml
-    mode: '0600'
-
 - name: Template Vaultwarden codeberg-creds secret
   template:
     src: secret-codeberg-creds.yaml.j2
@@ -40,12 +34,6 @@
     cmd: kubectl apply -f /tmp/vaultwarden-config/secret-filen-auth.yaml
   register: vaultwarden_filen_secret
   changed_when: "'created' in vaultwarden_filen_secret.stdout or 'configured' in vaultwarden_filen_secret.stdout"
-
-- name: Apply Vaultwarden gotify-backup-alert secret
-  command:
-    cmd: kubectl apply -f /tmp/vaultwarden-config/secret-gotify-backup-alert.yaml
-  register: vaultwarden_gotify_secret
-  changed_when: "'created' in vaultwarden_gotify_secret.stdout or 'configured' in vaultwarden_gotify_secret.stdout"
 
 - name: Apply Vaultwarden codeberg-creds secret
   command:

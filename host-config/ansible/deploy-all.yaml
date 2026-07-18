@@ -9,9 +9,7 @@
     - k8s-namespaces
     - traefik
     - vaultwarden
-    - gotify
     - dns
     - mqtt
     - monitoring
     - pocket-id
-    - plex

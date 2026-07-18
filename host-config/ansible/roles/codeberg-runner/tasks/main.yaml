@@ -16,11 +16,17 @@
   changed_when: "'created' in runner_secret.stdout or 'configured' in runner_secret.stdout"
   no_log: true
 
+- name: Copy codeberg-runner Helm chart to target
+  copy:
+    src: "{{ playbook_dir }}/../../codeberg-runner/helm/"
+    dest: /tmp/codeberg-runner-chart/
+    mode: '0644'
+
 - name: Deploy codeberg-runner Helm chart
   command:
     cmd: >
       helm upgrade --install codeberg-runner
-      {{ playbook_dir }}/../../codeberg-runner/helm
+      /tmp/codeberg-runner-chart
       --namespace codeberg-runner
       --create-namespace
   register: helm_deploy

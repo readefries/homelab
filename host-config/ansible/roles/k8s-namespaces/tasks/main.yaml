@@ -3,13 +3,10 @@
   command:
     cmd: kubectl create namespace {{ item }}
   loop:
-    - gotify
     - monitoring
     - mqtt
-    - plex
     - syncthing
     - traefik
-    - transmission
     - vaultwarden
   register: ns_create
   changed_when: "'created' in ns_create.stdout or ns_create.rc == 0"

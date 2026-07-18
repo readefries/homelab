@@ -40,15 +40,11 @@ spec:
    - HTTP (80)
    - Application configured to listen on `::` via `ROCKET_ADDRESS=::`
 
-3. **Gotify** (`gotify/k8s/deployment.yaml`)
-   - HTTP (80)
-   - Service updated to LoadBalancer with dual-stack
-
-4. **DNS** (`dns/helm/exposure/values.yaml`)
+3. **DNS** (`dns/helm/exposure/values.yaml`)
    - 4 LoadBalancer services for CoreDNS (standard + kids, each with 2 IPs)
    - UDP and TCP on port 53
 
-5. **MQTT** (`mqtt/k8s/service-lb.yaml`)
+4. **MQTT** (`mqtt/k8s/service-lb.yaml`)
    - TCP port 1883
    - Updated with dual-stack
 
@@ -71,10 +67,9 @@ All located in `host-config/ansible/roles/`:
 2. **metallb** - Updated to deploy with new IPv6-aware configuration
 3. **traefik** - Deploy Traefik ingress controller
 4. **vaultwarden** - Deploy Vaultwarden password manager
-5. **gotify** - Deploy Gotify notification server
-6. **dns** - Deploy CoreDNS services
-7. **mqtt** - Deploy Mosquitto MQTT broker
-8. **monitoring** - Deploy Prometheus + Alertmanager
+5. **dns** - Deploy CoreDNS services
+6. **mqtt** - Deploy Mosquitto MQTT broker
+7. **monitoring** - Deploy Prometheus + Alertmanager
 
 ### Playbooks
 
@@ -122,7 +117,6 @@ The cluster-cidr and service-cidr **cannot be changed** after k3s installation. 
 - `traefik/k8s/service.yaml` - Already had dual-stack
 - `vaultwarden/k8s/service.yaml` - Created with dual-stack
 - `vaultwarden/k8s/deployment.yaml` - Added ROCKET_ADDRESS=::
-- `gotify/k8s/deployment.yaml` - Service updated to LoadBalancer
 - `dns/helm/exposure/values.yaml` - Load balancer dual-stack addresses
 - `mqtt/k8s/service-lb.yaml` - Updated to dual-stack
 

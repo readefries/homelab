@@ -2,13 +2,23 @@
 - name: Deploy all homelab workloads
   hosts: all
   become: yes
+  pre_tasks:
+    - name: Ensure root kubeconfig is present for kubectl and helm
+      shell:
+        cmd: |
+          if [ -f /etc/rancher/k3s/k3s.yaml ]; then
+            mkdir -p /root/.kube
+            cp /etc/rancher/k3s/k3s.yaml /root/.kube/config
+            chmod 600 /root/.kube/config
+          fi
+      changed_when: false
   roles:
     - longhorn
     - traefik
     - vaultwarden
-    - gotify
     - dns
     - mqtt
     - monitoring
     - www
     - codeberg-runner
+    - foldingathome

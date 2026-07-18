@@ -47,11 +47,6 @@ extraEnvVars:
   FTLCONF_dns_listeningMode: all
   TZ: Europe/Amsterdam
 
-dnsmasq:
-  enableCustomDnsMasq: true
-  customSettings:
-    - rebind-domain-ok=/plex.direct/
-
 podDisruptionBudget:
   enabled: true
   minAvailable: 1

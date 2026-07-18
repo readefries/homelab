@@ -40,16 +40,6 @@ spec:
                 secretKeyRef:
                   name: filen-auth
                   key: password
-            - name: ALERT_WEBHOOK
-              valueFrom:
-                secretKeyRef:
-                  name: gotify-backup-alert
-                  key: webhook-url
-            - name: ALERT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: gotify-backup-alert
-                  key: token
             volumeMounts:
             - name: data
               mountPath: /data

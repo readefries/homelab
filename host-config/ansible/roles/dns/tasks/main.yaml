@@ -7,27 +7,33 @@
   register: dns_ns
   changed_when: "'created' in dns_ns.stdout or 'configured' in dns_ns.stdout"
 
+- name: Copy DNS Helm charts and values to target
+  copy:
+    src: "{{ playbook_dir }}/../../dns/"
+    dest: /tmp/dns-config/
+    mode: '0644'
+
 - name: Deploy Unbound via Helm
   command:
-    cmd: helm upgrade --install dns-unbound {{ playbook_dir }}/../../dns/helm/unbound -n dns-system
+    cmd: helm upgrade --install dns-unbound /tmp/dns-config/helm/unbound -n dns-system
   register: unbound_result
   changed_when: "'has been upgraded' in unbound_result.stdout or 'STATUS: deployed' in unbound_result.stdout"
 
 - name: Deploy Technitium asgard via Helm
   command:
-    cmd: helm upgrade --install technitium-asgard {{ playbook_dir }}/../../dns/helm/technitium -n dns-system -f {{ playbook_dir }}/../../dns/technitium/primary-values.yaml
+    cmd: helm upgrade --install technitium-asgard /tmp/dns-config/helm/technitium -n dns-system -f /tmp/dns-config/technitium/primary-values.yaml
   register: technitium_asgard_result
   changed_when: "'has been upgraded' in technitium_asgard_result.stdout or 'STATUS: deployed' in technitium_asgard_result.stdout"
 
 - name: Deploy Technitium midgard via Helm
   command:
-    cmd: helm upgrade --install technitium-midgard {{ playbook_dir }}/../../dns/helm/technitium -n dns-system -f {{ playbook_dir }}/../../dns/technitium/secondary-values.yaml
+    cmd: helm upgrade --install technitium-midgard /tmp/dns-config/helm/technitium -n dns-system -f /tmp/dns-config/technitium/secondary-values.yaml
   register: technitium_midgard_result
   changed_when: "'has been upgraded' in technitium_midgard_result.stdout or 'STATUS: deployed' in technitium_midgard_result.stdout"
 
 - name: Deploy DNS exposure via Helm
   command:
-    cmd: helm upgrade --install dns-exposure {{ playbook_dir }}/../../dns/helm/exposure -n dns-system
+    cmd: helm upgrade --install dns-exposure /tmp/dns-config/helm/exposure -n dns-system
   register: exposure_result
   changed_when: "'has been upgraded' in exposure_result.stdout or 'STATUS: deployed' in exposure_result.stdout"
 

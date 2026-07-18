@@ -5,7 +5,7 @@ Self-hosted monitoring with Prometheus, Alertmanager, and kube-state-metrics.
 ## Components
 
 - **Prometheus** - Metrics collection and storage (30 day retention)
-- **Alertmanager** - Alert routing and notifications to Gotify
+- **Alertmanager** - Alert routing
 - **kube-state-metrics** - Kubernetes object metrics
 
 ## Deployment
@@ -18,21 +18,6 @@ Self-hosted monitoring with Prometheus, Alertmanager, and kube-state-metrics.
 
 - Prometheus: https://prometheus.xs4some.nl
 - Alertmanager: https://alertmanager.xs4some.nl
-
-## Configure Gotify Integration
-
-1. Open Gotify: https://gotify.xs4some.nl
-2. Create a new Application called "Prometheus Alerts"
-3. Copy the app token
-4. Update `k8s/alertmanager-config.yaml`:
-   ```yaml
-   url: 'http://gotify.gotify.svc.cluster.local:80/message?token=YOUR_TOKEN_HERE'
-   ```
-5. Re-apply and restart:
-   ```bash
-   kubectl apply -f k8s/alertmanager-config.yaml
-   kubectl rollout restart deployment/alertmanager -n monitoring
-   ```
 
 ## Alerts Configured
 

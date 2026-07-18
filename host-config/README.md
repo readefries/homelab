@@ -71,7 +71,6 @@ All workloads are configured with dual-stack LoadBalancer services:
 
 - **Traefik** - Ingress controller (HTTP/HTTPS)
 - **Vaultwarden** - Password manager
-- **Gotify** - Notification server
 - **DNS** - CoreDNS (standard and kids profiles)
 - **MQTT** - Mosquitto broker
 - **Monitoring** - Prometheus + Alertmanager
@@ -79,7 +78,7 @@ All workloads are configured with dual-stack LoadBalancer services:
 ### IP Addressing Strategy
 
 - **DNS services**: Use fixed IPv4/IPv6 addresses (configured via host_vars) so you can reference them in DHCP and upstream resolvers.
-- **Application services** (Traefik, Vaultwarden, Gotify, MQTT): Use dynamic MetalLB IP assignment; clients reach them via DNS names and Ingress.
+- **Application services** (Traefik, Vaultwarden, MQTT): Use dynamic MetalLB IP assignment; clients reach them via DNS names and Ingress.
 
 ### Application IPv6 Configuration
 

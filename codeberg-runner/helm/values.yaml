@@ -5,7 +5,7 @@ instanceUrl: https://codeberg.org
 
 # Runner image version
 runnerImage:
-  tag: 12
+  tag: 12.11.1
   pullPolicy: Always
 
 # Secret containing the runner registration token (must exist in the target namespace)

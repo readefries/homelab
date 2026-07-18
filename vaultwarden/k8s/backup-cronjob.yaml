@@ -28,21 +28,16 @@ spec:
               value: "/backups/vaultwarden/"
             - name: RETENTION_DAYS
               value: "30"
-            - name: FILEN_AUTH_CONFIG
+            - name: FILEN_EMAIL
               valueFrom:
                 secretKeyRef:
                   name: filen-auth
-                  key: .filen-cli-auth-config
-            - name: ALERT_WEBHOOK
+                  key: email
+            - name: FILEN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: gotify-backup-alert
-                  key: webhook-url
-            - name: ALERT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: gotify-backup-alert
-                  key: token
+                  name: filen-auth
+                  key: password
             volumeMounts:
             - name: data
               mountPath: /data
