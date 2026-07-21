@@ -1,0 +1,16 @@
+# Provisions the web jail's runtime only (Caddy + the Hugo toolchain). The actual
+# site content — git clone + `hugo` build — is done by the `web` Ansible role after
+# this template, so content can be rebuilt independently of re-provisioning the jail
+# (see jails/web/README.md; automated updates are deferred until the Forgejo runner
+# jails exist). TLS terminates at `ingress`; this Caddy serves plain HTTP only.
+#
+# Disable the FreeBSD-ports-kmods repo first: kernel-module packages are useless in a
+# jail (you can't kldload from one), and that repo's SRV-mirror lookups fail
+# intermittently — pkg treats any repo-update failure as fatal, so leaving it enabled
+# makes every PKG step below flaky ("transient resolver failure"). Done per-jail on
+# purpose; keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG caddy gohugo git
+SYSRC caddy_enable=YES
+CP files/Caddyfile /usr/local/etc/caddy/Caddyfile
+SERVICE caddy restart

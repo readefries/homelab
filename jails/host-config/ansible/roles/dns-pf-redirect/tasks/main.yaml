@@ -1,0 +1,40 @@
+---
+# Plain DNS (53) and DoT (853) aren't HTTP, so they can't ride through the `ingress`
+# Caddy jail like everything else — pf redirects them straight from the CARP VIP to
+# this host's own local `dns` jail instead. Runs on both freebsd hosts (dns_hosts);
+# each host only ever redirects to ITS OWN local jail, so CARP failover works without
+# any extra logic here — whichever host holds the VIP is also the one whose pf rule
+# is live.
+#
+# IPv6 sibling rules added alongside the IPv4 ones (dns_jail_ip6/carp_vip6) — same
+# `rdr pass` pattern, just `inet6` instead of `inet`. pf treats these as fully
+# independent rules (no special dual-stack syntax), so both families need their own
+# line.
+
+- name: Enable pf at boot
+  community.general.sysrc:
+    name: pf_enable
+    value: "YES"
+
+- name: Add DNS/DoT redirect rules to pf.conf
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    create: true
+    marker: "# {mark} ANSIBLE MANAGED DNS/DOT REDIRECT"
+    block: |
+      rdr pass on {{ ext_if }} inet proto { udp tcp } from any to {{ carp_vip }} port 53 -> {{ dns_jail_ip }} port 53
+      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 853 -> {{ dns_jail_ip }} port 853
+      rdr pass on {{ ext_if }} inet6 proto { udp tcp } from any to {{ carp_vip6 }} port 53 -> {{ dns_jail_ip6 }} port 53
+      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 853 -> {{ dns_jail_ip6 }} port 853
+
+# pf_enable=YES (above) only takes effect on next boot — /dev/pf doesn't exist until
+# pf.ko is actually loaded, and pfctl fails against a nonexistent /dev/pf otherwise.
+- name: Load pf kernel module now
+  ansible.builtin.command: kldload pf
+  register: pf_kldload
+  changed_when: "'already loaded' not in pf_kldload.stderr"
+  failed_when: pf_kldload.rc != 0 and 'already loaded' not in pf_kldload.stderr
+
+- name: Reload pf
+  ansible.builtin.command: pfctl -f /etc/pf.conf
+  changed_when: true

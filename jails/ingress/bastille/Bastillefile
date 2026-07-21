@@ -1,0 +1,10 @@
+# Ingress front door — installs Caddy only. The Caddyfile is rendered by the `ingress`
+# Ansible role (it references the other jails' IPs from group_vars), and the
+# carp_vip:80,443 -> this jail redirect is set by `ingress-pf-redirect`. Caddy gets
+# Let's Encrypt certs automatically once the router forwards WAN 80/443 here.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG caddy
+SYSRC caddy_enable=YES

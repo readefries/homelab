@@ -1,0 +1,37 @@
+---
+# HTTP/HTTPS arrive on the CARP VIP (the router forwards WAN 80/443 to carp_vip), but
+# the ingress jail lives on its own address — so pf redirects carp_vip:80,443 to the
+# local ingress jail. Same pattern and rationale as dns-pf-redirect (which handles
+# 53/853): runs on both freebsd hosts, each redirecting to ITS OWN local ingress jail,
+# so CARP failover needs no coordination — whichever host holds the VIP has the live
+# rule. Kept as a separate marked block in pf.conf so it composes with the DNS/DoT one.
+#
+# IPv6 sibling rules added alongside the IPv4 ones (ingress_jail_ip6/carp_vip6) —
+# same `rdr pass` pattern, just `inet6` instead of `inet` (pf needs a separate rule
+# per family, no combined dual-stack syntax).
+
+- name: Enable pf at boot
+  community.general.sysrc:
+    name: pf_enable
+    value: "YES"
+
+- name: Add HTTP/HTTPS redirect rules to pf.conf
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    create: true
+    marker: "# {mark} ANSIBLE MANAGED INGRESS HTTP/HTTPS REDIRECT"
+    block: |
+      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 80 -> {{ ingress_jail_ip }} port 80
+      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 443 -> {{ ingress_jail_ip }} port 443
+      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 80 -> {{ ingress_jail_ip6 }} port 80
+      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 443 -> {{ ingress_jail_ip6 }} port 443
+
+- name: Load pf kernel module now
+  ansible.builtin.command: kldload pf
+  register: pf_kldload
+  changed_when: "'already loaded' not in pf_kldload.stderr"
+  failed_when: pf_kldload.rc != 0 and 'already loaded' not in pf_kldload.stderr
+
+- name: Reload pf
+  ansible.builtin.command: pfctl -f /etc/pf.conf
+  changed_when: true

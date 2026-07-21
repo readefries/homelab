@@ -1,0 +1,39 @@
+---
+- name: Create web jail
+  ansible.builtin.command: >
+    bastille create web {{ freebsd_release }} {{ web_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/web
+
+- name: Apply web Bastille template
+  ansible.builtin.command: >
+    bastille template web {{ bastille_template_source }}/web
+  changed_when: true
+
+- name: Start web jail
+  ansible.builtin.command: bastille start web
+  changed_when: true
+
+# Site content build. Kept separate from the Bastillefile so content can be rebuilt
+# without re-provisioning the jail — this is the INTERIM update mechanism until the
+# Forgejo runner jails can build+push on commit (see jails/web/README.md). Builds
+# in-jail with the same `hugo --gc --minify` the source repo's own .forgejo CI uses;
+# the theme is a git submodule, so the clone/fetch must pull submodules or the SCSS
+# build fails.
+- name: Clone or update the Hugo site source in the web jail
+  ansible.builtin.command: >
+    bastille cmd web sh -c
+    'if [ -d /root/site-src/.git ]; then
+       git -C /root/site-src fetch --depth 1 origin {{ web_site_git_tag }} &&
+       git -C /root/site-src reset --hard FETCH_HEAD &&
+       git -C /root/site-src submodule update --init --recursive --depth 1;
+     else
+       git clone --depth 1 --branch {{ web_site_git_tag }} --recurse-submodules {{ web_site_git_repo }} /root/site-src;
+     fi'
+  changed_when: true
+
+- name: Build the Hugo site into Caddy's web root
+  ansible.builtin.command: >
+    bastille cmd web sh -c
+    'cd /root/site-src && hugo --gc --minify --destination /usr/local/www/site'
+  changed_when: true

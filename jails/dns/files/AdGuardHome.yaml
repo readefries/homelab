@@ -1,0 +1,240 @@
+# AdGuard Home config — a COMPLETE schema_version 34 config, not a partial overlay.
+#
+# Learned the hard way: AdGuard Home does NOT merge a partial config with its
+# defaults. Given an incomplete file it either refuses to parse or treats the run as
+# a first launch and demands the interactive setup wizard. So this file was generated
+# by running the wizard once against this exact AdGuard build (0.107.77) to emit a
+# valid full config, then hand-editing only the handful of keys this setup cares
+# about. When bumping the adguardhome package, regenerate rather than hand-patching
+# schema_version — the migrator shifts across releases.
+#
+# The keys deliberately changed from the wizard default are:
+#   - users: []            -> no admin password committed here. AdGuard skips the
+#                             wizard (a valid config exists) and serves with an OPEN
+#                             web UI on :3000; set the admin password via that UI on
+#                             first visit. UI is LAN-only / behind `ingress`.
+#   - dns.port: 53         -> AdGuard Home owns port 53 (the wizard used a scratch port)
+#   - dns.bind_hosts: ["::"] only — jail now has IPv6 too (dns_jail_ip6, see
+#     ../host-config/ansible/group_vars/all.yaml and roles/carp). Do NOT also list
+#     0.0.0.0: on FreeBSD, Go's net package binds "::" as a true dual-stack socket
+#     (shows as tcp46/udp46 in sockstat), which already serves IPv4 clients too.
+#     Listing both 0.0.0.0 and "::" together made AdGuard Home try to bind every
+#     port (53/853/443/3000/etc.) twice, and the second bind attempt on 853
+#     (DoT/DoQ) collided with the first ("address already in use"), which was a
+#     *fatal* error that killed the whole process — this is what silently broke
+#     DNS resolution (v4 and v6) after the IPv6 rollout. Verified fixed live:
+#     `sockstat -l` in the jail shows tcp46/udp46 sockets, and `drill` over both
+#     172.16.3.7 and dns_jail_ip6 (2a02:a457:f2c0:0::7) resolves correctly; DoT
+#     TLS handshake over IPv6 also verified with openssl s_client.
+#   - dns.upstream_dns: [127.0.0.1:5335] -> the local Unbound resolver. Unbound's conf
+#     says `interface: 127.0.0.1` but the shared-IP jail remaps loopback to the jail
+#     IP, so both Unbound's listener and this upstream resolve to 172.16.3.7:5335
+#     consistently (see files/unbound.conf header).
+#   - filters:             -> the single StevenBlack blocklist ported from the k3s
+#                             Technitium config (dns/technitium/*-values.yaml),
+#                             replacing the wizard's default AdGuard lists.
+#   - http.doh.insecure_enabled: true -> required for dns.xs4some.nl's DoH route to
+#     work at all: `ingress`/Caddy terminates public TLS and reverse-proxies
+#     /dns-query to this jail as plain HTTP on :3000, so AdGuard must accept
+#     unencrypted DoH on that listener or it 404s every request (confirmed: with this
+#     false, `curl http://<jail-ip>:3000/dns-query` -> 404, while the same request
+#     over TLS on :443 reaches the handler fine). NOTE: the older top-level
+#     `tls.allow_unencrypted_doh` key does the same thing on pre-0.107.0 builds but is
+#     ignored on this version (0.107.77) — don't rely on it.
+# Everything else is the wizard's own default and is kept verbatim for schema validity.
+http:
+  pprof:
+    port: 6060
+    enabled: false
+  doh:
+    routes:
+      - GET /dns-query
+      - POST /dns-query
+      - GET /dns-query/{ClientID}
+      - POST /dns-query/{ClientID}
+    insecure_enabled: true
+  address: 0.0.0.0:3000
+  session_ttl: 30d
+users: []
+auth_attempts: 5
+block_auth_min: 15
+http_proxy: ""
+language: ""
+theme: auto
+dns:
+  bind_hosts:
+    - "::"
+  port: 53
+  anonymize_client_ip: false
+  ratelimit: 20
+  ratelimit_subnet_len_ipv4: 24
+  ratelimit_subnet_len_ipv6: 56
+  ratelimit_whitelist: []
+  refuse_any: true
+  upstream_dns:
+    - 127.0.0.1:5335
+  upstream_dns_file: ""
+  bootstrap_dns:
+    - 9.9.9.10
+    - 149.112.112.10
+    - 2620:fe::10
+    - 2620:fe::fe:10
+  fallback_dns: []
+  upstream_mode: load_balance
+  fastest_timeout: 1s
+  allowed_clients: []
+  disallowed_clients: []
+  blocked_hosts:
+    - version.bind
+    - id.server
+    - hostname.bind
+  trusted_proxies:
+    - 127.0.0.0/8
+    - ::1/128
+  cache_enabled: true
+  cache_size: 4194304
+  cache_ttl_min: 0
+  cache_ttl_max: 0
+  cache_optimistic: false
+  cache_optimistic_answer_ttl: 30s
+  cache_optimistic_max_age: 12h
+  bogus_nxdomain: []
+  aaaa_disabled: false
+  enable_dnssec: true
+  edns_client_subnet:
+    custom_ip: ""
+    enabled: false
+    use_custom: false
+  max_goroutines: 300
+  handle_ddr: true
+  ipset: []
+  ipset_file: ""
+  bootstrap_prefer_ipv6: false
+  upstream_timeout: 10s
+  private_networks: []
+  use_private_ptr_resolvers: true
+  local_ptr_upstreams: []
+  use_dns64: false
+  dns64_prefixes: []
+  serve_http3: false
+  use_http3_upstreams: false
+  serve_plain_dns: true
+  hostsfile_enabled: true
+  pending_requests:
+    enabled: true
+# TLS here is NOT for terminating public HTTPS (ingress/Caddy does that). It exists so
+# AdGuard can serve DoT on :853 (raw DNS-over-TLS, reached directly via
+# carp_vip:853 -> pf -> this jail via dns-pf-redirect, so AdGuard must terminate the
+# TLS itself). DoH is handled separately below (http.doh.insecure_enabled) since it
+# rides through `ingress`/Caddy as plain HTTP on :3000.
+# The cert is the same dns.xs4some.nl cert Caddy obtained; the dns jail gets it via a
+# read-only nullfs mount of Caddy's cert dir at /mnt/certs (see the dns role). AdGuard
+# must be reloaded when Caddy renews it.
+tls:
+  enabled: true
+  server_name: dns.xs4some.nl
+  force_https: false
+  port_https: 443
+  port_dns_over_tls: 853
+  port_dns_over_quic: 853
+  port_dnscrypt: 0
+  dnscrypt_config_file: ""
+  certificate_chain: ""
+  private_key: ""
+  certificate_path: /mnt/certs/dns.xs4some.nl.crt
+  private_key_path: /mnt/certs/dns.xs4some.nl.key
+  strict_sni_check: false
+querylog:
+  dir_path: ""
+  ignored: []
+  interval: 90d
+  size_memory: 1000
+  enabled: true
+  ignored_enabled: false
+  file_enabled: true
+statistics:
+  dir_path: ""
+  ignored: []
+  interval: 1d
+  enabled: true
+  ignored_enabled: false
+filters:
+  - enabled: true
+    url: https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling/hosts
+    name: StevenBlack (fakenews-gambling)
+    id: 1
+whitelist_filters: []
+user_rules: []
+dhcp:
+  enabled: false
+  interface_name: ""
+  local_domain_name: lan
+  dhcpv4:
+    gateway_ip: ""
+    subnet_mask: ""
+    range_start: ""
+    range_end: ""
+    lease_duration: 86400
+    icmp_timeout_msec: 1000
+    options: []
+  dhcpv6:
+    range_start: ""
+    lease_duration: 86400
+    ra_slaac_only: false
+    ra_allow_slaac: false
+filtering:
+  blocking_ipv4: ""
+  blocking_ipv6: ""
+  blocked_services:
+    schedule:
+      time_zone: Local
+    ids: []
+  protection_disabled_until: null
+  safe_search:
+    enabled: false
+    bing: true
+    duckduckgo: true
+    ecosia: true
+    google: true
+    pixabay: true
+    yandex: true
+    youtube: true
+  blocking_mode: default
+  parental_block_host: family-block.dns.adguard.com
+  safebrowsing_block_host: standard-block.dns.adguard.com
+  rewrites: []
+  safe_fs_patterns:
+    - /var/db/adguardhome/userfilters/*
+  safebrowsing_cache_size: 1048576
+  safesearch_cache_size: 1048576
+  parental_cache_size: 1048576
+  cache_time: 30
+  filters_update_interval: 24
+  blocked_response_ttl: 10
+  filtering_enabled: true
+  rewrites_enabled: true
+  parental_enabled: false
+  safebrowsing_enabled: false
+  protection_enabled: true
+clients:
+  runtime_sources:
+    whois: true
+    arp: true
+    rdns: true
+    dhcp: true
+    hosts: true
+  persistent: []
+log:
+  enabled: true
+  file: ""
+  max_backups: 0
+  max_size: 100
+  max_age: 3
+  compress: false
+  local_time: false
+  verbose: false
+os:
+  group: ""
+  user: ""
+  rlimit_nofile: 0
+schema_version: 34

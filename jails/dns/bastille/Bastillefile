@@ -1,0 +1,38 @@
+# Confirmed against bastille 1.4.4's template.sh: relative `CP` source paths
+# resolve as `${bastille_template}/${args}` — i.e. relative to this
+# Bastillefile's own directory on the host (/usr/local/etc/bastille-templates/dns),
+# not one level up. `files/` is synced alongside this Bastillefile by
+# bastille-install's "Sync per-jail files directories" task, so the paths below
+# are relative to that. Config content ported from dns/helm/unbound and
+# dns/technitium respectively — see files/*.conf/*.yaml header comments for what
+# changed and why.
+
+# Disable the FreeBSD-ports-kmods repo: useless in a jail and its SRV-mirror lookups
+# fail intermittently, which pkg treats as fatal for the whole update (see the web
+# jail's Bastillefile for the full note). Keep in sync across jails.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG unbound adguardhome ca_root_nss
+SYSRC unbound_enable=YES
+SYSRC adguardhome_enable=YES
+# Run AdGuard Home as root. It must bind privileged ports 53 (plain DNS) and 853
+# (DoT), but the FreeBSD port defaults adguardhome_user=unbound, and a non-root
+# user can't bind <1024 — the service dies at startup with
+# "listen udp 0.0.0.0:53: bind: permission denied". FreeBSD has no per-port
+# capability grant like Linux setcap, so the clean options are root or mac_portacl;
+# root is simplest and the jail itself is the security boundary.
+SYSRC adguardhome_user=root
+SYSRC adguardhome_group=wheel
+CP files/unbound.conf /usr/local/etc/unbound/unbound.conf
+# lowercase path: the FreeBSD adguardhome rc script defaults adguardhome_config to
+# /usr/local/etc/adguardhome/AdGuardHome.yaml (confirmed in the port's rc.d script).
+# The capital-A /usr/local/etc/AdGuardHome/ dir is AdGuard's own historical default
+# and is NOT what the service reads — CPing there left the service starting with no
+# config and demanding the first-run wizard.
+CP files/AdGuardHome.yaml /usr/local/etc/adguardhome/AdGuardHome.yaml
+# restart, not start: `bastille template` is meant to be re-runnable, but
+# `service <svc> start` returns non-zero ("already running") on a jail whose
+# services are already up, which aborts the whole template partway through.
+# `restart` is a no-op-then-start when stopped and a clean bounce when running, so
+# it also picks up any config change in the CP'd files above on a re-apply.
+SERVICE unbound restart
+SERVICE adguardhome restart

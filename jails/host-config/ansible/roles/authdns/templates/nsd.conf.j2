@@ -1,0 +1,108 @@
+# Rendered by the `authdns` Ansible role — NOT CP'd by the Bastillefile, because
+# unlike dns/files/AdGuardHome.yaml (identical on every host) this file's content
+# genuinely differs per host: {{ authdns_primary_host }} gets the real, hand-edited
+# zone data + provide-xfr/notify to the secondaries, every other host in
+# authdns_hosts gets a plain secondary config with no local zone data. Same pattern
+# as ingress/templates/Caddyfile.j2 (rendered separately because it needs per-host
+# Jinja logic that a static Bastillefile CP can't express).
+#
+# Day-to-day zone edits happen by SSHing into {{ authdns_primary_host }} and editing
+# the zonefile directly + `service nsd reload` — see authdns/README.md. This
+# template is only re-rendered by Ansible when the *infrastructure* around it
+# changes (secondary IPs, TSIG key, jail addressing), not for routine record edits.
+
+server:
+	ip-address: {{ authdns_jail_ip }}
+	ip-address: {{ authdns_jail_ip6 }}
+	do-ip4: yes
+	do-ip6: yes
+	port: 53
+
+	# No chroot: the jail itself is already the security boundary (same reasoning
+	# as running AdGuard Home as root in the `dns` jail — see dns/bastille's
+	# Bastillefile comment). Layering NSD's own chroot on top of that just adds
+	# path-resolution foot-guns (CP'd zonefiles/keys living outside the chroot)
+	# for no real extra isolation.
+	chroot: ""
+
+	zonesdir: "/usr/local/etc/nsd/zones"
+	pidfile: "/var/run/nsd/nsd.pid"
+	logfile: "/var/log/nsd.log"
+	hide-version: yes
+
+# Shared between primary and every secondary (internal AXFR peer included, not just
+# the external ClouDNS one) — one key is enough since this is authenticating a
+# transfer channel, not separate trust domains. Move to Ansible Vault once this is
+# a real production secret path (see authdns_tsig_key's own comment in group_vars).
+key:
+	name: "authdns-tsig"
+	algorithm: hmac-sha256
+	secret: "{{ authdns_tsig_key }}"
+
+{% if inventory_hostname == authdns_primary_host %}
+# PRIMARY: real, hand-edited zone data lives here. provide-xfr/notify go to the
+# external ClouDNS secondary IPs (authdns_secondary_ips/6, from ClouDNS's own
+# account dashboard — see group_vars) AND to the internal peer host, so both
+# copies stay in sync whenever the SOA serial is bumped and `service nsd reload`
+# is run here.
+zone:
+	name: "xs4some.nl"
+	# Points at the DNSSEC-*signed* output, not the raw hand-edited zonefile — NSD
+	# doesn't sign zones itself. See authdns/README.md's "DNSSEC" section: after any
+	# hand-edit + serial bump, re-run `ldns-signzone` (or the sign-zone.sh wrapper)
+	# before reloading, or NSD will keep serving the last signed snapshot.
+	zonefile: "xs4some.nl.zone.signed"
+	# ClouDNS's AXFR requests arrive without a TSIG record (confirmed via tcpdump —
+	# their query is a bare 28-byte AXFR? with no signature), so a TSIG-required
+	# provide-xfr/notify entry gets every real transfer attempt refused by NSD
+	# ("Refused" reply, visible in a packet capture). ClouDNS doesn't support
+	# TSIG-authenticated transfers on this account, so we fall back to NOKEY
+	# (IP-address-only ACL) for these entries specifically — we're already
+	# whitelisting their exact source IPs via pf + this same ACL, so this isn't
+	# an open zone transfer. TSIG stays required for the internal peer host
+	# below, since we control both ends of that relationship.
+{% for ip in authdns_secondary_ips %}
+	notify: {{ ip }} NOKEY
+	provide-xfr: {{ ip }} NOKEY
+{% endfor %}
+{% for ip in authdns_secondary_ips6 %}
+	# ClouDNS publishes its IPv6 AXFR sources as whole /64 ranges, not single
+	# addresses. NSD's `notify:` requires an exact address (it's an outbound
+	# "pull now" nudge to one specific host), so it can't target a range —
+	# only `provide-xfr:`/`allow-notify:`/`request-xfr:` accept ranges (they're
+	# just matching an incoming connection's source IP). ClouDNS still picks
+	# up changes via its own periodic SOA refresh even without NOTIFY.
+{% if '/' not in ip %}
+	notify: {{ ip }} NOKEY
+{% endif %}
+	provide-xfr: {{ ip }} NOKEY
+{% endfor %}
+{% if authdns_peer_ip %}
+	notify: {{ authdns_peer_ip }} authdns-tsig
+	provide-xfr: {{ authdns_peer_ip }} authdns-tsig
+{% else %}
+	# No internal secondary peer configured yet: {{ authdns_peer_host | default('the other authdns_hosts entry') }}
+	# doesn't have a reachable address set (no `ansible_host` in inventory) — this
+	# host doesn't exist/isn't provisioned yet. Add `ansible_host` for it in the
+	# inventory once it is, then re-run this role to add its notify/provide-xfr
+	# entries automatically.
+{% endif %}
+{% else %}
+# SECONDARY: no local zone data, ever — this is populated purely by pulling AXFR/
+# IXFR from the primary ({{ authdns_primary_host }}) over the internal LAN, not
+# through pf/CARP (this is host-to-host, never internet-facing). NSD still needs a
+# zonefile path here: it's where NSD caches its own copy of what it last
+# transferred, not something to hand-edit.
+{% if authdns_peer_ip %}
+zone:
+	name: "xs4some.nl"
+	zonefile: "xs4some.nl.zone"
+	allow-notify: {{ authdns_peer_ip }} authdns-tsig
+	request-xfr: {{ authdns_peer_ip }} authdns-tsig
+{% else %}
+# Zone block omitted: {{ authdns_primary_host }}'s reachable internal address isn't
+# known yet (no `ansible_host` set for it in the inventory). Add one and re-run
+# this role — until then this host has no zone configured at all, which is fine
+# since it isn't meant to be deployed before {{ authdns_primary_host }} anyway.
+{% endif %}
+{% endif %}

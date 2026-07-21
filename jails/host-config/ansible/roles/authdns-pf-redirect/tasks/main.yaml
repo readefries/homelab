@@ -1,0 +1,63 @@
+---
+# Hidden master: only the secondary provider's own IPs may reach this jail's AXFR/
+# NOTIFY port — nobody else, not even LAN clients, since this jail never answers
+# ordinary queries. Uses its own dedicated CARP VIP (authdns_carp_vip), separate from
+# carp_vip which ingress/dns share — see authdns/README.md for why: the recursive
+# resolver's port 53 on carp_vip is LAN-only and never port-forwarded, while
+# authdns_carp_vip is the one address that should actually get the router's WAN:53
+# forward, and the two can't share a VIP without their rdr rules colliding on the
+# same port. Runs on both hosts (same as dns-pf-redirect) — whichever currently holds
+# authdns_carp_vip is the one actually receiving redirected traffic.
+#
+# The per-IP allow-list needs the translation (`rdr`) and filtering (`pass`/`block`)
+# rules kept in separate groups, translation first — FreeBSD pf enforces a strict
+# rule-category order (translation before filtering) and errors ("Rules must be in
+# order...") if they're interleaved. That also rules out `rdr pass ... quick`
+# (`quick` isn't valid on the legacy `rdr` grammar at all — confirmed against
+# pfctl's own BNF, no such token). So: plain `rdr` (no `pass`) for the NAT step per
+# allowed IP, then explicit `pass in quick` per allowed IP, then `block in quick` as
+# the catch-all. The `quick` on the per-IP `pass` rules is what actually matters:
+# pf without it uses last-matching-rule-wins, and the catch-all block matches every
+# source (not just unlisted ones) — without `quick` stopping evaluation at the
+# allowed IPs first, that unconditional block would win for EVERY packet, including
+# from the allowed secondary IPs, silently defeating the allow-list the moment
+# authdns_secondary_ips is filled in. Verified the combined ruleset (this block
+# appended after ingress-pf-redirect's and dns-pf-redirect's) with `pfctl -n`.
+#
+# IPv6 (authdns_secondary_ips6/authdns_carp_vip6/authdns_jail_ip6) follows the exact
+# same three-group shape, just kept as its own set of `inet6` rules rather than
+# merged into the `inet` ones — pf rules are per-address-family, no combined
+# dual-stack syntax, and category ordering is global (ALL rdr rules — both families —
+# still have to come before ANY pass/block rule), so the v6 rdr rules are grouped
+# with the v4 rdr rules, then v6 pass/block after the v4 pass/block. Re-verified with
+# `pfctl -n` against the full combined ruleset including this IPv6 block.
+
+- name: Enable pf at boot
+  community.general.sysrc:
+    name: pf_enable
+    value: "YES"
+
+- name: Add authoritative DNS transfer rules to pf.conf
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    create: true
+    marker: "# {mark} ANSIBLE MANAGED AUTHDNS TRANSFER"
+    block: |
+      {% for ip in authdns_secondary_ips %}
+      rdr on {{ ext_if }} inet proto { udp tcp } from {{ ip }} to {{ authdns_carp_vip }} port 53 -> {{ authdns_jail_ip }} port 53
+      {% endfor %}
+      {% for ip in authdns_secondary_ips6 %}
+      rdr on {{ ext_if }} inet6 proto { udp tcp } from {{ ip }} to {{ authdns_carp_vip6 }} port 53 -> {{ authdns_jail_ip6 }} port 53
+      {% endfor %}
+      {% for ip in authdns_secondary_ips %}
+      pass in quick on {{ ext_if }} inet proto { udp tcp } from {{ ip }} to {{ authdns_carp_vip }} port 53
+      {% endfor %}
+      {% for ip in authdns_secondary_ips6 %}
+      pass in quick on {{ ext_if }} inet6 proto { udp tcp } from {{ ip }} to {{ authdns_carp_vip6 }} port 53
+      {% endfor %}
+      block in quick on {{ ext_if }} inet proto { udp tcp } to {{ authdns_carp_vip }} port 53
+      block in quick on {{ ext_if }} inet6 proto { udp tcp } to {{ authdns_carp_vip6 }} port 53
+
+- name: Reload pf
+  ansible.builtin.command: pfctl -f /etc/pf.conf
+  changed_when: true

@@ -1,0 +1,9 @@
+---
+# NSD's rc.d script supports `reload` natively (sends SIGHUP, confirmed by reading
+# /usr/local/etc/rc.d/nsd's `extra_commands="reload"` — a fast reread of the config
+# + zonefiles, no full restart/AXFR-session drop needed). Deliberately not using
+# nsd-control here: that needs its own separate TLS cert/key setup
+# (nsd-control-setup) for no real benefit in this single-host-per-side setup.
+- name: reload nsd
+  ansible.builtin.command: bastille cmd authdns service nsd reload
+  changed_when: true

@@ -1,0 +1,106 @@
+---
+# Runs on both hosts in authdns_hosts, but NOT identically: authdns_primary_host
+# (midgard) gets the real, hand-edited zone data; the other host gets NSD configured
+# as a plain secondary that pulls via internal AXFR/IXFR from the primary. That's why
+# this applies a different Bastille template per host instead of the same one to
+# both — see README.md for the actual day-to-day editing workflow and why it's
+# deliberately NOT "Ansible pushes identical content to both."
+#
+# Dual-stack: quoting IPv4+IPv6 as one space-separated argument is bastille's own
+# documented syntax for a shared-IP (non-VNET) jail with both families — see
+# ingress/tasks/main.yaml's create-task comment for the full rationale. IPv6 matters
+# here specifically so ClouDNS's IPv6 AXFR/NOTIFY sources (authdns_secondary_ips6)
+# can reach this jail directly, once authdns-pf-redirect's inet6 rules forward them.
+
+- name: Create authdns jail
+  ansible.builtin.command: >
+    bastille create authdns {{ freebsd_release }} "{{ authdns_jail_ip }} {{ authdns_jail_ip6 }}" {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/authdns
+
+- name: Apply authdns Bastille template (primary or secondary, depending on host)
+  ansible.builtin.command: >
+    bastille template authdns
+    {{ bastille_template_source }}/authdns-{{ 'primary' if inventory_hostname == authdns_primary_host else 'secondary' }}
+  changed_when: true
+
+- name: Start authdns jail
+  ansible.builtin.command: bastille start authdns
+  changed_when: true
+
+# nsd.conf differs per host (real zone data + provide-xfr/notify on the primary,
+# a plain secondary config with no local zone data everywhere else) and needs
+# Jinja logic a static Bastillefile CP can't express — same reasoning as
+# ingress/tasks/main.yaml's separate "Render Caddyfile" step. Figure out the
+# other host in authdns_hosts and its reachable address (if any) first, so the
+# template can conditionally add the internal AXFR peer entries only once that
+# host actually exists/has an ansible_host set in the inventory (see the
+# template's own comments — asgard doesn't exist yet, so this resolves to empty
+# for now and the internal-peer entries are simply omitted, not broken).
+- name: Determine the other host in authdns_hosts
+  ansible.builtin.set_fact:
+    authdns_peer_host: "{{ (groups['authdns_hosts'] | difference([inventory_hostname]))[0] | default('') }}"
+
+- name: Determine that peer's reachable address, if known
+  ansible.builtin.set_fact:
+    authdns_peer_ip: "{{ hostvars[authdns_peer_host]['ansible_host'] | default('') if authdns_peer_host and authdns_peer_host in hostvars else '' }}"
+
+- name: Render nsd.conf
+  ansible.builtin.template:
+    src: nsd.conf.j2
+    dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/nsd.conf"
+    mode: "0640"
+  notify: reload nsd
+
+# DNSSEC key material only exists/matters on the primary — the secondary never signs,
+# it just serves whatever signed zonefile it pulls via AXFR from the primary. Restoring
+# these from vault on every run is what makes a jail rebuild safe: without this, a lost
+# jail would mean generating a brand new KSK/ZSK and re-publishing a new DS record (a
+# validation outage until the old DS ages out of caches/the registry). This does NOT
+# re-sign the zone itself — that's still the manual `ldns-signzone` step in the
+# "Day-to-day zone edits" section of README.md; this task only restores the raw key
+# files so that step (or a rebuild) has something to sign with.
+- name: Ensure NSD zones directory exists (primary DNSSEC key material)
+  ansible.builtin.file:
+    path: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  when: inventory_hostname == authdns_primary_host
+
+- name: Restore DNSSEC public key files (KSK/ZSK, not sensitive)
+  ansible.builtin.copy:
+    content: "{{ item.content }}\n"
+    dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones/{{ item.basename }}.key"
+    owner: root
+    group: wheel
+    mode: "0644"
+  loop:
+    - { basename: "{{ authdns_ksk_basename }}", content: "{{ authdns_ksk_key }}" }
+    - { basename: "{{ authdns_zsk_basename }}", content: "{{ authdns_zsk_key }}" }
+  when: inventory_hostname == authdns_primary_host
+
+- name: Restore DNSSEC private key files (KSK/ZSK, from Ansible Vault)
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones/{{ item.basename }}.private"
+    owner: root
+    group: wheel
+    mode: "0600"
+  loop:
+    - { basename: "{{ authdns_ksk_basename }}", content: "{{ authdns_ksk_private }}" }
+    - { basename: "{{ authdns_zsk_basename }}", content: "{{ authdns_zsk_private }}" }
+  when: inventory_hostname == authdns_primary_host
+  no_log: true
+
+- name: Ensure NSD is running
+  ansible.builtin.command: bastille cmd authdns service nsd status
+  register: _nsd_status
+  changed_when: false
+  failed_when: false
+
+- name: Start NSD if not running
+  ansible.builtin.command: bastille cmd authdns service nsd start
+  when: "'is running' not in _nsd_status.stdout"
+  changed_when: true

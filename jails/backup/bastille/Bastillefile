@@ -1,0 +1,16 @@
+# Dedicated backup jail. Installs the tooling only — rclone (single Go binary, native
+# Filen backend) + sqlite3 (for consistent Vaultwarden db snapshots) + the generic
+# runner script. The dynamic/secret bits are applied by the `backup` Ansible role,
+# NOT here: the rclone Filen credentials (rendered from the vault into
+# /root/.config/rclone/rclone.conf), the read-only nullfs mounts of each service
+# jail's data, and the per-service cron entries (both driven by backup_jobs). This
+# mirrors the k3s per-service backup CronJobs (backup/) without a container runtime.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG rclone sqlite3
+CP files/jail-backup.sh /usr/local/sbin/jail-backup.sh
+CMD chmod 755 /usr/local/sbin/jail-backup.sh
+# cron runs the backups from inside this jail.
+SYSRC cron_enable=YES

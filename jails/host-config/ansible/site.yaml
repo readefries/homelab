@@ -1,0 +1,57 @@
+---
+- name: Bootstrap FreeBSD jail hosts
+  hosts: freebsd_hosts
+  become: true
+  tags: [bootstrap]
+  roles:
+    - bastille-install
+    - carp
+
+- name: Deploy ingress jail (both hosts, active/passive via CARP)
+  hosts: ingress_hosts
+  become: true
+  tags: [ingress]
+  roles:
+    - ingress
+    - ingress-pf-redirect
+
+- name: Deploy DNS jail (both hosts, active/passive via CARP)
+  hosts: dns_hosts
+  become: true
+  tags: [dns]
+  roles:
+    - dns
+    - dns-pf-redirect
+
+- name: Deploy Vaultwarden jail
+  hosts: vaultwarden_hosts
+  become: true
+  tags: [vaultwarden]
+  roles:
+    - vaultwarden
+
+- name: Deploy web jail (both hosts, identical static content — no VIP of its own,
+    just so ingress always has a local copy to proxy to regardless of which host is
+    currently CARP-active)
+  hosts: web_hosts
+  become: true
+  tags: [web]
+  roles:
+    - web
+
+- name: Deploy backup jail (backs up other jails' data to Filen via rclone — see
+    backup_jobs in group_vars)
+  hosts: backup_hosts
+  become: true
+  tags: [backup]
+  roles:
+    - backup
+
+- name: Deploy authoritative DNS hidden master (both hosts, active/passive via its
+    own dedicated CARP VIP — see authdns/README.md)
+  hosts: authdns_hosts
+  become: true
+  tags: [authdns]
+  roles:
+    - authdns
+    - authdns-pf-redirect

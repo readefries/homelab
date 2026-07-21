@@ -1,0 +1,9 @@
+# Managed by the `backup` Ansible role. rclone remote for Filen. The password and
+# api_key are obscured at deploy time (rclone obscure) from the raw vault values —
+# this file is only rendered when it doesn't already exist (see the role), so the
+# obscured forms stay stable. To rotate creds, remove this file and re-run the role.
+[filen]
+type = filen
+email = {{ filen_email }}
+password = {{ _filen_password_obscured }}
+api_key = {{ _filen_api_key_obscured }}

@@ -1,0 +1,85 @@
+---
+# Two shared VIPs between the two hosts — does the job MetalLB does for free on the
+# k3s side. carp_vip/carp_vhid is ingress+dns (recursive); authdns_carp_vip/vhid is
+# authdns (its own VIP so its AXFR/NOTIFY listener on port 53 never collides with the
+# recursive resolver's port 53 on carp_vip — see authdns/README.md). carp_advskew is
+# set per-host in the inventory and applies to both VIPs, so whichever host has the
+# lower skew is preferred master for everything; split into per-VIP advskew later if
+# you want different hosts preferred for different services.
+#
+# Found the hard way: this FreeBSD release has no separate carpN pseudo-interface at
+# all — "carp" doesn't appear in `ifconfig -C`'s list of cloneable interfaces, even
+# with carp.ko loaded. CARP vhids attach directly to the real interface instead, per
+# ifconfig(8)'s own CARP Parameters section: `ifconfig <if> vhid N ... <ip>/<prefix>`.
+# The cloned_interfaces="carp0"/ifconfig_carp0=... pattern documented for older
+# FreeBSD versions doesn't apply here — this uses ext_if (re0) directly via the
+# standard ifconfig_IF_aliasN rc.conf convention for multiple addresses on one
+# interface.
+#
+# Each VIP now has an IPv6 sibling (carp_vip6/authdns_carp_vip6) sharing the SAME
+# vhid as its IPv4 counterpart — confirmed both in ifconfig(8)'s own docs ("If the
+# vhid keyword is supplied along with an 'inet6' or 'inet' address, then this address
+# is configured to be run under control of the specified vhid") and empirically
+# tested live on midgard (`ifconfig rge0 inet6 vhid 10 ... <addr>/64` attached
+# cleanly, showing up as `vhid 10` alongside the existing IPv4 VIP, then removed with
+# `-alias`). So no second vhid/CARP instance is needed for IPv6 — one CARP group
+# fails over both families together. rc.conf's own IPv6 alias convention uses
+# `prefixlen` instead of a `/N` suffix (per rc.conf(5)'s IPv6 alias examples), unlike
+# the IPv4 aliases below.
+
+- name: Persist carp module at boot
+  community.general.sysrc:
+    name: carp_load
+    value: "YES"
+    path: /boot/loader.conf
+
+- name: Load carp kernel module now (loader.conf only takes effect on next boot)
+  ansible.builtin.command: kldload carp
+  register: carp_kldload
+  changed_when: "'already loaded' not in carp_kldload.stderr"
+  failed_when: carp_kldload.rc != 0 and 'already loaded' not in carp_kldload.stderr
+
+- name: Configure CARP virtual IPs as aliases on the external interface
+  ansible.builtin.blockinfile:
+    path: /etc/rc.conf
+    marker: "# {mark} ANSIBLE MANAGED CARP VIP"
+    block: |
+      ifconfig_{{ ext_if }}_alias0="vhid {{ carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ carp_vip }}/{{ carp_prefix }}"
+      ifconfig_{{ ext_if }}_alias1="vhid {{ authdns_carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ authdns_carp_vip }}/{{ carp_prefix }}"
+      ifconfig_{{ ext_if }}_alias2="inet6 vhid {{ carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ carp_vip6 }} prefixlen {{ carp_prefix6 }}"
+      ifconfig_{{ ext_if }}_alias3="inet6 vhid {{ authdns_carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ authdns_carp_vip6 }} prefixlen {{ carp_prefix6 }}"
+
+# Applied directly as targeted ifconfig alias commands (not `service netif restart`)
+# so this takes effect immediately without bouncing ext_if's base config/existing
+# connection — this network has had enough unexplained link drops already.
+#
+# Read current interface state first so the apply below is idempotent: re-running
+# `ifconfig <if> vhid N ... <ip>` for a VIP that's ALREADY aliased fails with
+# `SIOCAIFADDR: No such file or directory` / `Protocol not available` (found the
+# hard way — the whole bootstrap play aborted here on the second run because both
+# VIPs were already up from rc.conf at boot). Skipping already-present VIPs makes
+# this safe to re-run.
+- name: Read current addresses on the external interface
+  ansible.builtin.command: ifconfig {{ ext_if }}
+  register: carp_ifconfig
+  changed_when: false
+
+- name: Apply CARP VIPs now (only those not already present)
+  ansible.builtin.command: >
+    ifconfig {{ ext_if }} vhid {{ item.vhid }} advskew {{ carp_advskew }}
+    pass "{{ carp_password }}" {{ item.vip }}/{{ carp_prefix }}
+  loop:
+    - { vhid: "{{ carp_vhid }}", vip: "{{ carp_vip }}" }
+    - { vhid: "{{ authdns_carp_vhid }}", vip: "{{ authdns_carp_vip }}" }
+  when: item.vip not in carp_ifconfig.stdout
+  changed_when: true
+
+- name: Apply IPv6 CARP VIPs now (only those not already present)
+  ansible.builtin.command: >
+    ifconfig {{ ext_if }} inet6 vhid {{ item.vhid }} advskew {{ carp_advskew }}
+    pass "{{ carp_password }}" {{ item.vip }}/{{ carp_prefix6 }}
+  loop:
+    - { vhid: "{{ carp_vhid }}", vip: "{{ carp_vip6 }}" }
+    - { vhid: "{{ authdns_carp_vhid }}", vip: "{{ authdns_carp_vip6 }}" }
+  when: item.vip not in carp_ifconfig.stdout
+  changed_when: true

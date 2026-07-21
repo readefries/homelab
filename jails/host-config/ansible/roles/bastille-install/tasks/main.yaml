@@ -1,0 +1,123 @@
+---
+# Host networking prerequisite — must come before ANY pkg operation (installing
+# bastille below, bootstrapping the release, and every jail's own PKG step) since
+# those all need to reach the FreeBSD mirrors over IPv4. This network's DHCP doesn't
+# reliably install an IPv4 default route (see default_gateway in group_vars), so set
+# it statically. Persisted in rc.conf AND applied live so the same run that sets it
+# can immediately use it.
+- name: Set IPv4 default router in rc.conf
+  community.general.sysrc:
+    name: defaultrouter
+    value: "{{ default_gateway }}"
+  register: defaultrouter_set
+
+- name: Read current IPv4 default route
+  ansible.builtin.command: netstat -rn -f inet
+  register: inet_routes
+  changed_when: false
+
+- name: Apply IPv4 default route now if missing
+  ansible.builtin.command: route -n add -inet default {{ default_gateway }}
+  when: "'default' not in inet_routes.stdout"
+  changed_when: true
+
+- name: Install Bastille
+  community.general.pkgng:
+    name: bastille
+    state: present
+
+- name: Enable Bastille at boot
+  community.general.sysrc:
+    name: bastille_enable
+    value: "YES"
+
+# Jail DNS. Bastille seeds every new jail's /etc/resolv.conf by copying the file named
+# by bastille_resolv_conf at create time — which defaults to the HOST's
+# /etc/resolv.conf. That host file still lists the dying old k3s resolver (172.16.2.3)
+# as its only IPv4 nameserver, and jails run with ip6 disabled, so a freshly created
+# jail can't resolve anything and every `pkg` step fails with "transient resolver
+# failure". Point bastille at a curated file instead: our own `dns` jail (172.16.3.7,
+# host-local — on asgard this is asgard's own dns jail) first, Quad9 (9.9.9.9) as a
+# fallback for the bootstrap window before the dns jail is up (incl. the dns jail's
+# own first provisioning, where 172.16.3.7 is itself and not yet answering).
+- name: Curated resolv.conf for jails
+  ansible.builtin.copy:
+    dest: /usr/local/etc/bastille/jail-resolv.conf
+    content: |
+      nameserver {{ dns_jail_ip }}
+      nameserver 9.9.9.9
+    mode: "0644"
+
+- name: Point bastille at the curated jail resolv.conf
+  ansible.builtin.lineinfile:
+    path: /usr/local/etc/bastille/bastille.conf
+    regexp: '^bastille_resolv_conf='
+    line: 'bastille_resolv_conf="/usr/local/etc/bastille/jail-resolv.conf"'
+
+- name: Create ZFS dataset for jails
+  ansible.builtin.command: zfs create -o mountpoint=/usr/local/bastille {{ zfs_pool }}/bastille
+  args:
+    creates: /usr/local/bastille
+
+# bastille.conf defaults to ZFS disabled even when the OS itself is ZFS-backed and
+# the dataset above already exists — without this, `bastille bootstrap` hits an
+# interactive "ZFS is enabled in rc.conf but not bastille.conf, continue? (N|y)"
+# prompt that hangs forever over a non-interactive Ansible/SSH session (found the
+# hard way: looked identical to a dropped connection until run by hand with a tty).
+- name: Enable ZFS in bastille.conf
+  ansible.builtin.lineinfile:
+    path: /usr/local/etc/bastille/bastille.conf
+    regexp: '^bastille_zfs_enable='
+    line: 'bastille_zfs_enable="YES"'
+
+- name: Set bastille's ZFS pool in bastille.conf
+  ansible.builtin.lineinfile:
+    path: /usr/local/etc/bastille/bastille.conf
+    regexp: '^bastille_zfs_zpool='
+    line: 'bastille_zfs_zpool="{{ zfs_pool }}"'
+
+- name: Bootstrap a FreeBSD release for jail templates
+  ansible.builtin.command: bastille bootstrap {{ freebsd_release }}
+  args:
+    creates: "/usr/local/bastille/releases/{{ freebsd_release }}"
+
+# Every role's `bastille template <jail> {{ bastille_template_source }}/<jail>`
+# expects the Bastillefile to already exist at that path on the target host —
+# nothing does that copy without this. Keep this list in sync with bastille_template_source
+# (group_vars/all.yaml) and with each role's `bastille template` command if either changes.
+- name: Ensure Bastille template directory exists
+  ansible.builtin.file:
+    path: /usr/local/etc/bastille-templates
+    state: directory
+    mode: "0755"
+
+- name: Sync Bastillefiles to the local template directory
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}/"
+    dest: "/usr/local/etc/bastille-templates/{{ item.dest }}/"
+    mode: preserve
+  loop:
+    - { src: "dns/bastille", dest: "dns" }
+    - { src: "ingress/bastille", dest: "ingress" }
+    - { src: "vaultwarden/bastille", dest: "vaultwarden" }
+    - { src: "web/bastille", dest: "web" }
+    - { src: "backup/bastille", dest: "backup" }
+    - { src: "authdns/bastille-primary", dest: "authdns-primary" }
+    - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
+
+# Bastille resolves a Bastillefile's relative `CP` source paths against the
+# Bastillefile's own directory (confirmed against bastille 1.4.4's template.sh),
+# so any jail whose Bastillefile CPs in config needs its files/ dir synced
+# alongside the Bastillefile itself, not just next to it in this repo. Add an
+# entry here whenever a jail's Bastillefile grows a real (uncommented) CP line.
+- name: Sync per-jail files directories referenced by CP in Bastillefiles
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}/"
+    dest: "/usr/local/etc/bastille-templates/{{ item.dest }}/files/"
+    mode: preserve
+  loop:
+    - { src: "dns/files", dest: "dns" }
+    - { src: "web/files", dest: "web" }
+    - { src: "vaultwarden/files", dest: "vaultwarden" }
+    - { src: "backup/files", dest: "backup" }
+    - { src: "authdns/files", dest: "authdns-primary" }

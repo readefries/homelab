@@ -1,0 +1,64 @@
+#!/bin/sh
+# Generic per-jail backup runner for the dedicated `backup` jail.
+#
+# Tars a source directory (a service jail's data, mounted here read-only) and uploads
+# it to Filen via rclone, then prunes archives older than the retention window. The
+# FreeBSD-jail equivalent of the k3s per-service backup CronJobs (backup/), minus the
+# container: rclone (single Go binary) instead of the Node filen-cli, same Filen
+# account and /backups/<svc>/ layout, same 30-day default retention.
+#
+# Usage: jail-backup.sh <name> <src_dir> <filen_dest> [retention_days]
+#   name           label for logs + archive prefix (e.g. vaultwarden)
+#   src_dir        directory to back up (a read-only nullfs mount of the jail's data)
+#   filen_dest     rclone remote path, e.g. filen:/backups/vaultwarden
+#   retention_days delete archives older than this many days (default 30)
+#
+# rclone auth lives in /root/.config/rclone/rclone.conf (the `filen` remote), rendered
+# from the vault by the `backup` Ansible role — not baked into this script.
+set -eu
+
+NAME=${1:?usage: jail-backup.sh <name> <src_dir> <filen_dest> [retention_days]}
+SRC=${2:?src_dir required}
+DEST=${3:?filen_dest required}
+RETENTION_DAYS=${4:-30}
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$NAME] $*"; }
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT INT TERM
+TS=$(date +%Y%m%d-%H%M%S)
+SNAP="$WORK/snap"
+mkdir -p "$SNAP"
+
+log "snapshotting $SRC"
+# Copy the whole data dir out of the read-only mount, then make it consistent HERE
+# (we can't write into the RO source). cp of the live db+wal+shm is a coherent set;
+# the checkpoint + integrity_check below turn it into a single valid db or fail loudly.
+cp -a "$SRC/." "$SNAP/"
+
+# Ephemeral/regenerable — never worth backing up.
+rm -rf "$SNAP/tmp" "$SNAP/icon_cache" "$SNAP/.env.template"
+
+# If this service uses SQLite (e.g. Vaultwarden's db.sqlite3), fold the WAL into the
+# db copy and verify integrity so the archive holds one consistent, self-contained db.
+if [ -f "$SNAP/db.sqlite3" ]; then
+  log "checkpointing + verifying sqlite db"
+  sqlite3 "$SNAP/db.sqlite3" 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
+  if ! sqlite3 "$SNAP/db.sqlite3" 'PRAGMA integrity_check;' | grep -q '^ok$'; then
+    log "ERROR: sqlite integrity_check failed — aborting, not uploading a bad backup"
+    exit 1
+  fi
+  rm -f "$SNAP/db.sqlite3-wal" "$SNAP/db.sqlite3-shm"
+fi
+
+TARBALL="$WORK/backup-${TS}.tar.gz"
+log "creating archive"
+tar -C "$SNAP" -czf "$TARBALL" .
+
+log "uploading to ${DEST}/backup-${TS}.tar.gz"
+rclone copyto "$TARBALL" "${DEST}/backup-${TS}.tar.gz"
+
+log "pruning archives older than ${RETENTION_DAYS} days"
+rclone delete --min-age "${RETENTION_DAYS}d" "${DEST}/"
+
+log "done"

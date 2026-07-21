@@ -1,0 +1,31 @@
+[freebsd_hosts]
+midgard carp_advskew=0
+asgard carp_advskew=100
+
+[ingress_hosts]
+midgard
+asgard
+
+[dns_hosts]
+midgard
+asgard
+
+# Vaultwarden is stateful and pinned to a single host (no active/passive — it holds the
+# real vault). Deployed on midgard for the k3s->jails migration; revisit placement when
+# asgard exists (could move to asgard per the original design, or stay here).
+[vaultwarden_hosts]
+midgard
+
+# Dedicated backup jail — runs where the jails it backs up run (mounts their data
+# read-only). On midgard for now; when asgard exists it needs its own backup jail for
+# that host's jails (jail data is host-local).
+[backup_hosts]
+midgard
+
+[web_hosts]
+midgard
+asgard
+
+[authdns_hosts]
+midgard
+asgard

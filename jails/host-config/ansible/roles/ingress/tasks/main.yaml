@@ -1,0 +1,87 @@
+---
+# Runs on both freebsd_hosts (active/passive via CARP). Unlike the README's original
+# sketch, ingress is a NORMAL shared-IP jail on its own address (ingress_jail_ip) — it
+# does NOT bind the CARP VIP directly. Instead `ingress-pf-redirect` sends
+# carp_vip:80,443 to this jail via pf, exactly like `dns-pf-redirect` does for 53/853.
+# Whichever host holds the VIP is the one whose pf rule is live, so failover needs no
+# coordination between the two ingress copies.
+#
+# Dual-stack: quoting IPv4+IPv6 as one space-separated argument is bastille's own
+# documented syntax for a shared-IP (non-VNET) jail with both families
+# (docs.bastillebsd.org/en/latest/chapters/networking.html#dual-stack-network) — a
+# comma, which some other tutorials show, is NOT what this bastille version (1.4.4)
+# parses; its create.sh does a plain unquoted `for ip in ${IP}` word-split, so the
+# two addresses must arrive as a single already-quoted shell argument. No subnet
+# suffix on either address for a non-VNET/shared-IP jail — bastille's own
+# validate_ip() only appends a subnet (default /64 for IPv6) when VNET_JAIL=1;
+# for shared-IP jails the address is just aliased as-is onto the host's already-
+# configured interface/subnet (confirmed against the existing `ip4.addr` entries in
+# jail.conf, e.g. `ip4.addr = rge0|172.16.3.7;` with no `/24`).
+
+- name: Create ingress jail
+  ansible.builtin.command: >
+    bastille create ingress {{ freebsd_release }} "{{ ingress_jail_ip }} {{ ingress_jail_ip6 }}" {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/ingress
+
+# The create task above is a no-op for a jail that already exists (its `creates:`
+# guard), so it alone won't add IPv6 to a jail that was first created IPv4-only
+# (true for midgard's ingress jail today). `bastille config <jail> set ip6/ip6.addr`
+# edits jail.conf directly (confirmed in bastille 1.4.4's config.sh) and is what
+# actually adds it retroactively — these tasks check the current value first so
+# they're a no-op on a jail that's already dual-stack.
+- name: Check current ip6 mode for ingress jail
+  ansible.builtin.command: bastille config ingress get ip6
+  register: _ingress_ip6_mode
+  changed_when: false
+
+- name: Enable IPv6 on ingress jail
+  ansible.builtin.command: bastille config ingress set ip6 new
+  when: "'new' not in _ingress_ip6_mode.stdout"
+  register: _ingress_ip6_enabled
+  changed_when: true
+
+- name: Check current ip6.addr for ingress jail
+  ansible.builtin.command: bastille config ingress get ip6.addr
+  register: _ingress_ip6_addr
+  changed_when: false
+
+- name: Set IPv6 address on ingress jail
+  ansible.builtin.command: bastille config ingress set ip6.addr "{{ jail_interface }}|{{ ingress_jail_ip6 }}"
+  when: ingress_jail_ip6 not in _ingress_ip6_addr.stdout
+  register: _ingress_ip6_addr_set
+  changed_when: true
+
+- name: Restart ingress jail if IPv6 config just changed
+  ansible.builtin.command: bastille restart ingress
+  when: _ingress_ip6_enabled is changed or _ingress_ip6_addr_set is changed
+  changed_when: true
+
+- name: Apply ingress Bastille template
+  ansible.builtin.command: >
+    bastille template ingress {{ bastille_template_source }}/ingress
+  changed_when: true
+
+- name: Start ingress jail
+  ansible.builtin.command: bastille start ingress
+  changed_when: true
+
+# Rendered from group_vars (backend jail IPs) rather than CP'd by the Bastillefile,
+# since it references the OTHER jails' addresses. Caddy reloads it on change.
+- name: Render Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ ingress_jail_root }}/usr/local/etc/caddy/Caddyfile"
+    mode: "0644"
+  notify: reload caddy
+
+- name: Ensure Caddy is running
+  ansible.builtin.command: bastille cmd ingress service caddy status
+  register: _caddy_status
+  changed_when: false
+  failed_when: false
+
+- name: Start Caddy if not running
+  ansible.builtin.command: bastille cmd ingress service caddy start
+  when: "'is running' not in _caddy_status.stdout"
+  changed_when: true

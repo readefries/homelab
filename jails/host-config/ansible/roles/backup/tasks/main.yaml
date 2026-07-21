@@ -1,0 +1,75 @@
+---
+- name: Create backup jail
+  ansible.builtin.command: >
+    bastille create backup {{ freebsd_release }} {{ backup_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/backup
+
+- name: Apply backup Bastille template
+  ansible.builtin.command: >
+    bastille template backup {{ bastille_template_source }}/backup
+  changed_when: true
+
+- name: Start backup jail
+  ansible.builtin.command: bastille start backup
+  changed_when: true
+
+# --- rclone Filen credentials (secret) ---------------------------------------------
+# Rendered once. rclone needs the password + api_key "obscured" (rclone obscure — a
+# reversible obfuscation, not encryption; the real secrets live in the vault). We
+# obscure at deploy so the vault only holds the raw values, and only write the config
+# if it's absent so the (non-deterministic) obscured output stays stable across runs.
+- name: Check for existing rclone config
+  ansible.builtin.stat:
+    path: "{{ backup_jail_root }}/root/.config/rclone/rclone.conf"
+  register: _rclone_conf
+
+- name: Obscure Filen password for rclone
+  ansible.builtin.shell: printf '%s' "{{ filen_password }}" | jexec backup rclone obscure -
+  register: _obscured_password
+  changed_when: false
+  no_log: true
+  when: not _rclone_conf.stat.exists
+
+- name: Obscure Filen api_key for rclone
+  ansible.builtin.shell: printf '%s' "{{ filen_api_key }}" | jexec backup rclone obscure -
+  register: _obscured_api_key
+  changed_when: false
+  no_log: true
+  when: not _rclone_conf.stat.exists
+
+- name: Render rclone Filen remote config
+  ansible.builtin.template:
+    src: rclone.conf.j2
+    dest: "{{ backup_jail_root }}/root/.config/rclone/rclone.conf"
+    mode: "0600"
+  vars:
+    _filen_password_obscured: "{{ _obscured_password.stdout }}"
+    _filen_api_key_obscured: "{{ _obscured_api_key.stdout }}"
+  no_log: true
+  when: not _rclone_conf.stat.exists
+
+# --- read-only data mounts + cron, per service in backup_jobs ----------------------
+- name: Read backup jail fstab (to keep mounts idempotent)
+  ansible.builtin.command: cat /usr/local/bastille/jails/backup/fstab
+  register: _backup_fstab
+  changed_when: false
+  failed_when: false
+
+- name: Mount each service jail's data read-only
+  ansible.builtin.command: >
+    bastille mount backup {{ item.src }} {{ item.mount }} nullfs ro 0 0
+  loop: "{{ backup_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.mount not in _backup_fstab.stdout
+  changed_when: true
+
+- name: Install per-service backup cron entries
+  ansible.builtin.blockinfile:
+    path: "{{ backup_jail_root }}/etc/crontab"
+    marker: "# {mark} ANSIBLE MANAGED jail backups"
+    block: |
+      {% for j in backup_jobs %}
+      {{ j.schedule }} root /usr/local/sbin/jail-backup.sh {{ j.name }} {{ j.mount }} {{ j.dest }} {{ j.retention_days | default(30) }} >> /var/log/jail-backup.log 2>&1
+      {% endfor %}

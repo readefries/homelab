@@ -1,0 +1,25 @@
+# Confirmed against bastille 1.4.4's template.sh (same pattern as dns/bastille's
+# Bastillefile): relative `CP` source paths resolve as `${bastille_template}/${args}`
+# — i.e. relative to this Bastillefile's own directory on the host
+# (/usr/local/etc/bastille-templates/authdns-secondary), not one level up.
+#
+# This is the SECONDARY side: NSD pulls the zone via internal AXFR/IXFR from the
+# primary (authdns_primary_host) and serves whatever it last synced — never
+# hand-edited directly. If this host's copy looks stale or wrong, fix it on the
+# primary, not here. No zone file CP'd here at all (unlike bastille-primary) —
+# there's no local zone data to seed, NSD populates its own zonefile cache purely
+# from the AXFR transfer.
+#
+# nsd.conf itself is NOT CP'd here — rendered separately by the `authdns` role's
+# "Render nsd.conf" task (Jinja logic differs per host) — see
+# authdns/tasks/main.yaml and templates/nsd.conf.j2's own comments. No `SERVICE
+# nsd ...` line either, for the same reason: nsd.conf doesn't exist yet at
+# `bastille template` time. The `authdns` role's own "Ensure NSD is running"/
+# "Start NSD if not running" tasks (after nsd.conf is rendered) start it.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror
+# lookups fail intermittently and abort pkg) — keep in sync with the other jails'
+# Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG nsd
+SYSRC nsd_enable=YES

@@ -1,0 +1,56 @@
+$ORIGIN xs4some.nl.
+@	3600	IN	SOA	mnemonic.xs4some.nl. support.cloudns.net. 2026072100 7200 1800 1209600 3600
+mnemonic	300	IN	A	86.83.157.220
+@	300	IN	CAA	0 issue "letsencrypt.org"
+ha	300	IN	CNAME	mnemonic.xs4some.nl.
+soverin1._domainkey	300	IN	CNAME	soverin1._domainkey.soverin.net.
+soverin2._domainkey	300	IN	CNAME	soverin2._domainkey.soverin.net.
+soverin3._domainkey	300	IN	CNAME	soverin3._domainkey.soverin.net.
+@	300	IN	MX	10 mx.soverin.net.
+25af7c26c6433a2d0f2154f9e8ff3d64d3e4f2d4	300	IN	TXT	"3d04d94026dc2ac1be4716821a4d06790961f9c0"
+_acme-challenge.unifi	300	IN	TXT	"qDFSJnoRjZBTXlgZszm7dq22ADcOWLaapdKg376OGds"
+cf2024-1._domainkey	300	IN	TXT	"v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiweykoi+o48IOGuP7GR3X0MOExCUDY/BCRHoWBnh3rChl7WhdyCxW3jgq1daEjPPqoi7sJvdg5hEQVsgVRQP4DcnQDVjGMbASQtrY4WmB1VebF+RPJB2ECPsEDTpeiI5ZyUAwJaVX7r6bznU67g7LvFq35yIo4sdlmtZGV+i0H4cpYH9+3JJ78k" "m4KXwaf9xUJCWF6nxeD+qG6Fyruw1Qlbds2r85U9dkNDVAS3gioCvELryh1TxKGiVTkg4wqHTyHfWsp7KD3WQHYJn0RyfJJu6YEmL77zonn7p2SRMvTMP3ZEXibnC9gz3nnhR6wcYL8Q7zXypKTMD58bTixDSJwIDAQAB"
+@	300	IN	TXT	"keybase-site-verification=n17iQtzzRHNuumv0-ScoLPhEEPEgHT6e8t92GLxXi6c"
+@	300	IN	TXT	"have-i-been-pwned-verification=5c29b4fd5c2eb0eb0fc5774419b3d4fa"
+@	300	IN	TXT	"google-site-verification=TgwYaGzPvyN84hf-xJtJyXvnC4k7K_w4l6o77wF0stU"
+@	300	IN	TXT	"Soverin=qgU0JFsR72r5EZeS"
+@	300	IN	TXT	"v=spf1 include:soverin.net ip4:86.83.157.220 -all"
+hbruinsma	300	IN	CERT	3 0 15 mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8sygCMqCNm5bFK2/3mt53Ovy0K2hicnVpbnNtYUB4czRzb21lLm5sIDxoYnJ1aW5zbWFAeHM0c29tZS5ubD6IjAQQFgoAPgWCZYSszQQLCQcICZBCNoSNego0AwMVCAoEFgACAQIZAQKbAwIeARYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAACwoQD+K4CVu83khAHDlC5rNy2zLvbuZQQhdYxmcJXhgRCp9IUA/2dnXcZl7g5eCL3CpQy41r5nHxvvhGrwn+AmkuS4m6MFuDgEZYSszRIKKwYBBAGXVQEFAQEHQOYy5qOeRwOilfHK5kJVgeRpxB9MRopqqfVqcb5JwrsbAwEIB4h4BBgWCgAqBYJlhKzNCZBCNoSNego0AwKbDBYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAAA+KgEA0U6SEFZrdWYBiRjnsTVe8ReoaP/dwp8MjF0BJZCVqXkBAIeohOUoVtMqt8mEGHwhvmTihrvg/DoaNFkXaakEUlEC
+hbruinsma	300	IN	CERT	6 0 15 aHR0cHM6Ly94czRzb21lLm5sL2hicnVpbnNtYS5wdWJrZXkudHh0
+66273e21edf4fdf870a4af3e31ad3783fef4d1a93af3a6b3e5b47490._openpgpkey	300	IN	OPENPGPKEY	mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8sygCMqCNm5bFK2/3mt53Ovy0K2hicnVpbnNtYUB4czRzb21lLm5sIDxoYnJ1aW5zbWFAeHM0c29tZS5ubD6IjAQQFgoAPgWCZYSszQQLCQcICZBCNoSNego0AwMVCAoEFgACAQIZAQKbAwIeARYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAACwoQD+K4CVu83khAHDlC5rNy2zLvbuZQQhdYxmcJXhgRCp9IUA/2dnXcZl7g5eCL3CpQy41r5nHxvvhGrwn+AmkuS4m6MFuDgEZYSszRIKKwYBBAGXVQEFAQEHQOYy5qOeRwOilfHK5kJVgeRpxB9MRopqqfVqcb5JwrsbAwEIB4h4BBgWCgAqBYJlhKzNCZBCNoSNego0AwKbDBYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAAA+KgEA0U6SEFZrdWYBiRjnsTVe8ReoaP/dwp8MjF0BJZCVqXkBAIeohOUoVtMqt8mEGHwhvmTihrvg/DoaNFkXaakEUlEC
+openpgpkey	300	IN	CNAME	wkd.keys.openpgp.org.
+@	300	IN	NS	pns61.cloudns.net.
+@	300	IN	NS	pns62.cloudns.com.
+@	300	IN	NS	pns63.cloudns.net.
+@	300	IN	NS	pns64.cloudns.uk.
+www	300	IN	CNAME	xs4some.nl.
+;@	300	IN	ALIAS	mnemonic.xs4some.nl.
+@	300	IN	A	86.83.157.220 ;ALIAS
+@	300	IN	AAAA	2a02:a457:f2c0::5 ;ALIAS
+_imaps._tcp	300	IN	SRV	10 0 993 imap.soverin.net.
+_caldavs._tcp	300	IN	SRV	10 0 443 caldav.soverin.net.
+_submission._tcp	300	IN	SRV	10 0 587 smtp.soverin.net.
+_autodiscover._tcp	300	IN	SRV	10 0 443 autodiscover.soverin.net.
+_imap._tcp	300	IN	SRV	10 0 993 imap.soverin.net.
+_smtp._tcp	300	IN	SRV	10 0 587 smtp.soverin.net.
+mnemonic._domainkey	300	IN	TXT	"v=DKIM1; h=ed25519-sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1uYj3yvSK9/sKuDLQymdyMSOxnB28X7kPL2E4ENHzIVTnyY1xj0sq0mwkbZLV2+f85wlMrE85hBT7cDoZJ673GdCS4lCE+CSGdQaFtRcWC8MBkl2monuyUZkEfga9KvAo9LJlJ5nyM/AlRyjoDtkA3ejh8+cCN5UzrfQnKtySTWAG18" "F6ru98PyNTUAn9rgczjlxF4OYThcUoIz9mOB/q/a0f4U4ulSzDl67IBDm+lrVpzjHvj58ZTSL2R6MzH9WLeakPOYZ2GrjCc5P6Sr7Gn0b77V6QC/VAC5SS8SmjnPbWFJbRjpfpQO0/j2L8w/H+4KB54US38DXpFQtBXKMuwIDAQAB"
+vaultwarden	300	IN	CNAME	mnemonic.xs4some.nl.
+*.apps.homelab	300	IN	CNAME	mnemonic.xs4some.nl.
+*	300	IN	CNAME	mnemonic.xs4some.nl.
+_acme-challenge.www	60	IN	TXT	"G4rMf4UcO9Ex2Ob5Z1m6UfB0ugAlpKbSEp7Cw4Qskeo"
+_acme-challenge.www	60	IN	TXT	"JoHcN-RpXjwGlNW89jD7UNWjD5Og2EM4GiEXzIkN-G8"
+_acme-challenge.www	60	IN	TXT	"2bhGf8F7F3LytzE_Uocvw3LFC_0gfvum9c8nBwgYPMw"
+mnemonic	60	IN	TXT	"3m6IqAgesdWkMPTfo2cktEFFDspDXuctI1_wt6BlIps"
+mnemonic	60	IN	TXT	"VARSNJ4s0h-SkyMeqO_BgnSTgPMwYl3kt86hS-7Oa9w"
+_acme-challenge.www	60	IN	TXT	"XrW-Z5d134ok_sdcuAY4jNteyhFr5txp3lr6whEs4sY"
+natas	300	IN	CNAME	mnemonic.xs4some.nl.
+munin	300	IN	A	45.157.118.98
+_mailshield	300	IN	TXT	"mailshield-verify=vCTM2LxDaaPSbr8OpZCEFx8LetRP5WKy"
+_dmarc	300	IN	TXT	"v=DMARC1; p=reject; sp=reject; rua=mailto:1eea7617@reports.mailshield.app; pct=100; ri=86400; adkim=r; aspf=s; ruf=mailto:1eea7617@reports.mailshield.app"
+_smtp._tls	300	IN	TXT	"3m6IqAgesdWkMPTfo2cktEFFDspDXuctI1_wt6BlIpsVARSNJ4s0h-SkyMeqO_BgnSTgPMwYl3kt86hS-7Oa9w; rua=mailto:1eea7617@reports.mailshield.app"
+_smtp._tls	300	IN	TXT	"v=TLSRPTv1; rua=mailto:1eea7617@reports.mailshield.app"
+mta-sts	300	IN	CNAME	mnemonic.xs4some.nl.
+_mta-sts	300	IN	TXT	"v=STSv1; id=_ySrLh5V"
+mnemonic	300	IN	AAAA	2a02:a457:f2c0:0::5
+dns	300	IN	AAAA	2a02:a457:f2c0::6
+dns	300	IN	A	86.83.157.220

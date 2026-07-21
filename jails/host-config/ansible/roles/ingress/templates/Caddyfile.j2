@@ -1,0 +1,61 @@
+# Rendered by the `ingress` Ansible role from group_vars (backend jail IPs).
+#
+# The single front door: TLS termination + hostname routing for the jail-backed
+# services, mirroring what Traefik + cert-manager do on the k3s side. Backends speak
+# plain HTTP on their private jail IPs; Caddy gets/renews Let's Encrypt certs
+# automatically (HTTP-01 / TLS-ALPN) — which requires the router to forward WAN 80/443
+# to this jail (via carp_vip -> pf, see roles/ingress-pf-redirect).
+#
+# Caddy preserves the inbound Host header to upstreams by default, which matters here:
+# the web jail keys its en/fy language routing off Host, and Vaultwarden validates its
+# configured DOMAIN.
+
+{
+	email readefries@xs4some.nl
+}
+
+# Static site (bilingual). All these hostnames hit the same web jail; it does the
+# (de.)readefries.nl -> /fy routing itself off the Host header.
+xs4some.nl, www.xs4some.nl, readefries.nl, www.readefries.nl, de.readefries.nl {
+	reverse_proxy {{ web_jail_ip }}:80
+}
+
+# Vaultwarden — plain HTTP on the jail's internal 8080 (runs as unprivileged www).
+vaultwarden.xs4some.nl {
+	reverse_proxy {{ vaultwarden_jail_ip }}:8080
+}
+
+# DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
+# and the DoH handler on :3000, so expose ONLY the /dns-query path publicly and 404
+# everything else — never proxy the admin UI to the internet.
+dns.xs4some.nl {
+	@doh path /dns-query /dns-query/*
+	handle @doh {
+		reverse_proxy {{ dns_jail_ip }}:3000
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+# MTA-STS policy — a single static file, served directly by Caddy rather than routed
+# to any backend jail: there's no dynamic content and no jail owns this hostname, so a
+# backend round-trip would just be overhead (and the web jail's content is rebuilt
+# from an external git repo, where this file doesn't belong). "testing" mode per
+# https://datatracker.ietf.org/doc/html/rfc8461 — sending servers report failures
+# without enforcing yet; bump to "enforce" once that's been observed clean for a
+# while. Only /.well-known/mta-sts.txt is served; everything else 404s.
+mta-sts.xs4some.nl {
+	handle /.well-known/mta-sts.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<MTASTSPOLICY
+version: STSv1
+mode: testing
+mx: mx.soverin.net
+max_age: 604800
+MTASTSPOLICY 200
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}

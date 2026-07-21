@@ -1,0 +1,15 @@
+---
+- name: Create Vaultwarden jail
+  ansible.builtin.command: >
+    bastille create vaultwarden {{ freebsd_release }} {{ vaultwarden_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/vaultwarden
+
+- name: Apply Vaultwarden Bastille template
+  ansible.builtin.command: >
+    bastille template vaultwarden {{ bastille_template_source }}/vaultwarden
+  changed_when: true
+
+- name: Start Vaultwarden jail
+  ansible.builtin.command: bastille start vaultwarden
+  changed_when: true
