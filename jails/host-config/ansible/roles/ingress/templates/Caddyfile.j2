@@ -38,6 +38,23 @@ dns.xs4some.nl {
 	}
 }
 
+# Syncthing GUI. No forward-auth here (Pocket-ID/forward-auth hasn't been ported to
+# the jails side yet); Syncthing's own GUI login (vaulted credentials, see the
+# syncthing role) is the auth layer, same trust model as Vaultwarden's own login
+# above. LAN-only on top of that (mirrors the k8s deployment's ipAllowList
+# middleware) since there's no reason for this GUI to be internet-reachable at all —
+# only the P2P sync ports need to cross the WAN, and those are direct on the jail's
+# IP, not proxied through here.
+syncthing.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy {{ syncthing_jail_ip }}:8384
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 # MTA-STS policy — a single static file, served directly by Caddy rather than routed
 # to any backend jail: there's no dynamic content and no jail owns this hostname, so a
 # backend round-trip would just be overhead (and the web jail's content is rebuilt

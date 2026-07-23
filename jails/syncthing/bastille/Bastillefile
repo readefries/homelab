@@ -1,0 +1,65 @@
+# Syncthing jail. FreeBSD packages it directly (syncthing-2.1.2), so no build-from-
+# source. This installs the package and the persistent data layout only — the actual
+# config.xml (GUI credentials from the vault, GUI bind address on this jail's own IP
+# so `ingress` can reach it) is generated and patched by the `syncthing` Ansible role,
+# not here, since it needs the vault + this jail's IP from group_vars. TLS terminates
+# at `ingress`, which reverse-proxies to this jail's GUI port (8384); the P2P sync
+# ports (22000 tcp/udp, 21027 udp discovery) are reachable directly on this jail's LAN
+# IP, matching every other jail (no separate ingress path needed for those).
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG syncthing node20 npm-node20
+SYSRC syncthing_enable=YES
+# Data lives outside Syncthing's own config dir (/usr/local/etc/syncthing, which holds
+# the cert/key/index/database) so it stays separate from Syncthing's internal state.
+# Folder(s) get added under here via the GUI once the jail is up (starting fresh — no
+# config/data migrated from the k3s deployment).
+CMD mkdir -p /usr/local/syncthing-data/Documents
+CMD chown -R syncthing:syncthing /usr/local/syncthing-data
+
+# --- Filen mirror (bidirectional, live) ---------------------------------------------
+# Filen is the permanent single archive for all these files; Syncthing here only
+# exists as an always-on bridge so phone/laptop can reach a folder Filen's own mobile
+# app can't sync generally (it only does photo upload, not arbitrary folder sync).
+# @filen/cli's own `filen sync --continuous` (twoWay mode) mirrors this jail's
+# Syncthing-managed data with Filen directly, running as a persistent jail service
+# (not a periodic cron job) so its sync-state DB survives across runs — this is
+# exactly the design flaw that broke the old k8s CronJob (its state dir was an
+# ephemeral emptyDir, wiped every 15 minutes, forcing a "cold" resync every run and
+# risking exactly the kind of stale-state deletion/resurrection bug documented in
+# this jail's README). A jail-local rclone-bisync alternative was also tried and
+# abandoned in favor of this — see README.md for the full history.
+CMD npm install -g @filen/cli@latest
+# @filen/cli bundles @filen/sync directly into build/index.js (NOT loaded from
+# node_modules/@filen/sync/dist at runtime — patching that copy alone does nothing).
+# Its isValidPath() path-validation gate is a switch on process.platform with explicit
+# win32/darwin/linux cases and a hard `default: return false` for anything else. Node
+# reports FreeBSD as process.platform === "freebsd", which isn't one of those cases, so
+# EVERY path fell into that default and was silently rejected as "invalidPath" — 100%
+# of files on both sides, every cycle, with no error and a misleadingly happy "Done
+# syncing" log line (this is what caused the `Documents` folder to look "unsynced"
+# after the jail was rebuilt: local truly was empty, but nothing was ever re-pulled
+# from Filen to fill it back in). Root-caused against FilenCloudDienste/filen-sync's
+# source (src/utils.ts) — upstream has no FreeBSD handling anywhere, and
+# github.com/FilenCloudDienste/filen-cli#425 is a still-open, unaddressed FreeBSD
+# support request with no detail on this specific bug. Patch: alias the `linux` case
+# for `freebsd` too (same POSIX rule set — only NUL and "/" are actually illegal in a
+# filename on UFS/ZFS). The matched string is unique in the bundle at time of writing;
+# re-verify after any @filen/cli upgrade since this patches an unpinned `latest`
+# install, not an upstream fix.
+CMD sed -i '' 's/case "linux": {/case "linux":\n      case "freebsd": {/' /usr/local/lib/node_modules/@filen/cli/build/index.js
+# @jupiterpi/node-keyring (a transitive dep of @filen/cli) has no FreeBSD native
+# binding published, and even a native build wouldn't work here since the
+# underlying Rust `keyring` crate has no FreeBSD backend and its Linux backend
+# needs a D-Bus secret-service daemon this headless jail doesn't run. Swap in a
+# simple file-backed shim — see files/node-keyring-shim.js for the full rationale.
+CP files/node-keyring-shim.js /usr/local/lib/node_modules/@filen/cli/node_modules/@jupiterpi/node-keyring/index.js
+CMD mkdir -p /usr/local/syncthing-data/.filen-cli-state
+CP files/syncPairs.json /usr/local/syncthing-data/.filen-cli-state/syncPairs.json
+CP files/filen-sync-wrapper.sh /usr/local/sbin/filen-sync-wrapper.sh
+CP files/filen-sync /usr/local/etc/rc.d/filen-sync
+CMD chown -R syncthing:syncthing /usr/local/syncthing-data
+CMD touch /var/log/filen-sync.log && chown syncthing:syncthing /var/log/filen-sync.log
+SYSRC filen_sync_enable=YES

@@ -16,6 +16,11 @@ asgard
 [vaultwarden_hosts]
 midgard
 
+# Syncthing is stateful and pinned to a single host, same rationale as vaultwarden
+# above (it holds the real synced data — no active/passive failover story here).
+[syncthing_hosts]
+midgard
+
 # Dedicated backup jail — runs where the jails it backs up run (mounts their data
 # read-only). On midgard for now; when asgard exists it needs its own backup jail for
 # that host's jails (jail data is host-local).

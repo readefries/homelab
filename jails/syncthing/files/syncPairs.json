@@ -1,0 +1,8 @@
+[
+  {
+    "local": "/usr/local/syncthing-data/Documents",
+    "remote": "/Documents",
+    "syncMode": "twoWay",
+    "excludeDotFiles": true
+  }
+]

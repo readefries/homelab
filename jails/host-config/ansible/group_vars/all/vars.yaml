@@ -34,6 +34,12 @@ vaultwarden_jail_ip: "172.16.3.9"
 backup_jail_ip: "172.16.3.10"
 ingress_jail_ip: "172.16.3.11"
 authdns_jail_ip: "172.16.3.12"
+syncthing_jail_ip: "172.16.3.13"
+
+# Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
+# is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once
+# by the syncthing role to seed config.xml non-interactively on first deploy.
+syncthing_gui_user: "admin"
 
 # IPv6, dual-stack alongside the IPv4 addresses above — public-facing jails only
 # (dns, ingress, authdns); vaultwarden/web/backup stay IPv4-only for now (web could
@@ -67,6 +73,7 @@ web_site_git_tag: "main"
 backup_jail_root: "/usr/local/bastille/jails/backup/root"
 ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
+syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"

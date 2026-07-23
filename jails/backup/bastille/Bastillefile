@@ -11,6 +11,6 @@
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG rclone sqlite3
 CP files/jail-backup.sh /usr/local/sbin/jail-backup.sh
-CMD chmod 755 /usr/local/sbin/jail-backup.sh
+CP files/jail-sync.sh /usr/local/sbin/jail-sync.sh
 # cron runs the backups from inside this jail.
 SYSRC cron_enable=YES

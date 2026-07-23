@@ -5,7 +5,6 @@
   loop:
     - monitoring
     - mqtt
-    - syncthing
     - traefik
     - vaultwarden
   register: ns_create

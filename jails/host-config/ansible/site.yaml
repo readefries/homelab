@@ -30,6 +30,13 @@
   roles:
     - vaultwarden
 
+- name: Deploy Syncthing jail
+  hosts: syncthing_hosts
+  become: true
+  tags: [syncthing]
+  roles:
+    - syncthing
+
 - name: Deploy web jail (both hosts, identical static content — no VIP of its own,
     just so ingress always has a local copy to proxy to regardless of which host is
     currently CARP-active)

@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# PROVIDE: filen_sync
+# REQUIRE: NETWORKING syncthing
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="filen_sync"
+rcvar="filen_sync_enable"
+pidfile="/usr/local/syncthing-data/.filen-cli-state/${name}.pid"
+filen_sync_user="syncthing"
+
+command="/usr/sbin/daemon"
+command_args="-f -R 5 -P ${pidfile} -o /var/log/filen-sync.log /usr/local/sbin/filen-sync-wrapper.sh"
+
+load_rc_config $name
+run_rc_command "$1"
