@@ -45,3 +45,4 @@ CP files/zones/readefries.nl.zone /usr/local/etc/nsd/zones/readefries.nl.zone
 CP files/zones/frieschestaartklok.com.zone /usr/local/etc/nsd/zones/frieschestaartklok.com.zone
 CP files/zones/friesestaartklok.com.zone /usr/local/etc/nsd/zones/friesestaartklok.com.zone
 CP files/zones/klokreparatiejoure.nl.zone /usr/local/etc/nsd/zones/klokreparatiejoure.nl.zone
+CP files/zones/borgergroep.nl.zone /usr/local/etc/nsd/zones/borgergroep.nl.zone

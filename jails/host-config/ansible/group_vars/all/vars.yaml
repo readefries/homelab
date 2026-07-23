@@ -235,6 +235,17 @@ authdns_zones:
       - "87.253.155.96/27" # TransIP
       - "157.97.168.160/27" # TransIP
     secondary_ips6: []
+  - name: borgergroep.nl
+    dnssec: true
+    ksk_basename: "Kborgergroep.nl.+013+23380"
+    ksk_key: "borgergroep.nl.\tIN\tDNSKEY\t257 3 13 eRoB52JjWMGBcoP559z7qmhkFjP7NNjDRBRj+U1W4Lu4MNDuPLc995KaFgq/rBW/3hgSnWBbgn6nX/dFoEh7Hw== ;{id = 23380 (ksk), size = 256b}"
+    zsk_basename: "Kborgergroep.nl.+013+61918"
+    zsk_key: "borgergroep.nl.\tIN\tDNSKEY\t256 3 13 OfbEwPYNH8elRaXmTQ3+ooHEn9bBxff4+JnGfN3lLL4MeVrPxWAqQRfAampT6ExJmDakU9FI+gcDv7WVnR/Fvg== ;{id = 61918 (zsk), size = 256b}"
+    # Same TransIP AXFR ranges as the other TransIP-delegated zones.
+    secondary_ips:
+      - "87.253.155.96/27" # TransIP
+      - "157.97.168.160/27" # TransIP
+    secondary_ips6: []
 authdns_primary_host: midgard
 authdns_tsig_key: "whbYNrcSA9NMAwQMs30S+tfsLgy/uaP4JsGXbnlIh8Y="
 
