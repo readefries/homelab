@@ -110,11 +110,45 @@ to redeploy this role after making live edits, back-port those edits into the
 git-tracked zonefile first — otherwise the redeploy will regress the zone to
 whatever's last committed.
 
-Plain zonefile editing is fine for now — a friendlier editing path (script to
-auto-bump the serial, or swapping the primary side for something with a real
-CLI/API) is worth revisiting later, not a blocker today.
+Plain zonefile editing by hand is still fine for occasional/manual changes. For
+anything CI/CD-driven (or to avoid the fiddly manual steps below), see
+"Automated add/update scripts" instead.
 
-## Adding a new zone
+## Automated add/update scripts
+
+`scripts/add-zone.sh` and `scripts/update-zone.sh` automate the two runbooks
+below end-to-end — onboarding a brand-new zone, or bumping+redeploying+
+re-signing an existing one — including DNSSEC key generation/vault-encryption,
+so this can be run from a CI/CD task instead of by hand. Both are thin bash
+wrappers around `scripts/authdns-zone-tool` (a small Go CLI that does the
+actual vars.yaml/vault.yaml/Bastillefile/zonefile text surgery — chosen over a
+YAML library because `vault.yaml` has hand-formatted `!vault` scalars that
+don't round-trip through a full YAML load/dump).
+
+```bash
+# Onboard a brand-new zone (TransIP delegation pattern, DNSSEC-signed by default)
+scripts/add-zone.sh <zone> --zonefile /path/to/prepared-zonefile.zone
+
+# Apply a day-to-day edit to an existing zone (bump serial, redeploy, re-sign, reload)
+scripts/update-zone.sh <zone> [--zonefile /path/to/updated-zonefile.zone]
+```
+
+Both scripts SSH into `authdns_primary_host` (looked up dynamically, never
+hardcoded) for `ldns-keygen`/`ldns-signzone`/`service nsd reload|restart`, and
+run `ansible-vault encrypt_string` / `ansible-playbook --tags authdns` locally
+(picking up `vault_password_file` from `ansible.cfg` automatically). Run
+`--help`-style usage by invoking either script with no arguments, or read the
+comment header at the top of each file for the full flag list. Requires `go`,
+`ssh`, `ansible-playbook`, `ansible-vault`, and `jq` on whatever host/runner
+invokes them.
+
+`add-zone.sh` still follows the same "sign before transferring" rule as the
+manual steps below (see "Adding a new zone") — it signs and restarts NSD as
+part of onboarding, but does **not** touch the registrar or configure a
+secondary provider; that's still a manual step once the zone is verified live,
+and the script prints the DS record as a reminder.
+
+## Adding a new zone (manual)
 
 1. Add SOA + NS records (and a sane `$TTL`, e.g. `300` — several exported zonefiles
    have shown up with `$TTL 1`, which is a footgun, not a real value) to
