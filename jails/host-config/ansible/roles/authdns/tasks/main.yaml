@@ -9,8 +9,9 @@
 # Dual-stack: quoting IPv4+IPv6 as one space-separated argument is bastille's own
 # documented syntax for a shared-IP (non-VNET) jail with both families — see
 # ingress/tasks/main.yaml's create-task comment for the full rationale. IPv6 matters
-# here specifically so ClouDNS's IPv6 AXFR/NOTIFY sources (authdns_secondary_ips6)
-# can reach this jail directly, once authdns-pf-redirect's inet6 rules forward them.
+# here specifically so each zone's own IPv6 AXFR/NOTIFY sources (per-zone
+# secondary_ips6 in authdns_zones, e.g. ClouDNS's for xs4some.nl) can reach this
+# jail directly, once authdns-pf-redirect's inet6 rules forward them.
 
 - name: Create authdns jail
   ansible.builtin.command: >
@@ -69,30 +70,12 @@
     mode: "0755"
   when: inventory_hostname == authdns_primary_host
 
-- name: Restore DNSSEC public key files (KSK/ZSK, not sensitive)
-  ansible.builtin.copy:
-    content: "{{ item.content }}\n"
-    dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones/{{ item.basename }}.key"
-    owner: root
-    group: wheel
-    mode: "0644"
-  loop:
-    - { basename: "{{ authdns_ksk_basename }}", content: "{{ authdns_ksk_key }}" }
-    - { basename: "{{ authdns_zsk_basename }}", content: "{{ authdns_zsk_key }}" }
+- name: Restore DNSSEC key material per zone (primary only)
+  ansible.builtin.include_tasks: dnssec-zone.yaml
+  loop: "{{ authdns_zones | selectattr('dnssec', 'equalto', true) | list }}"
+  loop_control:
+    loop_var: zone
   when: inventory_hostname == authdns_primary_host
-
-- name: Restore DNSSEC private key files (KSK/ZSK, from Ansible Vault)
-  ansible.builtin.copy:
-    content: "{{ item.content }}"
-    dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones/{{ item.basename }}.private"
-    owner: root
-    group: wheel
-    mode: "0600"
-  loop:
-    - { basename: "{{ authdns_ksk_basename }}", content: "{{ authdns_ksk_private }}" }
-    - { basename: "{{ authdns_zsk_basename }}", content: "{{ authdns_zsk_private }}" }
-  when: inventory_hostname == authdns_primary_host
-  no_log: true
 
 - name: Ensure NSD is running
   ansible.builtin.command: bastille cmd authdns service nsd status

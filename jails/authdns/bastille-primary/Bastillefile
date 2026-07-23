@@ -34,5 +34,14 @@ PKG ldns
 SYSRC nsd_enable=YES
 # pkg install doesn't create a zones/ subdir (default layout is just
 # /usr/local/etc/nsd/) so make sure it exists before CP'ing the zone file into it.
+#
+# One CP line per zone in authdns_zones (group_vars) — Bastillefiles are static,
+# not Jinja-rendered, so this list has to be kept in sync by hand whenever a zone
+# is added/removed there. readefries.nl is the first zone hosted here instead of
+# on ClouDNS (see authdns_zones's own comment in group_vars for why).
 CMD mkdir -p /usr/local/etc/nsd/zones
 CP files/zones/xs4some.nl.zone /usr/local/etc/nsd/zones/xs4some.nl.zone
+CP files/zones/readefries.nl.zone /usr/local/etc/nsd/zones/readefries.nl.zone
+CP files/zones/frieschestaartklok.com.zone /usr/local/etc/nsd/zones/frieschestaartklok.com.zone
+CP files/zones/friesestaartklok.com.zone /usr/local/etc/nsd/zones/friesestaartklok.com.zone
+CP files/zones/klokreparatiejoure.nl.zone /usr/local/etc/nsd/zones/klokreparatiejoure.nl.zone

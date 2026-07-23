@@ -1,5 +1,5 @@
 $ORIGIN xs4some.nl.
-@	3600	IN	SOA	mnemonic.xs4some.nl. support.cloudns.net. 2026072100 7200 1800 1209600 3600
+@	3600	IN	SOA	mnemonic.xs4some.nl. support.cloudns.net. 2026072200 7200 1800 1209600 3600
 mnemonic	300	IN	A	86.83.157.220
 @	300	IN	CAA	0 issue "letsencrypt.org"
 ha	300	IN	CNAME	mnemonic.xs4some.nl.
@@ -24,7 +24,6 @@ openpgpkey	300	IN	CNAME	wkd.keys.openpgp.org.
 @	300	IN	NS	pns63.cloudns.net.
 @	300	IN	NS	pns64.cloudns.uk.
 www	300	IN	CNAME	xs4some.nl.
-;@	300	IN	ALIAS	mnemonic.xs4some.nl.
 @	300	IN	A	86.83.157.220 ;ALIAS
 @	300	IN	AAAA	2a02:a457:f2c0::5 ;ALIAS
 _imaps._tcp	300	IN	SRV	10 0 993 imap.soverin.net.
@@ -35,7 +34,6 @@ _imap._tcp	300	IN	SRV	10 0 993 imap.soverin.net.
 _smtp._tcp	300	IN	SRV	10 0 587 smtp.soverin.net.
 mnemonic._domainkey	300	IN	TXT	"v=DKIM1; h=ed25519-sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1uYj3yvSK9/sKuDLQymdyMSOxnB28X7kPL2E4ENHzIVTnyY1xj0sq0mwkbZLV2+f85wlMrE85hBT7cDoZJ673GdCS4lCE+CSGdQaFtRcWC8MBkl2monuyUZkEfga9KvAo9LJlJ5nyM/AlRyjoDtkA3ejh8+cCN5UzrfQnKtySTWAG18" "F6ru98PyNTUAn9rgczjlxF4OYThcUoIz9mOB/q/a0f4U4ulSzDl67IBDm+lrVpzjHvj58ZTSL2R6MzH9WLeakPOYZ2GrjCc5P6Sr7Gn0b77V6QC/VAC5SS8SmjnPbWFJbRjpfpQO0/j2L8w/H+4KB54US38DXpFQtBXKMuwIDAQAB"
 vaultwarden	300	IN	CNAME	mnemonic.xs4some.nl.
-*.apps.homelab	300	IN	CNAME	mnemonic.xs4some.nl.
 *	300	IN	CNAME	mnemonic.xs4some.nl.
 _acme-challenge.www	60	IN	TXT	"G4rMf4UcO9Ex2Ob5Z1m6UfB0ugAlpKbSEp7Cw4Qskeo"
 _acme-challenge.www	60	IN	TXT	"JoHcN-RpXjwGlNW89jD7UNWjD5Og2EM4GiEXzIkN-G8"
@@ -43,8 +41,6 @@ _acme-challenge.www	60	IN	TXT	"2bhGf8F7F3LytzE_Uocvw3LFC_0gfvum9c8nBwgYPMw"
 mnemonic	60	IN	TXT	"3m6IqAgesdWkMPTfo2cktEFFDspDXuctI1_wt6BlIps"
 mnemonic	60	IN	TXT	"VARSNJ4s0h-SkyMeqO_BgnSTgPMwYl3kt86hS-7Oa9w"
 _acme-challenge.www	60	IN	TXT	"XrW-Z5d134ok_sdcuAY4jNteyhFr5txp3lr6whEs4sY"
-natas	300	IN	CNAME	mnemonic.xs4some.nl.
-munin	300	IN	A	45.157.118.98
 _mailshield	300	IN	TXT	"mailshield-verify=vCTM2LxDaaPSbr8OpZCEFx8LetRP5WKy"
 _dmarc	300	IN	TXT	"v=DMARC1; p=reject; sp=reject; rua=mailto:1eea7617@reports.mailshield.app; pct=100; ri=86400; adkim=r; aspf=s; ruf=mailto:1eea7617@reports.mailshield.app"
 _smtp._tls	300	IN	TXT	"3m6IqAgesdWkMPTfo2cktEFFDspDXuctI1_wt6BlIpsVARSNJ4s0h-SkyMeqO_BgnSTgPMwYl3kt86hS-7Oa9w; rua=mailto:1eea7617@reports.mailshield.app"
@@ -54,3 +50,5 @@ _mta-sts	300	IN	TXT	"v=STSv1; id=_ySrLh5V"
 mnemonic	300	IN	AAAA	2a02:a457:f2c0:0::5
 dns	300	IN	AAAA	2a02:a457:f2c0::6
 dns	300	IN	A	86.83.157.220
+ns	300	IN	AAAA	2a02:a457:f2c0::6
+ns	300	IN	A	86.83.157.220

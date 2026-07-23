@@ -25,6 +25,14 @@ vaultwarden.xs4some.nl {
 	reverse_proxy {{ vaultwarden_jail_ip }}:8080
 }
 
+# Marketing/redirect-only domains: both "staartklok" spellings just 301 to the real
+# site, klokreparatiejoure.nl (itself hosted externally on GitHub Pages, not on this
+# jail — see authdns/files/zones/klokreparatiejoure.nl.zone). No backend jail
+# involved, Caddy handles the redirect directly.
+frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.friesestaartklok.com {
+	redir https://klokreparatiejoure.nl{uri} permanent
+}
+
 # DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
 # and the DoH handler on :3000, so expose ONLY the /dns-query path publicly and 404
 # everything else — never proxy the admin UI to the internet.

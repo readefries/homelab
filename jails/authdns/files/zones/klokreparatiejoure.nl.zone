@@ -1,0 +1,41 @@
+$ORIGIN klokreparatiejoure.nl.
+$TTL 3600
+
+; SOA RECORD
+; ns.xs4some.nl. is the primary (this jail, authdns_carp_vip), same pattern as
+; readefries.nl — TransIP as secondary/fallback (see nsd.conf.j2/README.md).
+@                     3600 IN SOA   ns.xs4some.nl. hostmaster.klokreparatiejoure.nl. 2026072301 7200 1800 1209600 3600
+
+; NS RECORDS
+@                     IN NS    ns.xs4some.nl.
+@                     IN NS    ns0.transip.net.
+@                     IN NS    ns1.transip.nl.
+@                     IN NS    ns2.transip.eu.
+
+; A RECORDS
+; GitHub Pages' standard apex IPs (custom domain, no www prefix) — the site itself
+; lives at klokreparatiejoure.nl, replacing the old TransIP parking IP.
+@                     IN A     185.199.108.153
+@                     IN A     185.199.109.153
+@                     IN A     185.199.110.153
+@                     IN A     185.199.111.153
+
+; AAAA RECORDS
+@                     IN AAAA  2606:50c0:8000::153
+@                     IN AAAA  2606:50c0:8001::153
+@                     IN AAAA  2606:50c0:8002::153
+@                     IN AAAA  2606:50c0:8003::153
+
+; CNAME RECORDS
+transip-A._domainkey  IN CNAME _dkim-A.transip.email.
+transip-B._domainkey  IN CNAME _dkim-B.transip.email.
+transip-C._domainkey  IN CNAME _dkim-C.transip.email.
+www                   IN CNAME @
+
+; MX RECORDS
+@                     IN MX    10 @
+
+; TXT RECORDS
+@                          IN TXT   "v=spf1 ~all"
+_dmarc                     IN TXT   "v=DMARC1; p=none;"
+_gh-klokreparatiejoure-o   IN TXT   "917ffca267"

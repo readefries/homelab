@@ -1,0 +1,48 @@
+$ORIGIN readefries.nl.
+$TTL 300
+
+; SOA RECORD
+; ns.xs4some.nl. is the primary (this jail, authdns_carp_vip) — this is the first
+; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
+; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
+; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026072300 7200 1800 1209600 3600
+
+; NS RECORDS
+; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
+; article on using their nameservers as secondary); ns0.transip.net as the required
+; secondary/fallback, so the domain stays resolvable if this jail/CARP VIP is ever
+; unreachable. TransIP doesn't support NOTIFY (see nsd.conf.j2's own comment) — it
+; picks up changes by polling this zone's SOA serial on its own refresh interval.
+@                                   IN NS    ns.xs4some.nl.
+@                                   IN NS    ns0.transip.net.
+@                                   IN NS    ns1.transip.nl.
+@                                   IN NS    ns2.transip.eu.
+
+; A RECORDS
+@                                   IN A     86.83.157.220
+
+; AAAA RECORDS
+@                                   IN AAAA  2a02:a457:f2c0::6
+
+; CNAME RECORDS
+_dmarc                              IN CNAME reject._dmarc.soverin.net.
+de                                  IN CNAME mnemonic.xs4some.nl.
+soverin1._domainkey                 IN CNAME soverin1._domainkey.soverin.net.
+soverin2._domainkey                 IN CNAME soverin2._domainkey.soverin.net.
+soverin3._domainkey                 IN CNAME soverin3._domainkey.soverin.net.
+www                                 IN CNAME @
+
+; MX RECORDS
+*                                   IN MX    1 mx.soverin.net.
+@                                   IN MX    1 mx.soverin.net.
+
+; TXT RECORDS
+*                                   IN TXT   "v=spf1 +a include:soverin.net ~all"
+@                                   IN TXT   "Soverin=D2j6jYycyegP0cL1"
+@                                   IN TXT   (
+                                               "have-i-been-pwned-verification=e6fb0a304"
+                                               "5d6b7e0daf3bf9d9ebbfaae"
+                                             )
+@                                   IN TXT   "v=spf1 +a include:soverin.net -all"
+_github-pages-challenge-readefries  IN TXT   "7569159843779f3afc8fc8c12ea33f"

@@ -22,12 +22,13 @@ jails (jail data is host-local).
   [`group_vars/all/vars.yaml`](../host-config/ansible/group_vars/all/vars.yaml) — the
   `backup` role turns each entry into a read-only mount and a cron line in the jail's
   `/etc/crontab`.
-- **One-way mirrors**: [`files/jail-sync.sh`](files/jail-sync.sh) `<name> <src>
-  <filen_dest>` — a plain `rclone sync`, no archive/retention, for data that IS meant
-  to live in Filen as a live-mirrored folder (e.g. Syncthing's `Documents` folder →
-  `filen:/Documents`), not a dated backup. Driven by `sync_jobs` in the same
-  `group_vars` file, same read-only-mount mechanism as `backup_jobs` but a separate
-  cron block running `jail-sync.sh` instead.
+
+This jail only ever does **one-way, dated** backups (tar + retention). It previously
+also ran a live two-way Filen mirror here (`rclone bisync`, for the Syncthing
+`Documents` folder), but that's been moved into the `syncthing` jail itself, using
+`@filen/cli`'s own `filen sync --continuous` as a persistent service — see
+[`../syncthing/README.md`](../syncthing/README.md) for why (and for the two data-loss
+near-misses that motivated first trying `bisync` here, then moving off it entirely).
 
 ## Credentials
 
@@ -55,6 +56,3 @@ ansible-playbook -i ../host-config/ansible/inventory \
 
 Add a service to back up: append an entry to `backup_jobs` (name, src, mount, dest,
 retention_days, schedule) and re-run — the role adds the mount + cron line.
-
-Add a one-way Filen mirror instead (no retention, just a live-mirrored folder):
-append an entry to `sync_jobs` (name, src, mount, dest, schedule) and re-run.
