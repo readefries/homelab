@@ -73,6 +73,20 @@
     name: bastille_enable
     value: "YES"
 
+# Nothing else in this repo keeps jail packages patched — `bastille pkg ALL upgrade`
+# upgrades every jail's installed pkg(8) packages in one pass (base FreeBSD release
+# patching is deliberately NOT included here; that's `bastille update ALL`, a
+# separate/manual step, since it's more disruptive). Root's own crontab (not
+# /etc/crontab itself) so this doesn't touch FreeBSD's own default periodic entries
+# there. `-y` skips the interactive per-package confirmation prompt.
+- name: Schedule daily jail package upgrades
+  ansible.builtin.cron:
+    name: "bastille pkg upgrade (all jails)"
+    minute: "0"
+    hour: "3"
+    user: root
+    job: "bastille pkg ALL upgrade -y >> /var/log/bastille-pkg-upgrade.log 2>&1"
+
 # Jail DNS. Bastille seeds every new jail's /etc/resolv.conf by copying the file named
 # by bastille_resolv_conf at create time — which defaults to the HOST's
 # /etc/resolv.conf. That host file still lists the dying old k3s resolver (172.16.2.3)
