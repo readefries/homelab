@@ -1,0 +1,19 @@
+---
+# Static host-interface IPv4 addresses for midgard's two physical NICs, used by
+# bastille-install to pin ifconfig_rge0/ifconfig_rge1 in rc.conf instead of
+# "DHCP". Values match what DHCP had actually been leasing this host (confirmed
+# via `ifconfig` on midgard) — this isn't a network renumber, just removing the
+# DHCP round-trip from boot.
+#
+# Why: after a router reboot (firmware update, power cycle, etc.), midgard
+# didn't rejoin the network on its own and needed a manual power-cycle to come
+# back. Root cause not fully confirmed — the known instability history on
+# this hardware is the RTL8125+re(4) driver bug (already fixed by switching
+# from re0/re1 to rge0/rge1, see jail_interface's comment in
+# group_vars/all/vars.yaml), not DHCP itself being unreliable. Going static
+# here doesn't fix a diagnosed DHCP problem; it just removes DHCP lease
+# renewal/timing from the boot path entirely as a resiliency measure, so a
+# slow/unresponsive DHCP server right after a router reboot can no longer be
+# a factor either way.
+host_ip0: "172.16.0.8/22" # rge0 — also carries the CARP aliases (see rc.conf)
+host_ip1: "172.16.0.244/22" # rge1

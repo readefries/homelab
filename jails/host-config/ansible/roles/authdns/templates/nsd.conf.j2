@@ -32,7 +32,16 @@ server:
 	chroot: ""
 
 	zonesdir: "/usr/local/etc/nsd/zones"
-	pidfile: "/var/run/nsd/nsd.pid"
+	# Top-level /var/run/nsd.pid, not a var/run/nsd/ subdirectory: FreeBSD's
+	# rc.d/nsd script doesn't mkdir its pidfile's parent directory, and nothing
+	# else in this role created that subdirectory either — every cold jail
+	# boot hit "WARNING: failed to start nsd" because /var/run/nsd/ didn't
+	# exist yet (confirmed via /var/log/messages showing this on every boot,
+	# including after the midgard host reboots on 2026-07-24). /var/run itself
+	# always exists, so pointing pidfile straight at it (matching the FreeBSD
+	# package's own rc.d default pidfile path) sidesteps the missing-directory
+	# problem entirely instead of needing a separate mkdir task.
+	pidfile: "/var/run/nsd.pid"
 	logfile: "/var/log/nsd.log"
 	hide-version: yes
 

@@ -1,4 +1,46 @@
 ---
+# Static NIC addresses instead of DHCP, opt-in per host via host_vars
+# (host_ip0/host_ip1 — see host_vars/midgard.yaml for the full rationale: a
+# router reboot left midgard's interfaces without an address at all and it
+# needed a manual power-cycle to rejoin. Root cause not fully confirmed — not
+# claiming DHCP itself is unreliable here, see that file's comment — but going
+# static removes DHCP lease renewal/timing from the boot path entirely).
+# Guarded on host_ip0 being defined so this is a no-op until a host has it set
+# (e.g. asgard, until it's migrated and gets its own host_vars entry).
+- name: Set static IPv4 address on rge0 in rc.conf (no DHCP dependency at boot)
+  community.general.sysrc:
+    name: ifconfig_rge0
+    value: "inet {{ host_ip0 }}"
+  when: host_ip0 is defined
+
+- name: Set static IPv4 address on rge1 in rc.conf (no DHCP dependency at boot)
+  community.general.sysrc:
+    name: ifconfig_rge1
+    value: "inet {{ host_ip1 }}"
+  when: host_ip1 is defined
+
+# The authdns jail's NSD repeatedly failed to (re)start after a jail/host
+# restart with "error: can't bind udp socket <ipv6>@53: Can't assign requested
+# address" (seen in the jail's nsd.log immediately after `bastille restart
+# authdns`, no host reboot needed to reproduce). Root cause: the jail's global
+# IPv6 alias is briefly "tentative" while the host runs Duplicate Address
+# Detection (dad_count=1 by default) on it, and NSD's rc.d start races ahead of
+# that and loses. This is a private, single-host-per-subnet LAN with no risk of
+# a real duplicate, so disable DAD host-wide rather than add a start-order/retry
+# workaround. Persisted in sysctl.conf AND applied live, same pattern as
+# defaultrouter above, so already-tentative addresses on this run resolve too.
+- name: Disable IPv6 Duplicate Address Detection in sysctl.conf
+  ansible.builtin.lineinfile:
+    path: /etc/sysctl.conf
+    regexp: '^net\.inet6\.ip6\.dad_count='
+    line: 'net.inet6.ip6.dad_count=0'
+    create: true
+    mode: "0644"
+
+- name: Apply IPv6 DAD-disable now
+  ansible.builtin.command: sysctl net.inet6.ip6.dad_count=0
+  changed_when: true
+
 # Host networking prerequisite — must come before ANY pkg operation (installing
 # bastille below, bootstrapping the release, and every jail's own PKG step) since
 # those all need to reach the FreeBSD mirrors over IPv4. This network's DHCP doesn't
