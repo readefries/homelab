@@ -163,31 +163,16 @@ authdns_zones:
     ksk_key: "xs4some.nl.\tIN\tDNSKEY\t257 3 13 rGz4+tVYeQpOB+iNFH6aCuEZ7CVAxuIvhM8G5Tl5wX1XzDU0kcjW0+BUtIeLQZ+BTbWcdAK235hU6fh1xoIEGw== ;{id = 60810 (ksk), size = 256b}"
     zsk_basename: "Kxs4some.nl.+013+40690"
     zsk_key: "xs4some.nl.\tIN\tDNSKEY\t256 3 13 I0v9AULpQWz02jDJR2TqVhNGjqgj2VNPVFvRvcZYAE/cmtQVeAKTKh8hKz2UVjUDHl7/tksiMkkkKhxgLaq/wA== ;{id = 40690 (zsk), size = 256b}"
-    # ClouDNS's own AXFR/NOTIFY source IPs, from the account's own "Available name
-    # servers" dashboard popup (these are account-specific, don't reuse another
-    # account's/a generic list found online).
+    # TransIP's published AXFR-only IPv4 ranges (per their "own nameservers as
+    # secondary" KB article) — replaces ClouDNS as of 2026-07-24 (see NS records
+    # in files/zones/xs4some.nl.zone). Same ranges as readefries.nl/
+    # frieschestaartklok.com/friesestaartklok.com below.
     secondary_ips:
-      - "109.201.133.168" # ClouDNS
-      - "5.161.186.200" # ClouDNS
-      - "51.210.104.220" # ClouDNS
-      - "185.206.180.150" # ClouDNS
-      - "45.83.248.16" # ClouDNS
-      - "45.83.249.16" # ClouDNS
-      - "45.83.250.16" # ClouDNS
-      - "45.83.251.16" # ClouDNS
-      - "185.206.180.208" # ClouDNS
-    # ClouDNS's own IPv6 sources (their own 2a01:4f8::/32 range — unrelated to our
-    # own 2a02:a457:f2c0::/48 prefix used for ipv6_prefix/jail addresses above).
-    secondary_ips6:
-      - "2a00:1768:1001:9::168" # ClouDNS
-      - "2a01:4ff:f0:cba1::1" # ClouDNS
-      - "2001:41d0:304:200::455b" # ClouDNS
-      - "2a0b:1640:1:1:1:1:15ee:539e" # ClouDNS
-      - "2a06:fb00:2::1:16" # ClouDNS
-      - "2a06:fb00:2::2:16" # ClouDNS
-      - "2a06:fb00:2::3:16" # ClouDNS
-      - "2a06:fb00:2::4:16" # ClouDNS
-      - "2a0b:1640:1:3::16" # ClouDNS
+      - "87.253.155.96/27" # TransIP
+      - "157.97.168.160/27" # TransIP
+    # TransIP hasn't published a separate IPv6 AXFR source for this feature (their
+    # KB article only lists the two IPv4 ranges above) — empty until/unless they do.
+    secondary_ips6: []
   - name: readefries.nl
     dnssec: true
     ksk_basename: "Kreadefries.nl.+013+49313"

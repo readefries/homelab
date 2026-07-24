@@ -1,5 +1,5 @@
 $ORIGIN xs4some.nl.
-@	3600	IN	SOA	mnemonic.xs4some.nl. support.cloudns.net. 2026072200 7200 1800 1209600 3600
+@	3600	IN	SOA	ns.xs4some.nl. hostmaster.xs4some.nl. 2026072401 7200 1800 1209600 3600
 mnemonic	300	IN	A	86.83.157.220
 @	300	IN	CAA	0 issue "letsencrypt.org"
 ha	300	IN	CNAME	mnemonic.xs4some.nl.
@@ -19,10 +19,10 @@ hbruinsma	300	IN	CERT	3 0 15 mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8syg
 hbruinsma	300	IN	CERT	6 0 15 aHR0cHM6Ly94czRzb21lLm5sL2hicnVpbnNtYS5wdWJrZXkudHh0
 66273e21edf4fdf870a4af3e31ad3783fef4d1a93af3a6b3e5b47490._openpgpkey	300	IN	OPENPGPKEY	mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8sygCMqCNm5bFK2/3mt53Ovy0K2hicnVpbnNtYUB4czRzb21lLm5sIDxoYnJ1aW5zbWFAeHM0c29tZS5ubD6IjAQQFgoAPgWCZYSszQQLCQcICZBCNoSNego0AwMVCAoEFgACAQIZAQKbAwIeARYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAACwoQD+K4CVu83khAHDlC5rNy2zLvbuZQQhdYxmcJXhgRCp9IUA/2dnXcZl7g5eCL3CpQy41r5nHxvvhGrwn+AmkuS4m6MFuDgEZYSszRIKKwYBBAGXVQEFAQEHQOYy5qOeRwOilfHK5kJVgeRpxB9MRopqqfVqcb5JwrsbAwEIB4h4BBgWCgAqBYJlhKzNCZBCNoSNego0AwKbDBYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAAA+KgEA0U6SEFZrdWYBiRjnsTVe8ReoaP/dwp8MjF0BJZCVqXkBAIeohOUoVtMqt8mEGHwhvmTihrvg/DoaNFkXaakEUlEC
 openpgpkey	300	IN	CNAME	wkd.keys.openpgp.org.
-@	300	IN	NS	pns61.cloudns.net.
-@	300	IN	NS	pns62.cloudns.com.
-@	300	IN	NS	pns63.cloudns.net.
-@	300	IN	NS	pns64.cloudns.uk.
+@	300	IN	NS	ns.xs4some.nl.
+@	300	IN	NS	ns0.transip.net.
+@	300	IN	NS	ns1.transip.nl.
+@	300	IN	NS	ns2.transip.eu.
 www	300	IN	CNAME	xs4some.nl.
 @	300	IN	A	86.83.157.220 ;ALIAS
 @	300	IN	AAAA	2a02:a457:f2c0::5 ;ALIAS
