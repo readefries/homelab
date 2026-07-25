@@ -168,8 +168,12 @@ tool add-bastille-cp "$BASTILLEFILE" "$ZONE"
 if [[ "$SKIP_DEPLOY" == true ]]; then
   echo "==> --skip-deploy: skipping ansible-playbook (files are edited, not deployed)"
 else
-  echo "==> Deploying via ansible-playbook --tags authdns"
-  (cd "$ANSIBLE_DIR" && ansible-playbook -i inventory site.yaml --tags authdns "${CHECK_FLAG[@]}")
+  # --limit PRIMARY_HOST: see update-zone.sh for why - asgard isn't a real
+  # FreeBSD host yet, so an unrestricted authdns-tagged run fails there
+  # ("Missing sudo password") and set -euo pipefail would abort this script
+  # before ever reaching the sign/restart steps below.
+  echo "==> Deploying via ansible-playbook --tags authdns --limit $PRIMARY_HOST"
+  (cd "$ANSIBLE_DIR" && ansible-playbook -i inventory site.yaml --tags authdns --limit "$PRIMARY_HOST" "${CHECK_FLAG[@]}")
 fi
 
 if [[ "$UNSIGNED" == false && "$SKIP_DEPLOY" == false ]]; then

@@ -98,8 +98,15 @@ PRIMARY_HOST="$(tool get-primary-host "$VARS_YAML")"
 if [[ "$SKIP_DEPLOY" == true ]]; then
   echo "==> --skip-deploy: skipping ansible-playbook (zonefile edited locally, not deployed)"
 else
-  echo "==> Deploying via ansible-playbook --tags authdns"
-  (cd "$ANSIBLE_DIR" && ansible-playbook -i inventory site.yaml --tags authdns "${CHECK_FLAG[@]}")
+  # --limit PRIMARY_HOST: the authdns play runs against the whole freebsd_hosts
+  # group, but asgard isn't a real FreeBSD host yet (no passwordless sudo there
+  # - "Missing sudo password"). Without this limit, ansible-playbook exits
+  # non-zero on asgard's failure, and set -euo pipefail aborts this script
+  # BEFORE it ever reaches the re-sign/reload steps below - the zonefile lands
+  # on disk correctly but NSD keeps serving the previous signed zone with no
+  # visible error. Hit this live on klokreparatiejoure.nl.
+  echo "==> Deploying via ansible-playbook --tags authdns --limit $PRIMARY_HOST"
+  (cd "$ANSIBLE_DIR" && ansible-playbook -i inventory site.yaml --tags authdns --limit "$PRIMARY_HOST" "${CHECK_FLAG[@]}")
 fi
 
 if [[ "$SKIP_DEPLOY" == false ]]; then
