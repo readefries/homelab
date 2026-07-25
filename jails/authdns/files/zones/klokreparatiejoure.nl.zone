@@ -4,7 +4,7 @@ $TTL 3600
 ; SOA RECORD
 ; ns.xs4some.nl. is the primary (this jail, authdns_carp_vip), same pattern as
 ; readefries.nl — TransIP as secondary/fallback (see nsd.conf.j2/README.md).
-@                     3600 IN SOA   ns.xs4some.nl. hostmaster.klokreparatiejoure.nl. 2026072501 7200 1800 1209600 3600
+@                     3600 IN SOA   ns.xs4some.nl. hostmaster.klokreparatiejoure.nl. 2026072506 7200 1800 1209600 3600
 
 ; NS RECORDS
 @                     IN NS    ns.xs4some.nl.
@@ -33,7 +33,6 @@ www                   IN CNAME @
 
 
 ; TXT RECORDS
-_dmarc                     IN TXT   "v=DMARC1; p=none;"
 _gh-klokreparatiejoure-o   IN TXT   "917ffca267"
 _github-pages-challenge-klokreparatiejoure IN TXT "5476c45ab47cdac82688b555726fa5"
 
