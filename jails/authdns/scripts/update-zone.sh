@@ -105,15 +105,15 @@ fi
 if [[ "$SKIP_DEPLOY" == false ]]; then
   if [[ "$DNSSEC" == "true" && "$NO_SIGN" == false ]]; then
     echo "==> Re-signing $ZONE on $PRIMARY_HOST ($KSK_BASENAME / $ZSK_BASENAME)"
-    ssh "$PRIMARY_HOST" "bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-signzone -p -n -o $ZONE. $ZONE.zone $KSK_BASENAME $ZSK_BASENAME'"
+    ssh "$PRIMARY_HOST" "sudo bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-signzone -p -n -o $ZONE. $ZONE.zone $KSK_BASENAME $ZSK_BASENAME'"
   fi
 
   if [[ "$RESTART" == true ]]; then
     echo "==> Restarting NSD on $PRIMARY_HOST"
-    ssh "$PRIMARY_HOST" "bastille cmd authdns service nsd restart"
+    ssh "$PRIMARY_HOST" "sudo bastille cmd authdns service nsd restart"
   else
     echo "==> Reloading NSD on $PRIMARY_HOST"
-    ssh "$PRIMARY_HOST" "bastille cmd authdns service nsd reload"
+    ssh "$PRIMARY_HOST" "sudo bastille cmd authdns service nsd reload"
   fi
 fi
 

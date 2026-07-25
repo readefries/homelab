@@ -131,17 +131,17 @@ DS_RECORD=""
 
 if [[ "$UNSIGNED" == false ]]; then
   echo "==> Generating KSK on $PRIMARY_HOST"
-  KSK_BASENAME="$(ssh "$PRIMARY_HOST" "bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-keygen -a ECDSAP256SHA256 -k $ZONE'" | tail -1)"
+  KSK_BASENAME="$(ssh "$PRIMARY_HOST" "sudo bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-keygen -a ECDSAP256SHA256 -k $ZONE'" | tail -1)"
   echo "==> Generating ZSK on $PRIMARY_HOST"
-  ZSK_BASENAME="$(ssh "$PRIMARY_HOST" "bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-keygen -a ECDSAP256SHA256 $ZONE'" | tail -1)"
+  ZSK_BASENAME="$(ssh "$PRIMARY_HOST" "sudo bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-keygen -a ECDSAP256SHA256 $ZONE'" | tail -1)"
   echo "    KSK: $KSK_BASENAME"
   echo "    ZSK: $ZSK_BASENAME"
 
-  ssh "$PRIMARY_HOST" "bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.key" > "$TMPDIR/ksk.key"
-  ssh "$PRIMARY_HOST" "bastille cmd authdns cat $REMOTE_ZONES_DIR/$ZSK_BASENAME.key" > "$TMPDIR/zsk.key"
-  ssh "$PRIMARY_HOST" "bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.private" > "$TMPDIR/ksk.private"
-  ssh "$PRIMARY_HOST" "bastille cmd authdns cat $REMOTE_ZONES_DIR/$ZSK_BASENAME.private" > "$TMPDIR/zsk.private"
-  DS_RECORD="$(ssh "$PRIMARY_HOST" "bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.ds" | tail -1)"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.key" > "$TMPDIR/ksk.key"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns cat $REMOTE_ZONES_DIR/$ZSK_BASENAME.key" > "$TMPDIR/zsk.key"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.private" > "$TMPDIR/ksk.private"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns cat $REMOTE_ZONES_DIR/$ZSK_BASENAME.private" > "$TMPDIR/zsk.private"
+  DS_RECORD="$(ssh "$PRIMARY_HOST" "sudo bastille cmd authdns cat $REMOTE_ZONES_DIR/$KSK_BASENAME.ds" | tail -1)"
 
   echo "==> Vault-encrypting private key material (full .private file content, see README.md)"
   (cd "$ANSIBLE_DIR" && ansible-vault encrypt_string --stdin-name ksk < "$TMPDIR/ksk.private" > "$TMPDIR/ksk.vault")
@@ -174,10 +174,10 @@ fi
 
 if [[ "$UNSIGNED" == false && "$SKIP_DEPLOY" == false ]]; then
   echo "==> Signing $ZONE on $PRIMARY_HOST"
-  ssh "$PRIMARY_HOST" "bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-signzone -p -n -o $ZONE. $ZONE.zone $KSK_BASENAME $ZSK_BASENAME'"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns sh -c 'cd $REMOTE_ZONES_DIR && ldns-signzone -p -n -o $ZONE. $ZONE.zone $KSK_BASENAME $ZSK_BASENAME'"
 
   echo "==> Restarting NSD on $PRIMARY_HOST (required for a brand-new zone)"
-  ssh "$PRIMARY_HOST" "bastille cmd authdns service nsd restart"
+  ssh "$PRIMARY_HOST" "sudo bastille cmd authdns service nsd restart"
 fi
 
 echo
