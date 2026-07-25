@@ -4,7 +4,7 @@ $TTL 3600
 ; SOA RECORD
 ; ns.xs4some.nl. is the primary (this jail, authdns_carp_vip), same pattern as
 ; readefries.nl — TransIP as secondary/fallback (see nsd.conf.j2/README.md).
-@                     3600 IN SOA   ns.xs4some.nl. hostmaster.klokreparatiejoure.nl. 2026072301 7200 1800 1209600 3600
+@                     3600 IN SOA   ns.xs4some.nl. hostmaster.klokreparatiejoure.nl. 2026072501 7200 1800 1209600 3600
 
 ; NS RECORDS
 @                     IN NS    ns.xs4some.nl.
@@ -27,15 +27,21 @@ $TTL 3600
 @                     IN AAAA  2606:50c0:8003::153
 
 ; CNAME RECORDS
-transip-A._domainkey  IN CNAME _dkim-A.transip.email.
-transip-B._domainkey  IN CNAME _dkim-B.transip.email.
-transip-C._domainkey  IN CNAME _dkim-C.transip.email.
 www                   IN CNAME @
 
 ; MX RECORDS
-@                     IN MX    10 @
+
 
 ; TXT RECORDS
-@                          IN TXT   "v=spf1 ~all"
 _dmarc                     IN TXT   "v=DMARC1; p=none;"
 _gh-klokreparatiejoure-o   IN TXT   "917ffca267"
+_github-pages-challenge-klokreparatiejoure IN TXT "5476c45ab47cdac82688b555726fa5"
+
+
+; mailcast
+mailcast._domainkey  IN CNAME dkim.mailcast.io.
+mailcast2._domainkey IN CNAME dkim2.mailcast.io.
+@                    IN MX    10 mx1.mailcast.io.
+@                    IN MX    20 mx2.mailcast.io.
+_dmarc               IN TXT   "v=DMARC1; p=quarantine;"
+@                    IN TXT   "v=spf1 include:spf.mailcast.io ~all"
