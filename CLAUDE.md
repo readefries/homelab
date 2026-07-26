@@ -40,7 +40,7 @@ Some services have convenience `deploy.sh` scripts: dns, metallb, monitoring, ph
 
 ### Container Images
 
-Custom images (backup runner, syncthing, www) use Podman:
+Custom images (backup runner, www) use Podman:
 ```bash
 podman build -f <service>/Containerfile -t <image>:<tag>
 ```
@@ -62,7 +62,7 @@ Two nodes: `asgard` (primary control plane) and `midgard` (secondary node). The 
 
 ### IPv6 Dual-Stack Gotcha
 
-MetalLB IPv6 pool **must** be in the same `/64` subnet as the node's interface for NDP to work. See `IPv6-DUAL-STACK.md` for the full rundown. Services that need IPv6 must bind to `::` (e.g., Vaultwarden uses `ROCKET_ADDRESS=::`). LoadBalancer services require:
+MetalLB IPv6 pool **must** be in the same `/64` subnet as the node's interface for NDP to work. See `IPv6-DUAL-STACK.md` for the full rundown. Services that need IPv6 must bind to `::` (e.g., the `dns` jail's AdGuard Home binds `::`). LoadBalancer services require:
 
 ```yaml
 spec:
@@ -89,31 +89,19 @@ Non-k8s services (Proxmox, router, Home Assistant, switches) are routed via stat
 
 ### Authentication (Forward-Auth)
 
-Pocket-ID (`pocket-id/`) is the OpenID Connect provider used for SSO across services. Most services use the `kube-system/forward-auth` Traefik middleware for SSO enforcement. To add forward-auth to an `IngressRoute`, attach the middleware:
-
-```yaml
-middlewares:
-  - name: forward-auth
-    namespace: kube-system
-```
+Retired (2026-07-26) along with Pocket-ID — the k8s OIDC provider and the `kube-system/forward-auth` Traefik middleware were both decommissioned when Pocket-ID's workload was removed. SSO across services needs to be rebuilt as a FreeBSD jail (see `jails/`); no replacement is deployed yet.
 
 ### Backups
 
-A custom backup container (`backup/Containerfile`) runs as Kubernetes `CronJob`s per service, archiving PVC data to Filen encrypted cloud storage. Key env vars per CronJob: `TARGET_DIR`, `FILEN_DEST`, `RETENTION_DAYS`.
+A custom backup container (`backup/Containerfile`) runs as Kubernetes `CronJob`s per service, archiving PVC data to Filen encrypted cloud storage. Key env vars per CronJob: `TARGET_DIR`, `FILEN_DEST`, `RETENTION_DAYS`. Most stateful services have since migrated to FreeBSD jails (see below), which use a separate jail-native backup script (`jails/backup/files/jail-backup.sh`) instead.
 
 ### DNS
 
-CoreDNS + Unbound resolver with upstream round-robin to root servers. Helm-based (`dns/helm/`). Separate DoH endpoints: kids filtering on `:30054`, standard on `:30055`.
+Retired from k8s (2026-07-26). DNS is now served by the `dns` and `authdns` FreeBSD jails (see `jails/dns/`, `jails/authdns/`) — CoreDNS/Unbound/Pi-hole/Technitium's Helm-based k8s stack (`dns/helm/`) was torn down once the jails were confirmed serving live traffic.
 
 ### Monitoring
 
-Prometheus + Alertmanager in `monitoring/`. Pods are auto-scraped when annotated:
-```yaml
-annotations:
-  prometheus.io/scrape: "true"
-  prometheus.io/port: "<port>"
-```
-Alertmanager currently routes to a no-op `null` receiver — no notification channel is wired up.
+Retired from k8s (2026-07-26) along with `mqtt`. Prometheus + Alertmanager (`monitoring/`) and the MQTT broker (`mqtt/`) were removed once confirmed unused/superseded. Some form of monitoring and MQTT still need to be recreated on jails — not done yet.
 
 ### Ansible Roles
 
@@ -121,20 +109,24 @@ Roles live in `host-config/ansible/roles/`. Each service typically has its own r
 
 ### CI Runners
 
-`codeberg-runner/helm/` deploys a Forgejo/Codeberg Actions runner (`thinkst`-style upstream chart) into the cluster; the registration token comes from a pre-created `runner-token` Secret, not the vault-template pattern used elsewhere. Repo workflows themselves live in `.forgejo/workflows/` (e.g. rebuilding the backup and syncthing container images).
+`codeberg-runner/helm/` deploys a Forgejo/Codeberg Actions runner (`thinkst`-style upstream chart) into the cluster; the registration token comes from a pre-created `runner-token` Secret, not the vault-template pattern used elsewhere. Repo workflows themselves live in `.forgejo/workflows/` (e.g. rebuilding the backup container image).
+
+### FreeBSD Jails
+
+`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails on `asgard`/`midgard`, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `web` (website), `dns`/`authdns` (DNS), `caldav` (Radicale CalDAV/CardDAV). See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
 
 ## Repo Layout
 
 ```
-host-config/        # Ansible: Proxmox host setup + k3s cluster provisioning
-cert-manager/       # TLS ClusterIssuer
-traefik/            # Ingress controller config + static host routes (traefik/hosts/)
-metallb/            # LoadBalancer IP pools
-monitoring/         # Prometheus + Alertmanager
-backup/             # Shared backup container image
-longhorn/           # Storage class config
-<service>/          # One directory per deployed application
-  k8s/              # Raw manifests (namespace, deployment, pvc, ingress, ...)
-  helm/             # Helm values overrides
-  README.md         # Deployment notes and operational runbook
+host-config/         # Ansible: Proxmox host setup + k3s cluster provisioning
+jails/                # FreeBSD Bastille jails (migrated services) + their own Ansible
+cert-manager/         # TLS ClusterIssuer
+traefik/              # Ingress controller config + static host routes (traefik/hosts/)
+metallb/              # LoadBalancer IP pools
+backup/               # Shared backup container image (k8s side; jails have their own script)
+longhorn/              # Storage class config
+<service>/             # One directory per remaining k8s-deployed application
+  k8s/                 # Raw manifests (namespace, deployment, pvc, ingress, ...)
+  helm/                # Helm values overrides
+  README.md            # Deployment notes and operational runbook
 ```

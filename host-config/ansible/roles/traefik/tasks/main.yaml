@@ -2,30 +2,6 @@
 # Configure k3s's built-in Traefik with Let's Encrypt support
 # Note: k3s Traefik runs in kube-system namespace, not a separate traefik namespace
 
-- name: Ensure forward-auth vault variables are provided
-  assert:
-    that:
-      - forward_auth_oidc_client_id is defined
-      - forward_auth_oidc_client_secret is defined
-      - forward_auth_secret is defined
-      - (forward_auth_secret | length) >= 16
-    fail_msg: "Missing forward-auth vault values. Add forward_auth_oidc_client_id, forward_auth_oidc_client_secret, and forward_auth_secret to vault.yaml."
-
-- name: Apply forward-auth secret
-  shell:
-    cmd: |
-      kubectl create secret generic forward-auth-secret \
-        --namespace kube-system \
-        --from-literal=PROVIDERS_OIDC_CLIENT_ID='{{ forward_auth_oidc_client_id }}' \
-        --from-literal=PROVIDERS_OIDC_CLIENT_SECRET='{{ forward_auth_oidc_client_secret }}' \
-        --from-literal=SECRET='{{ forward_auth_secret }}' \
-        --dry-run=client -o yaml | kubectl apply -f -
-  delegate_to: asgard
-  run_once: true
-  no_log: true
-  register: forward_auth_secret
-  changed_when: "'created' in forward_auth_secret.stdout or 'configured' in forward_auth_secret.stdout"
-
 - name: Copy Traefik k8s manifests to asgard
   copy:
     src: "{{ playbook_dir }}/../../traefik/k8s/"
@@ -57,22 +33,6 @@
   run_once: true
   register: traefik_middleware
   changed_when: "'created' in traefik_middleware.stdout or 'configured' in traefik_middleware.stdout"
-
-- name: Apply forward-auth middleware
-  command:
-    cmd: kubectl apply -f /tmp/traefik-config/forward-auth-middleware.yaml
-  delegate_to: asgard
-  run_once: true
-  register: forward_auth_middleware
-  changed_when: "'created' in forward_auth_middleware.stdout or 'configured' in forward_auth_middleware.stdout"
-
-- name: Apply forward-auth workload and callback route
-  command:
-    cmd: kubectl apply -f /tmp/traefik-config/forward-auth.yaml
-  delegate_to: asgard
-  run_once: true
-  register: forward_auth_workload
-  changed_when: "'created' in forward_auth_workload.stdout or 'configured' in forward_auth_workload.stdout"
 
 - name: Apply Traefik dashboard route
   command:

@@ -3,8 +3,6 @@
   command:
     cmd: kubectl create namespace {{ item }}
   loop:
-    - monitoring
-    - mqtt
     - traefik
   register: ns_create
   changed_when: "'created' in ns_create.stdout or ns_create.rc == 0"

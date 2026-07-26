@@ -1,6 +1,0 @@
-apiVersion: v2
-name: orbital-sync
-description: Sync Pi-hole configuration from a primary instance to one or more secondary instances
-type: application
-version: 0.1.0
-appVersion: "1.8.4"

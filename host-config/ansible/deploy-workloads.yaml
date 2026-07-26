@@ -15,9 +15,5 @@
   roles:
     - longhorn
     - traefik
-    - dns
-    - mqtt
-    - monitoring
-    - www
     - codeberg-runner
     - foldingathome
