@@ -24,6 +24,16 @@ midgard
 # Dedicated backup jail — runs where the jails it backs up run (mounts their data
 # read-only). On midgard for now; when asgard exists it needs its own backup jail for
 # that host's jails (jail data is host-local).
+# Caldav (Radicale) is stateful and pinned to a single host, same rationale as
+# vaultwarden/syncthing above (it holds the real calendar data — no active/passive
+# failover story here). ZFS itself doesn't span hosts (unlike Longhorn on k3s); once
+# asgard is a real FreeBSD host, revisit resiliency via `zfs send/receive` (e.g.
+# syncoid) for async DR snapshots, or FreeBSD's HAST for synchronous block-level
+# mirroring + CARP active/passive failover — HAST is the closer equivalent to
+# Longhorn's live-failover behavior but adds real complexity/perf overhead.
+[caldav_hosts]
+midgard
+
 [backup_hosts]
 midgard
 

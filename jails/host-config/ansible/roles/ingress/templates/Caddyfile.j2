@@ -25,6 +25,13 @@ vaultwarden.xs4some.nl {
 	reverse_proxy {{ vaultwarden_jail_ip }}:8080
 }
 
+# CalDAV/CardDAV (Radicale). Internet-facing like Vaultwarden — clients (phones,
+# laptops) need to sync from outside the LAN — auth is Radicale's own htpasswd file,
+# same trust model as Vaultwarden's own login above.
+caldav.xs4some.nl {
+	reverse_proxy {{ caldav_jail_ip }}:5232
+}
+
 # Marketing/redirect-only domains: both "staartklok" spellings just 301 to the real
 # site, klokreparatiejoure.nl (itself hosted externally on GitHub Pages, not on this
 # jail — see authdns/files/zones/klokreparatiejoure.nl.zone). No backend jail

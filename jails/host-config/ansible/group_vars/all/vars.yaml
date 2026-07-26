@@ -35,6 +35,18 @@ backup_jail_ip: "172.16.3.10"
 ingress_jail_ip: "172.16.3.11"
 authdns_jail_ip: "172.16.3.12"
 syncthing_jail_ip: "172.16.3.13"
+caldav_jail_ip: "172.16.3.14"
+
+# caldav (Radicale) users — plain usernames only (not sensitive on their own); each
+# gets its own htpasswd entry + collection. Passwords are vaulted (see
+# caldav_user_passwords in vault.yaml), keyed by these same names. Sharing between
+# users is handled separately by jails/caldav/files/rights, not by anything here.
+caldav_users:
+  - readefries
+  - elizabeth
+  - arthur
+  - hannah
+  - piter
 
 # Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
 # is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once
@@ -74,6 +86,7 @@ backup_jail_root: "/usr/local/bastille/jails/backup/root"
 ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
+caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
@@ -81,6 +94,12 @@ backup_jobs:
     dest: "filen:/backups/vaultwarden"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the k3s CronJob
+  - name: caldav
+    src: "/usr/local/bastille/jails/caldav/root/var/db/radicale/collections"
+    mount: "/mnt/caldav"
+    dest: "filen:/backups/caldav"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
 
 # CARP — shared VIP between midgard and asgard, for ingress + the recursive `dns`
 # jail. carp_advskew is set per-host in the inventory (lower = preferred master); the

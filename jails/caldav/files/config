@@ -1,0 +1,29 @@
+# Radicale server config. Static/non-secret — CP'd directly by the Bastillefile (no
+# other jail's IP needed, unlike ingress's templated Caddyfile). The `hosts` bind
+# address below is filled in by the caldav Ansible role (it needs this jail's own IP
+# from group_vars, the one thing here that isn't static).
+#
+# https://radicale.org/v3.html#configuration
+
+[server]
+# Bound to this jail's own IP by the caldav role (see roles/caldav/tasks/main.yaml) —
+# not 0.0.0.0/127.0.0.1, same reasoning as syncthing's GUI bind: only `ingress` should
+# ever reach this port, and it does so over the jail's real address, not loopback.
+hosts = CALDAV_JAIL_IP:5232
+
+[auth]
+type = htpasswd
+htpasswd_filename = /usr/local/etc/radicale/users
+# bcrypt, not the weaker default (plain/md5-crypt) — this port reaches the internet
+# via `ingress`, so a leaked/brute-forced htpasswd file shouldn't yield passwords.
+htpasswd_encryption = bcrypt
+
+[rights]
+type = from_file
+file = /usr/local/etc/radicale/rights
+
+[storage]
+filesystem_folder = /var/db/radicale/collections
+
+[logging]
+level = warning

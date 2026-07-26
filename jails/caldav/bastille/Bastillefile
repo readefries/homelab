@@ -1,0 +1,29 @@
+# Radicale (CalDAV/CardDAV) jail. FreeBSD packages it directly (py312-radicale — the
+# port is USE_PYTHON=autoplist, so the actual pkg name is python-flavor-prefixed; no
+# build-from-source; confirmed via `pkg search radicale` in-jail that 15.1-RELEASE's
+# default flavor is py312, not py311). The binary package is built with BCRYPT in
+# OPTIONS_DEFAULT, so py-bcrypt already comes along as a dependency —
+# htpasswd_encryption = bcrypt (see files/config) works out of the box, no separate
+# package needed.
+#
+# Runs as the port's own dedicated `radicale` user/group (auto-created by the port,
+# same idea as vaultwarden running as `www`) on internal HTTP port 5232 (Radicale's
+# own default); TLS terminates centrally at `ingress`, same as every other web-facing
+# jail here.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG py312-radicale
+SYSRC radicale_enable=YES
+
+# files/config and files/rights are static (no other jail's IP/vars needed in them —
+# unlike ingress's Caddyfile.j2). The htpasswd `users` file is NOT CP'd here: it's
+# rendered by the `caldav` Ansible role instead, since it's generated per-deploy from
+# caldav_users in the vault (bcrypt hash of each real password), not static content
+# that belongs in git.
+CP files/config /usr/local/etc/radicale/config
+CP files/rights /usr/local/etc/radicale/rights
+CMD mkdir -p /var/db/radicale/collections
+CMD chown -R radicale:radicale /usr/local/etc/radicale /var/db/radicale
+SERVICE radicale restart

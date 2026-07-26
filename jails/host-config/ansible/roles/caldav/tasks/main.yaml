@@ -1,0 +1,80 @@
+---
+# Radicale (CalDAV/CardDAV) jail. Stateful (real calendar data), single host - same
+# rationale as vaultwarden/syncthing, no CARP/active-passive story needed.
+
+- name: Create caldav jail
+  ansible.builtin.command: >
+    bastille create caldav {{ freebsd_release }} {{ caldav_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/caldav
+
+- name: Apply caldav Bastille template
+  ansible.builtin.command: >
+    bastille template caldav {{ bastille_template_source }}/caldav
+  changed_when: true
+
+- name: Start caldav jail
+  ansible.builtin.command: bastille start caldav
+  changed_when: true
+
+# files/config (CP'd by the Bastillefile) ships with a CALDAV_JAIL_IP placeholder for
+# the [server] hosts= bind address, since that's the one value in it that depends on
+# group_vars (this jail's own IP) rather than being static content that belongs in
+# git as-is.
+- name: Bind Radicale to this jail's own IP in config
+  ansible.builtin.replace:
+    path: "{{ caldav_jail_root }}/usr/local/etc/radicale/config"
+    regexp: "^hosts = CALDAV_JAIL_IP:5232$"
+    replace: "hosts = {{ caldav_jail_ip }}:5232"
+  register: _caldav_config_bound
+
+# The htpasswd `users` file holds bcrypt password hashes, generated from
+# caldav_users (plain usernames, vars.yaml) + caldav_user_passwords (vaulted
+# plaintext, group_vars/all/vault.yaml, keyed by username) - not static content, so
+# it isn't CP'd by the Bastillefile like files/config and files/rights are.
+- name: Build user/password pairs for htpasswd-gen
+  ansible.builtin.set_fact:
+    _caldav_user_pairs: "{{ (_caldav_user_pairs | default([])) + [{'name': item, 'password': caldav_user_passwords[item]}] }}"
+  loop: "{{ caldav_users }}"
+  no_log: true
+
+# Hashing runs on the CONTROL node (avoids needing py-passlib/py-bcrypt installed on
+# the FreeBSD host just for this one file - see scripts/htpasswd-gen/main.go for the
+# full rationale), then the resulting file is copied onto the jail's filesystem from
+# here (bastille jails are plain directories on the host's ZFS, directly writable via
+# their root path).
+- name: Generate Radicale htpasswd file (bcrypt) on the control node
+  ansible.builtin.command:
+    cmd: go run .
+    stdin: "{{ _caldav_user_pairs | to_json }}"
+    chdir: "{{ playbook_dir }}/../../caldav/scripts/htpasswd-gen"
+  delegate_to: localhost
+  become: false
+  register: _caldav_htpasswd
+  no_log: true
+  changed_when: false
+  when: caldav_users | length > 0
+
+- name: Write Radicale htpasswd file into the jail
+  ansible.builtin.copy:
+    content: "{{ _caldav_htpasswd.stdout }}\n"
+    dest: "{{ caldav_jail_root }}/usr/local/etc/radicale/users"
+    mode: "0640"
+  no_log: true
+  when: caldav_users | length > 0
+  register: _caldav_htpasswd_written
+
+# The radicale user/group only exist inside the jail (created by the port's @user
+# directive at pkg-install time), not on the host itself — unlike syncthing/vaultwarden,
+# whose service users happen to also exist host-side. Chown via jexec instead of the
+# copy task's owner/group (which resolves names against the HOST's /etc/passwd and
+# would fail with "failed to look up user radicale").
+- name: Ensure the htpasswd file is owned by radicale inside the jail
+  ansible.builtin.command: jexec caldav chown radicale:radicale /usr/local/etc/radicale/users
+  when: caldav_users | length > 0
+  changed_when: true
+
+- name: Restart Radicale if config or users changed
+  ansible.builtin.command: bastille service caldav radicale restart
+  when: _caldav_config_bound is changed or _caldav_htpasswd_written is changed
+  changed_when: true

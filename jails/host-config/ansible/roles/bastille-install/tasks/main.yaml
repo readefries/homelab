@@ -157,6 +157,7 @@
     - { src: "ingress/bastille", dest: "ingress" }
     - { src: "vaultwarden/bastille", dest: "vaultwarden" }
     - { src: "syncthing/bastille", dest: "syncthing" }
+    - { src: "caldav/bastille", dest: "caldav" }
     - { src: "web/bastille", dest: "web" }
     - { src: "backup/bastille", dest: "backup" }
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
@@ -187,5 +188,6 @@
     - { src: "vaultwarden/files", dest: "vaultwarden" }
     - { src: "backup/files", dest: "backup" }
     - { src: "syncthing/files", dest: "syncthing" }
+    - { src: "caldav/files", dest: "caldav" }
     - { src: "authdns/files", dest: "authdns-primary" }
   tags: [authdns]
