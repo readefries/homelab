@@ -1,0 +1,33 @@
+#!/bin/sh
+# Dead-man's-switch for the backup jail: each jail-backup.sh run touches a
+# heartbeat file on success (see jails/backup/files/jail-backup.sh). If any
+# backup_jobs entry's heartbeat is older than MAX_AGE_HOURS, something's wrong
+# (cron not firing, rclone auth expired, a silent script failure, ...) — alert,
+# since a backup that stopped running is far easier to miss than one that failed
+# loudly.
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+MAX_AGE_HOURS=6 # jobs run daily at 03:00 and finish in well under 30 minutes; this
+                # check itself is cron'd for 08:00, so a fresh run should always be < 6h old
+HEARTBEAT_DIR="{{ backup_jail_root }}/var/db/backup-heartbeat"
+NOW=$(date +%s)
+
+stale=""
+for job in {{ backup_jobs | map(attribute='name') | join(' ') }}; do
+  f="${HEARTBEAT_DIR}/${job}.ok"
+  if [ ! -f "$f" ]; then
+    stale="${stale}${job} (never ran) "
+    continue
+  fi
+  age_hours=$(( (NOW - $(stat -f %m "$f")) / 3600 ))
+  if [ "$age_hours" -ge "$MAX_AGE_HOURS" ]; then
+    stale="${stale}${job} (${age_hours}h old) "
+  fi
+done
+
+if [ -n "$stale" ]; then
+  alert_if_changed backups bad urgent "Backup(s) stale on $(hostname)" "Stale/missing: ${stale}"
+else
+  alert_if_changed backups ok
+fi

@@ -1,0 +1,111 @@
+---
+# Lightweight, event/state-change-driven alerting for the FreeBSD jail hosts —
+# deliberately NOT a metrics/dashboard stack (the old k3s Prometheus+Alertmanager
+# setup was added but never really used). Just a handful of cron-driven shell
+# checks plus one syslog-piped event alert, all firing through ntfy.sh so there's
+# no self-hosted receiver to babysit. Applied to every freebsd_hosts host.
+
+- name: Render ntfy topic (root-only, from vault)
+  ansible.builtin.copy:
+    content: "{{ ntfy_topic }}\n"
+    dest: /usr/local/etc/ntfy-topic
+    owner: root
+    group: wheel
+    mode: "0600"
+  no_log: true
+
+- name: Deploy shared alerting scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0755"
+  loop:
+    - ntfy-alert.sh
+    - alert-lib.sh
+    - check-zfs.sh
+    - carp-alert.sh
+
+# Every group named "<name>_hosts" (other than freebsd_hosts itself) is a jail
+# deployed via its own play in site.yaml — a jail is expected to be running on
+# this host if this host is a member of its group. Building this list here keeps
+# check-jails.sh.j2 in sync with the inventory automatically as jails are added.
+- name: Compute expected jails for this host
+  ansible.builtin.set_fact:
+    _alerting_expected_jails: >-
+      {{
+        groups
+        | dict2items
+        | rejectattr('key', 'equalto', 'freebsd_hosts')
+        | selectattr('key', 'match', '.*_hosts$')
+        | selectattr('value', 'contains', inventory_hostname)
+        | map(attribute='key')
+        | map('regex_replace', '_hosts$', '')
+        | list
+      }}
+
+- name: Deploy jail-liveness check
+  ansible.builtin.template:
+    src: check-jails.sh.j2
+    dest: /usr/local/sbin/check-jails.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+
+- name: Deploy backup dead-man's-switch check
+  ansible.builtin.template:
+    src: check-backups.sh.j2
+    dest: /usr/local/sbin/check-backups.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+  when: inventory_hostname in groups['backup_hosts']
+
+- name: Deploy zigbee2mqtt bridge check
+  ansible.builtin.template:
+    src: check-zigbee2mqtt.sh.j2
+    dest: /usr/local/sbin/check-zigbee2mqtt.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+  when: >-
+    inventory_hostname in groups['mqtt_hosts'] and
+    inventory_hostname in groups['zigbee2mqtt_hosts']
+
+# Staggered so a burst of unrelated problems doesn't arrive as one big wall of
+# notifications. check-backups runs once daily at 08:00 (well after the 03:00
+# backup jobs finish); the rest poll every 30 minutes.
+- name: Install alerting cron entries
+  ansible.builtin.blockinfile:
+    path: /etc/crontab
+    marker: "# {mark} ANSIBLE MANAGED alerting checks"
+    block: |
+      */30 * * * * root /usr/local/sbin/check-zfs.sh >> /var/log/alerting.log 2>&1
+      */30 * * * * root /usr/local/sbin/check-jails.sh >> /var/log/alerting.log 2>&1
+      {% if inventory_hostname in groups['backup_hosts'] %}
+      0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1
+      {% endif %}
+      {% if inventory_hostname in groups['mqtt_hosts'] and inventory_hostname in groups['zigbee2mqtt_hosts'] %}
+      */30 * * * * root /usr/local/sbin/check-zigbee2mqtt.sh >> /var/log/alerting.log 2>&1
+      {% endif %}
+
+# Event-driven CARP failover alert: FreeBSD's carp(4) logs failovers via kern
+# syslog (e.g. "carp: 10@rge0: BACKUP -> MASTER (master timed out)"). Base
+# syslogd can't filter by message content, so pipe every kern.notice line to
+# carp-alert.sh and let it grep for the one substring that means a genuine
+# unexpected failover (not routine boot-time CARP init).
+#
+# Must be inserted BEFORE the "include /etc/syslog.d" lines, not appended at
+# EOF: found live that /etc/syslog.d/ppp.conf sets a `!ppp` program filter
+# that is never reset after its own rules, so it leaks past the include and
+# silently restricted our rule to only messages from a "ppp" process (no
+# match, ever). Anchoring on the base file's own `!*` reset line (which runs
+# right before the includes) keeps our rule under the "all programs" filter.
+- name: Wire CARP failover alert into syslog
+  ansible.builtin.lineinfile:
+    path: /etc/syslog.conf
+    line: 'kern.notice                                    |/usr/local/sbin/carp-alert.sh'
+    insertafter: '^!\*$'
+  notify: restart syslogd
+

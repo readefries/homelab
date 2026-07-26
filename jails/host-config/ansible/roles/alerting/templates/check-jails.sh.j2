@@ -1,0 +1,24 @@
+#!/bin/sh
+# Alerts if a jail that's supposed to be running on this host isn't — catches the
+# "forgot to `bastille start` after a host reboot" and "a jail crashed and didn't
+# come back" cases. Expected jail list is rendered per-host by the `alerting`
+# Ansible role from the site.yaml inventory groups (a jail should be running here
+# if this host is in that jail's `<name>_hosts` group).
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+EXPECTED="{{ _alerting_expected_jails | join(' ') }}"
+RUNNING=$(bastille list | awk 'NR>1 {print $2}')
+
+missing=""
+for jail in $EXPECTED; do
+  if ! echo "$RUNNING" | grep -qx "$jail"; then
+    missing="${missing}${jail} "
+  fi
+done
+
+if [ -n "$missing" ]; then
+  alert_if_changed jails bad urgent "Jail(s) down on $(hostname)" "Not running: ${missing}"
+else
+  alert_if_changed jails ok
+fi

@@ -186,6 +186,19 @@ filen_api_key: !vault |
           33653334363930663565353635336237353539656261623239326133313036663565313865643761
           64393531613136636635
 
+# ntfy.sh topic for the alerting role (see roles/alerting). Kept secret since
+# ntfy topics are unauthenticated pub/sub — anyone who knows the topic name can
+# read or send alerts on it. Deployed to a root-only file on each host rather
+# than hardcoded in the scripts.
+ntfy_topic: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          30373131353837653139353234323631353431303935313566346130366433323737643038656165
+          3132326366316436653664343330393862653862363539310a613864343938636432616137633863
+          36626563386462316530386237326432336165363766383635613566313266386536663466613830
+          6561393432376665390a363535346436303933373664363964383661396634373564636435393162
+          31613531303130653636373836366266373733623734356661363334643865396231356630373732
+          3339633862376138303132616636613730623830623532666233
+
 # caldav (Radicale) user passwords, one per entry in caldav_users (vars.yaml).
 # Plaintext, encrypted with ansible-vault; used by the caldav role's htpasswd-gen
 # step (delegate_to: localhost) to build the Radicale htpasswd file.

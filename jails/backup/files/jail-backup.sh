@@ -61,4 +61,11 @@ rclone copyto "$TARBALL" "${DEST}/backup-${TS}.tar.gz"
 log "pruning archives older than ${RETENTION_DAYS} days"
 rclone delete --min-age "${RETENTION_DAYS}d" "${DEST}/"
 
+# Dead-man's-switch heartbeat for the `alerting` role's check-backups.sh — a stale
+# (or missing) timestamp here means this job hasn't completed successfully in a
+# while, which is the actual failure mode worth paging on (a silently broken cron
+# entry, rclone auth expiring, etc. never shows up any other way).
+mkdir -p /var/db/backup-heartbeat
+touch "/var/db/backup-heartbeat/${NAME}.ok"
+
 log "done"

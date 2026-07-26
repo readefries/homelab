@@ -83,3 +83,13 @@
   roles:
     - authdns
     - authdns-pf-redirect
+
+# Lightweight, event/state-change-driven alerting (ntfy.sh + cron checks + a
+# syslog-piped CARP failover alert) — host-level, so it targets every jail host
+# directly rather than a per-service group. See roles/alerting/tasks/main.yaml.
+- name: Deploy jail-host alerting
+  hosts: freebsd_hosts
+  become: true
+  tags: [alerting]
+  roles:
+    - alerting

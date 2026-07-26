@@ -1,0 +1,17 @@
+#!/bin/sh
+# One-shot check of the zigbee2mqtt bridge state topic. Only deployed on hosts
+# running both the mqtt and zigbee2mqtt jails.
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+TIMEOUT_SECS=10
+STATE=$(jexec mqtt mosquitto_sub -h {{ mqtt_jail_ip }} -t 'zigbee2mqtt/bridge/state' -C 1 -W "$TIMEOUT_SECS" 2>/dev/null || true)
+
+case "$STATE" in
+  *online*)
+    alert_if_changed zigbee2mqtt ok
+    ;;
+  *)
+    alert_if_changed zigbee2mqtt bad urgent "zigbee2mqtt bridge offline on $(hostname)" "bridge/state reported: '${STATE:-<no message received>}'"
+    ;;
+esac
