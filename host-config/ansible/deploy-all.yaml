@@ -8,7 +8,6 @@
     - cert-manager
     - k8s-namespaces
     - traefik
-    - vaultwarden
     - dns
     - mqtt
     - monitoring

@@ -15,7 +15,6 @@
   roles:
     - longhorn
     - traefik
-    - vaultwarden
     - dns
     - mqtt
     - monitoring
