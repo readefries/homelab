@@ -1,0 +1,156 @@
+---
+# zigbee2mqtt jail — bridges the ConBee II Zigbee coordinator (USB) to the
+# mqtt jail. Pinned to whichever host the dongle is physically plugged into
+# (midgard, per zigbee2mqtt_host in group_vars) — no CARP/failover story,
+# same rationale as vaultwarden/syncthing/caldav.
+#
+# The ConBee II needs to be passed through from the host into the jail as a
+# device node. Bastille jails default to devfs_ruleset 4
+# (devfsrules_jail, see /etc/defaults/devfs.rules) which hides everything
+# except the basics — a custom ruleset is needed to unhide the dongle's
+# serial device. The devfs `user`/`group` actions can't be used to hand it
+# straight to the jail's own z2m user (they resolve names via the HOST's
+# /etc/passwd, and z2m only exists inside the jail — pkg install error:
+# "devfs rule: error converting to integer: z2m"), so instead this just
+# unhides the device (keeping its default uucp:dialer 0660 ownership) and
+# the jail's z2m user is added to the `dialer` group instead (see below) to
+# get access via the group bit. Confirmed via `usbconfig`/`dmesg` on midgard
+# that the ConBee II enumerates as `umodem0` (a CDC-ACM class device, NOT the
+# uftdi driver some other USB-serial adapters use) giving /dev/cuaU0
+# (+ .init/.lock) — see jails/zigbee2mqtt/files/configuration.yaml's own
+# comment for the same note.
+#
+# NOTE: the cuaUN unit number is not stable — repeated open/close cycles on
+# the port (e.g. z2m crash-looping while its own dist/ or dependencies were
+# broken, see below) toggle DTR/RTS, which causes the ConBee II to reset and
+# re-enumerate under the next free ucom unit. It drifted from cuaU0 to cuaU1
+# during initial debugging (~29 resets). Both cuaU0 and cuaU1 are unhidden
+# below defensively; configuration.yaml's serial.port must match whichever
+# is actually live (check with `usbconfig`/`ls /dev/cuaU*` on midgard).
+
+- name: Ensure custom devfs ruleset for the ConBee II dongle exists
+  ansible.builtin.blockinfile:
+    path: /etc/devfs.rules
+    create: true
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - zigbee2mqtt devfs ruleset"
+    block: |
+      [devfsrules_jail_zigbee2mqtt={{ zigbee2mqtt_devfs_ruleset }}]
+      add include $devfsrules_jail
+      add path 'cuaU0' unhide
+      add path 'cuaU0.init' unhide
+      add path 'cuaU0.lock' unhide
+      add path 'cuaU1' unhide
+      add path 'cuaU1.init' unhide
+      add path 'cuaU1.lock' unhide
+  register: _z2m_devfs_rules
+
+- name: Load custom devfs rulesets at boot
+  community.general.sysrc:
+    name: devfs_load_rulesets
+    value: "YES"
+
+- name: Apply devfs ruleset changes now
+  ansible.builtin.command: service devfs restart
+  when: _z2m_devfs_rules is changed
+  changed_when: true
+
+- name: Create zigbee2mqtt jail
+  ansible.builtin.command: >
+    bastille create zigbee2mqtt {{ freebsd_release }} {{ zigbee2mqtt_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/zigbee2mqtt
+
+- name: Bind zigbee2mqtt jail to the custom devfs ruleset
+  ansible.builtin.replace:
+    path: "{{ zigbee2mqtt_jail_dir }}/jail.conf"
+    regexp: '^  devfs_ruleset = \d+;$'
+    replace: "  devfs_ruleset = {{ zigbee2mqtt_devfs_ruleset }};"
+  register: _z2m_jail_devfs_ruleset
+
+- name: Apply zigbee2mqtt Bastille template
+  ansible.builtin.command: >
+    bastille template zigbee2mqtt {{ bastille_template_source }}/zigbee2mqtt
+  changed_when: true
+
+# Must run BEFORE the jail is (re)started: z2m rewrites/canonicalizes its own
+# configuration.yaml on every successful start (reformatting values, dropping
+# quotes, adding a schema `version:` key, ...), so if this task ran after
+# start it would silently stop matching the regex on subsequent runs (the
+# on-disk format no longer looks like the files/configuration.yaml source).
+# The regex tolerates both the pristine quoted placeholder and any already-
+# rewritten unquoted form, so it's safe regardless of when it's first applied.
+# files/configuration.yaml ships with an MQTT_JAIL_IP placeholder for
+# mqtt.server, since that's the one value that depends on group_vars (the
+# mqtt jail's own IP) rather than being static content — same pattern as
+# caldav's config/CALDAV_JAIL_IP.
+- name: Bind zigbee2mqtt to the mqtt jail's broker address
+  ansible.builtin.replace:
+    path: "{{ zigbee2mqtt_jail_root }}/var/db/z2m/configuration.yaml"
+    regexp: "^(\\s*server:\\s*)['\"]?mqtt://MQTT_JAIL_IP['\"]?\\s*$"
+    replace: "\\1mqtt://{{ mqtt_jail_ip }}"
+  register: _z2m_config_bound
+
+- name: Start zigbee2mqtt jail
+  ansible.builtin.command: bastille start zigbee2mqtt
+  changed_when: true
+
+# The FreeBSD zigbee2mqtt-2.0.0 package as shipped is broken out of the box:
+# several of its pnpm-managed dependencies (rimraf, glob, ...) are missing
+# their compiled dist/ output, and the package itself ships no prebuilt
+# dist/ either (z2m's cli.js tries to `pnpm run build` on first start if
+# it's missing, which fails outright since the base package has no pnpm/
+# python/make toolchain at all). The fix is to let pnpm do a real install
+# (repopulating every dependency's dist/ from the lockfile, including
+# devDependencies so `tsc` is available) and then run z2m's own build once
+# to produce dist/index.js. This needs python3 (node-gyp/gyp needs it to
+# compile native addons like unix-dgram and @serialport/bindings-cpp,
+# which z2m needs for actual serial-port access to the coordinator) and
+# gmake (node-gyp shells out to it, not the base system's bmake). This
+# corepack-based pnpm is pinned to 9.15.3 (matching node_modules/.modules.yaml's
+# packageManager field) — `corepack pnpm@latest` resolves to a pnpm build
+# that requires node 22+, incompatible with this package's node20 dependency.
+- name: Install python3 and gmake in the zigbee2mqtt jail (needed to build native deps)
+  ansible.builtin.command: bastille pkg zigbee2mqtt install -y python3 gmake
+  register: _z2m_build_deps
+  changed_when: "'Installing' in _z2m_build_deps.stdout"
+
+- name: Run a full pnpm install in the zigbee2mqtt jail (repopulates broken dist/ dirs)
+  ansible.builtin.command: >
+    bastille cmd zigbee2mqtt sh -c
+    'cd /usr/local/z2m &&
+     CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm@9.15.3 install --frozen-lockfile'
+  args:
+    creates: "{{ zigbee2mqtt_jail_root }}/usr/local/z2m/node_modules/.pnpm/rimraf@6.0.1/node_modules/rimraf/dist/commonjs/index.js"
+
+- name: Build zigbee2mqtt's own dist/ output
+  ansible.builtin.command: >
+    bastille cmd zigbee2mqtt sh -c
+    'cd /usr/local/z2m &&
+     CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm@9.15.3 run build'
+  args:
+    creates: "{{ zigbee2mqtt_jail_root }}/usr/local/z2m/dist/.hash"
+  register: _z2m_build
+
+- name: Restart z2m after (re)building dist/
+  ansible.builtin.command: bastille cmd zigbee2mqtt service z2m restart
+  when: _z2m_build is changed
+  changed_when: true
+
+# Grants read/write access to the (unhidden but still uucp:dialer-owned)
+# cuaU0 device via the group bit, since devfs itself can't resolve the
+# jail-local z2m user/group by name (see the role header comment above).
+# `pw groupmod -m` is idempotent — safe to re-run every time this role runs.
+- name: Add z2m user to the dialer group (for cuaU0 access)
+  ansible.builtin.command: jexec zigbee2mqtt pw groupmod dialer -m z2m
+  changed_when: true
+
+- name: Restart zigbee2mqtt jail to apply devfs ruleset change
+  ansible.builtin.command: bastille restart zigbee2mqtt
+  when: _z2m_jail_devfs_ruleset is changed
+  changed_when: true
+
+- name: Restart z2m if mqtt broker config changed
+  ansible.builtin.command: bastille cmd zigbee2mqtt service z2m restart
+  when: _z2m_config_bound is changed
+  changed_when: true

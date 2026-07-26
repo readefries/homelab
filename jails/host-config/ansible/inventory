@@ -37,6 +37,15 @@ midgard
 [backup_hosts]
 midgard
 
+[mqtt_hosts]
+midgard
+
+# zigbee2mqtt is pinned to whichever host the ConBee II USB dongle is
+# physically plugged into (see the zigbee2mqtt role/README) — no
+# active/passive story, same rationale as vaultwarden/syncthing/caldav.
+[zigbee2mqtt_hosts]
+midgard
+
 [web_hosts]
 midgard
 asgard

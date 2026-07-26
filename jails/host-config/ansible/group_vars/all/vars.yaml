@@ -36,6 +36,8 @@ ingress_jail_ip: "172.16.3.11"
 authdns_jail_ip: "172.16.3.12"
 syncthing_jail_ip: "172.16.3.13"
 caldav_jail_ip: "172.16.3.14"
+mqtt_jail_ip: "172.16.3.15"
+zigbee2mqtt_jail_ip: "172.16.3.16"
 
 # caldav (Radicale) users — plain usernames only (not sensitive on their own); each
 # gets its own htpasswd entry + collection. Passwords are vaulted (see
@@ -87,6 +89,13 @@ ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
+zigbee2mqtt_jail_dir: "/usr/local/bastille/jails/zigbee2mqtt"
+zigbee2mqtt_jail_root: "{{ zigbee2mqtt_jail_dir }}/root"
+# Custom devfs ruleset number for the zigbee2mqtt jail's ConBee II USB
+# passthrough (see the zigbee2mqtt role) — anything above 5 is free; 5 itself
+# is devfsrules_jail_vnet in /etc/defaults/devfs.rules, not used by any jail
+# here (none use VNET), but skipped anyway to avoid ever colliding with it.
+zigbee2mqtt_devfs_ruleset: 20
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
@@ -98,6 +107,12 @@ backup_jobs:
     src: "/usr/local/bastille/jails/caldav/root/var/db/radicale/collections"
     mount: "/mnt/caldav"
     dest: "filen:/backups/caldav"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  - name: zigbee2mqtt
+    src: "/usr/local/bastille/jails/zigbee2mqtt/root/var/db/z2m"
+    mount: "/mnt/zigbee2mqtt"
+    dest: "filen:/backups/zigbee2mqtt"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
 

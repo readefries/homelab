@@ -160,6 +160,8 @@
     - { src: "caldav/bastille", dest: "caldav" }
     - { src: "web/bastille", dest: "web" }
     - { src: "backup/bastille", dest: "backup" }
+    - { src: "mqtt/bastille", dest: "mqtt" }
+    - { src: "zigbee2mqtt/bastille", dest: "zigbee2mqtt" }
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
     - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
 
@@ -190,4 +192,6 @@
     - { src: "syncthing/files", dest: "syncthing" }
     - { src: "caldav/files", dest: "caldav" }
     - { src: "authdns/files", dest: "authdns-primary" }
+    - { src: "mqtt/files", dest: "mqtt" }
+    - { src: "zigbee2mqtt/files", dest: "zigbee2mqtt" }
   tags: [authdns]

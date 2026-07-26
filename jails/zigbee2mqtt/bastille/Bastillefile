@@ -1,0 +1,25 @@
+# zigbee2mqtt jail — bridges the ConBee II Zigbee coordinator (USB, passed
+# through from the host via a dedicated devfs ruleset — see the
+# `zigbee2mqtt` Ansible role) to the `mqtt` jail. FreeBSD ports ships a real
+# prebuilt package (comms/zigbee2mqtt, pulls in node20 as a dependency) — no
+# npm/node-gyp build-from-source needed, unlike most other platforms.
+#
+# Single host, pinned to whichever host the USB dongle is physically plugged
+# into (midgard) — same rationale as vaultwarden/syncthing/caldav: this jail
+# holds/depends on real hardware state, no active/passive failover story.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its
+# SRV-mirror lookups fail intermittently and abort pkg) — keep in sync with
+# the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG zigbee2mqtt
+SYSRC z2m_enable=YES
+SYSRC z2m_restart=YES
+# files/configuration.yaml ships with an MQTT_JAIL_IP placeholder for the
+# mqtt.server value, since that's the one thing in it that depends on
+# group_vars (the mqtt jail's IP) rather than being static content — bound by
+# the `zigbee2mqtt` Ansible role after this template, same pattern as
+# caldav's config/CALDAV_JAIL_IP.
+CP files/configuration.yaml /var/db/z2m/configuration.yaml
+CMD chown z2m:z2m /var/db/z2m/configuration.yaml
+SERVICE z2m restart

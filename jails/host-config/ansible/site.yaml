@@ -44,6 +44,20 @@
   roles:
     - caldav
 
+- name: Deploy mqtt jail (Mosquitto broker for ESP32/IoT devices and zigbee2mqtt)
+  hosts: mqtt_hosts
+  become: true
+  tags: [mqtt]
+  roles:
+    - mqtt
+
+- name: Deploy zigbee2mqtt jail (bridges the ConBee II Zigbee coordinator to mqtt)
+  hosts: zigbee2mqtt_hosts
+  become: true
+  tags: [zigbee2mqtt]
+  roles:
+    - zigbee2mqtt
+
 - name: Deploy web jail (both hosts, identical static content — no VIP of its own,
     just so ingress always has a local copy to proxy to regardless of which host is
     currently CARP-active)

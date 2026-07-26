@@ -1,0 +1,21 @@
+---
+# Mosquitto MQTT broker jail. Stateless-enough broker (retained messages
+# aren't critical), single host, no CARP/active-passive story needed — same
+# rationale as web/caldav's own jails. Nothing in the Bastillefile depends on
+# group_vars (unlike caldav's hosts= bind), so there's no per-deploy config
+# bind step here — create/template/start is the whole role.
+
+- name: Create mqtt jail
+  ansible.builtin.command: >
+    bastille create mqtt {{ freebsd_release }} {{ mqtt_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/mqtt
+
+- name: Apply mqtt Bastille template
+  ansible.builtin.command: >
+    bastille template mqtt {{ bastille_template_source }}/mqtt
+  changed_when: true
+
+- name: Start mqtt jail
+  ansible.builtin.command: bastille start mqtt
+  changed_when: true
