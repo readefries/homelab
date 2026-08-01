@@ -63,6 +63,27 @@
   when: "'default' not in inet_routes.stdout"
   changed_when: true
 
+- name: Pin the host's pkg branch
+  ansible.builtin.copy:
+    dest: /usr/local/etc/pkg/repos/FreeBSD.conf
+    content: |
+      # Managed by Ansible (bastille-install) — see pkg_branch in group_vars.
+      FreeBSD-ports: {
+        url: "pkg+http://pkg.FreeBSD.org/${ABI}/{{ host_pkg_branch }}"
+      }
+      FreeBSD-ports-kmods: {
+        url: "pkg+http://pkg.FreeBSD.org/${ABI}/kmods_{{ host_pkg_branch }}_1"
+      }
+    mode: "0644"
+  register: _host_pkg_repo
+
+# Changing the URL invalidates the cached catalogue, and pkg won't notice on its own —
+# without -f it happily keeps serving the old branch's index until it expires.
+- name: Force-refresh the host's pkg catalogue after a branch change
+  ansible.builtin.command: pkg update -f
+  when: _host_pkg_repo is changed
+  changed_when: true
+
 - name: Install Bastille
   community.general.pkgng:
     name: bastille
@@ -73,19 +94,38 @@
     name: bastille_enable
     value: "YES"
 
-# Nothing else in this repo keeps jail packages patched — `bastille pkg ALL upgrade`
-# upgrades every jail's installed pkg(8) packages in one pass (base FreeBSD release
-# patching is deliberately NOT included here; that's `bastille update ALL`, a
-# separate/manual step, since it's more disruptive). Root's own crontab (not
-# /etc/crontab itself) so this doesn't touch FreeBSD's own default periodic entries
-# there. `-y` skips the interactive per-package confirmation prompt.
+# Nothing else in this repo keeps jail packages patched. Base FreeBSD release patching
+# is deliberately NOT included; that's `bastille update ALL`, a separate/manual step,
+# since it's more disruptive.
+#
+# This used to be a bare `bastille pkg ALL upgrade -y` in the crontab. It's now a
+# wrapper that ZFS-snapshots each jail first, prunes old snapshots, and sends an ntfy
+# alert on failure — see the script's own header for why that stopped being optional
+# once the jails moved to the `latest` branch. Root's own crontab (not /etc/crontab)
+# so this doesn't touch FreeBSD's default periodic entries there.
+- name: Install the jail package upgrade wrapper
+  ansible.builtin.copy:
+    src: jail-pkg-upgrade.sh
+    dest: /usr/local/sbin/jail-pkg-upgrade.sh
+    mode: "0755"
+
+- name: Render the upgrade exclusion list
+  ansible.builtin.copy:
+    dest: /usr/local/etc/jail-pkg-upgrade.exclude
+    content: |
+      # Managed by Ansible — see pkg_branch_exclude_jails in group_vars.
+      {% for jail in pkg_branch_exclude_jails %}
+      {{ jail }}
+      {% endfor %}
+    mode: "0644"
+
 - name: Schedule daily jail package upgrades
   ansible.builtin.cron:
     name: "bastille pkg upgrade (all jails)"
     minute: "0"
     hour: "3"
     user: root
-    job: "bastille pkg ALL upgrade -y >> /var/log/bastille-pkg-upgrade.log 2>&1"
+    job: "/usr/local/sbin/jail-pkg-upgrade.sh {{ zfs_pool }} 7 >> /var/log/bastille-pkg-upgrade.log 2>&1"
 
 # Jail DNS. Bastille seeds every new jail's /etc/resolv.conf by copying the file named
 # by bastille_resolv_conf at create time — which defaults to the HOST's
@@ -109,6 +149,69 @@
     path: /usr/local/etc/bastille/bastille.conf
     regexp: '^bastille_resolv_conf='
     line: 'bastille_resolv_conf="/usr/local/etc/bastille/jail-resolv.conf"'
+
+# pkg branch for the JAILS. Written in two places for the same reason resolv.conf was:
+# the release skeleton covers jails created from now on, the loop over existing jails
+# covers the ones already built. Only doing the first is the seed-time trap that made
+# the resolv.conf change look like a no-op.
+#
+# kmods is disabled outright here rather than pointed at a branch (the host's copy
+# above does the opposite): kernel modules are useless inside a jail, and that repo's
+# SRV-mirror lookups fail intermittently in a way pkg treats as fatal for the whole
+# update. Each Bastillefile also writes its own kmods.conf saying the same thing —
+# redundant now, but harmless (pkg merges every *.conf in the directory) and left in
+# place deliberately: removing twelve working safety lines on the assumption that the
+# release skeleton always propagates is not a trade worth making blind.
+- name: Ensure the release skeleton has a pkg repo override directory
+  ansible.builtin.file:
+    path: "/usr/local/bastille/releases/{{ freebsd_release }}/usr/local/etc/pkg/repos"
+    state: directory
+    mode: "0755"
+
+- name: Pin the jail pkg branch in the release skeleton (new jails inherit it)
+  ansible.builtin.copy:
+    dest: "/usr/local/bastille/releases/{{ freebsd_release }}/usr/local/etc/pkg/repos/FreeBSD.conf"
+    content: &jail_pkg_repo |
+      # Managed by Ansible (bastille-install) — see pkg_branch in group_vars.
+      FreeBSD-ports: {
+        url: "pkg+http://pkg.FreeBSD.org/${ABI}/{{ jail_pkg_branch }}"
+      }
+      FreeBSD-ports-kmods: { enabled: no }
+    mode: "0644"
+
+- name: Build the list of jails eligible for the pkg branch switch
+  ansible.builtin.set_fact:
+    _pkg_branch_jails: "{{ _existing_jails.files | map(attribute='path') | reject('in', _excluded_paths) | list }}"
+  vars:
+    _excluded_paths: "{{ pkg_branch_exclude_jails | map('regex_replace', '^(.*)$', '/usr/local/bastille/jails/\\1') | list }}"
+
+- name: Ensure existing jails have a pkg repo override directory
+  ansible.builtin.file:
+    path: "{{ item }}/root/usr/local/etc/pkg/repos"
+    state: directory
+    mode: "0755"
+  loop: "{{ _pkg_branch_jails }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+# Excluded jails are skipped rather than written with a quarterly URL: leaving no file
+# at all means they keep inheriting the base /etc/pkg/FreeBSD.conf, so removing a jail
+# from pkg_branch_exclude_jails is the only thing needed to move it, and there's no
+# stale override left behind to explain later.
+- name: Pin the jail pkg branch in existing jails
+  ansible.builtin.copy:
+    dest: "{{ item }}/root/usr/local/etc/pkg/repos/FreeBSD.conf"
+    content: *jail_pkg_repo
+    mode: "0644"
+  loop: "{{ _pkg_branch_jails }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  register: _jail_pkg_repo
+
+- name: Force-refresh jail pkg catalogues after a branch change
+  ansible.builtin.command: bastille pkg ALL update -f
+  when: _jail_pkg_repo is changed
+  changed_when: true
 
 - name: Create ZFS dataset for jails
   ansible.builtin.command: zfs create -o mountpoint=/usr/local/bastille {{ zfs_pool }}/bastille
