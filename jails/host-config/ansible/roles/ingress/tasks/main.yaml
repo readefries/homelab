@@ -16,7 +16,10 @@
 # validate_ip() only appends a subnet (default /64 for IPv6) when VNET_JAIL=1;
 # for shared-IP jails the address is just aliased as-is onto the host's already-
 # configured interface/subnet (confirmed against the existing `ip4.addr` entries in
-# jail.conf, e.g. `ip4.addr = rge0|172.16.3.7;` with no `/24`).
+# jail.conf, e.g. `ip4.addr = rge0|172.16.3.7;` with no prefix suffix at all —
+# jail(8) then adds the alias as a /32, which is what you want for an address inside
+# a subnet the host interface already has a route for; see the per-jail IP block in
+# group_vars/all/vars.yaml).
 
 - name: Create ingress jail
   ansible.builtin.command: >
@@ -25,37 +28,17 @@
     creates: /usr/local/bastille/jails/ingress
 
 # The create task above is a no-op for a jail that already exists (its `creates:`
-# guard), so it alone won't add IPv6 to a jail that was first created IPv4-only
-# (true for midgard's ingress jail today). `bastille config <jail> set ip6/ip6.addr`
-# edits jail.conf directly (confirmed in bastille 1.4.4's config.sh) and is what
-# actually adds it retroactively — these tasks check the current value first so
-# they're a no-op on a jail that's already dual-stack.
-- name: Check current ip6 mode for ingress jail
-  ansible.builtin.command: bastille config ingress get ip6
-  register: _ingress_ip6_mode
-  changed_when: false
-
-- name: Enable IPv6 on ingress jail
-  ansible.builtin.command: bastille config ingress set ip6 new
-  when: "'new' not in _ingress_ip6_mode.stdout"
-  register: _ingress_ip6_enabled
-  changed_when: true
-
-- name: Check current ip6.addr for ingress jail
-  ansible.builtin.command: bastille config ingress get ip6.addr
-  register: _ingress_ip6_addr
-  changed_when: false
-
-- name: Set IPv6 address on ingress jail
-  ansible.builtin.command: bastille config ingress set ip6.addr "{{ jail_interface }}|{{ ingress_jail_ip6 }}"
-  when: ingress_jail_ip6 not in _ingress_ip6_addr.stdout
-  register: _ingress_ip6_addr_set
-  changed_when: true
-
-- name: Restart ingress jail if IPv6 config just changed
-  ansible.builtin.command: bastille restart ingress
-  when: _ingress_ip6_enabled is changed or _ingress_ip6_addr_set is changed
-  changed_when: true
+# guard), so it alone never changes the addresses of a jail that's already built —
+# not to add IPv6 to one first created IPv4-only, and not to renumber IPv4 when
+# ingress_jail_ip changes in host_vars. The `jail-address` role does both; see its
+# own comments for why it stops the jail before editing jail.conf.
+- name: Reconcile ingress jail addresses with host_vars
+  ansible.builtin.include_role:
+    name: jail-address
+  vars:
+    ja_jail: ingress
+    ja_ip4: "{{ ingress_jail_ip }}"
+    ja_ip6: "{{ ingress_jail_ip6 }}"
 
 - name: Apply ingress Bastille template
   ansible.builtin.command: >

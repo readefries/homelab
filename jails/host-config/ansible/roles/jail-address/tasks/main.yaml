@@ -1,0 +1,84 @@
+---
+# Reconcile an existing jail's addresses with what the inventory says they should be.
+#
+# Why this role exists: every service role creates its jail with `bastille create ...
+# {{ x_jail_ip }}` guarded by `creates:`, which makes the create task a permanent
+# no-op once the jail directory exists. So changing a *_jail_ip in host_vars renumbers
+# nothing on a jail that's already been built — Ansible reports "ok" and the jail keeps
+# its original address forever. That's not hypothetical: when the per-host /24 split
+# landed, asgard's dns/ingress/authdns jails kept midgard's 172.16.3.7/.11/.12 and sat
+# there as live duplicate-address conflicts on the LAN, because `bastille create` never
+# ran again. The dns and ingress roles had grown hand-rolled ip6-only reconcile blocks
+# for the same reason (a jail first built IPv4-only); this generalises those to both
+# families and gives web/authdns the same treatment.
+#
+# Callers pass:
+#   ja_jail  - jail name (must already exist; call this after the role's create task)
+#   ja_ip4   - desired IPv4
+#   ja_ip6   - desired IPv6, or "" to leave the jail IPv4-only
+#
+# Ordering matters and is the whole trick: the jail is stopped BEFORE jail.conf is
+# edited. jail(8) removes exactly the aliases named in the config it currently has, so
+# stopping first makes it clean up the OLD addresses itself. Edit the config first and
+# the old alias is orphaned on rge0 — still ARPing, still conflicting — until someone
+# removes it by hand or reboots the host.
+
+- name: "Read current ip4.addr for {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} get ip4.addr"
+  register: _ja_ip4_cur
+  changed_when: false
+  check_mode: false
+
+- name: "Read current ip6.addr for {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} get ip6.addr"
+  register: _ja_ip6_cur
+  changed_when: false
+  check_mode: false
+  when: ja_ip6 | default('') | length > 0
+
+- name: "Read current ip6 mode for {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} get ip6"
+  register: _ja_ip6_mode
+  changed_when: false
+  check_mode: false
+  when: ja_ip6 | default('') | length > 0
+
+# Compare against the full `<iface>|<addr>` form bastille stores, not just the bare
+# address — a substring test on the address alone would call rge0|172.16.3.7 a match
+# for a desired 172.16.3.7 on a different interface.
+- name: "Decide whether {{ ja_jail }} needs renumbering"
+  ansible.builtin.set_fact:
+    _ja_ip4_wanted: "{{ jail_interface }}|{{ ja_ip4 }}"
+    _ja_ip6_wanted: "{{ jail_interface }}|{{ ja_ip6 }}"
+    _ja_ip4_change: "{{ (jail_interface ~ '|' ~ ja_ip4) != (_ja_ip4_cur.stdout | trim) }}"
+    _ja_ip6_change: >-
+      {{ (ja_ip6 | default('') | length > 0) and
+         ((jail_interface ~ '|' ~ ja_ip6) != (_ja_ip6_cur.stdout | default('') | trim)
+          or 'new' not in (_ja_ip6_mode.stdout | default(''))) }}
+
+- name: "Stop {{ ja_jail }} so jail(8) removes its current aliases"
+  ansible.builtin.command: "bastille stop {{ ja_jail }}"
+  when: _ja_ip4_change or _ja_ip6_change
+  changed_when: true
+
+- name: "Set ip4.addr on {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} set ip4.addr {{ _ja_ip4_wanted }}"
+  when: _ja_ip4_change
+  changed_when: true
+
+# `ip6 = new` has to be set before ip6.addr means anything — a jail created IPv4-only
+# has `ip6 = disable;` and silently ignores the address.
+- name: "Enable IPv6 on {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} set ip6 new"
+  when: _ja_ip6_change and 'new' not in (_ja_ip6_mode.stdout | default(''))
+  changed_when: true
+
+- name: "Set ip6.addr on {{ ja_jail }}"
+  ansible.builtin.command: "bastille config {{ ja_jail }} set ip6.addr {{ _ja_ip6_wanted }}"
+  when: _ja_ip6_change
+  changed_when: true
+
+- name: "Start {{ ja_jail }} on its new addresses"
+  ansible.builtin.command: "bastille start {{ ja_jail }}"
+  when: _ja_ip4_change or _ja_ip6_change
+  changed_when: true

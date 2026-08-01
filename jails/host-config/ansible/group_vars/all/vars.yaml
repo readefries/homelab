@@ -24,16 +24,81 @@ jail_interface: rge0 # shared-IP jail mode — jails get their own real address 
 # prefix made it look for a literal directory named "file:" and fail with "not found".
 bastille_template_source: "/usr/local/etc/bastille-templates"
 
-# Per-jail IPs. midgard's static/reserved range is 172.16.3.0/24 (DHCP covers the
-# first /23, i.e. 172.16.0.0-172.16.1.255; .2 is the existing dns_ipv4_backend
-# reservation, .254 is the gateway) — vaultwarden/authdns aren't being deployed
-# yet, so those stay placeholders until that's actually in scope.
-dns_jail_ip: "172.16.3.7"
-web_jail_ip: "172.16.3.8"
+# Public recursive resolvers, used for BOTH the jail hosts' own /etc/resolv.conf and
+# the seed file every new jail gets (see bastille-install). Quad9, v4 + v6.
+#
+# Deliberately NOT our own `dns` jail, even though it's usually right there on the
+# same host. A jail host has to be able to reach the package mirrors with every jail
+# on it stopped — otherwise bootstrapping is circular: `pkg` needs DNS, DNS is a jail
+# this playbook deploys, and that jail can't be built without `pkg`. That circle is
+# not theoretical; it's what broke asgard's bootstrap while its dns jail was being
+# renumbered.
+upstream_resolvers:
+  - "9.9.9.9"
+  - "149.112.112.112"
+  - "2620:fe::fe"
+  - "2620:fe::9"
+
+# pkg(8) branch. FreeBSD's default is `quarterly`, which freezes upstream versions and
+# only takes selected fixes — roughly Debian stable, but with thinner backporting. That
+# is what left Vaultwarden stale enough that the Bitwarden clients stopped talking to
+# it. `latest` tracks ports HEAD and is the fix; it is closer to Debian sid than to
+# stable-updates, so read the guardrails below before assuming it's free.
+#
+# Split host/jail because the risk isn't the same on both sides. These hosts install
+# realtek-rge-kmod from the kmods repo — that's the NIC driver, on a headless box, and
+# a bad kmod build means no network and a physical trip. Jails have no kmods at all
+# (every jail disables that repo) and are ZFS-snapshotted before each upgrade, so the
+# blast radius there is a rollback. Set host_pkg_branch back to "quarterly" if you ever
+# want to de-risk the host without moving the jails.
+#
+# The real cost of `latest` isn't version churn, it's that FreeBSD ports have no
+# maintainer scripts: no config migration, no service handling on upgrade. When a
+# release changes its config format you get a pkg-message on stdout and nothing else.
+# That's fine when you run pkg by hand and read the output; it is not fine unattended,
+# which is why the nightly upgrade now snapshots first and alerts on failure (see
+# jail-pkg-upgrade.sh in the bastille-install role).
+pkg_branch: "latest"
+host_pkg_branch: "{{ pkg_branch }}"
+jail_pkg_branch: "{{ pkg_branch }}"
+
+# Jails held back from the branch switch AND skipped by the nightly upgrade. They keep
+# whatever pkg branch they already had (quarterly, from the base /etc/pkg/FreeBSD.conf).
+#
+# vaultwarden is here because its binary is currently hand-built on the host, not the
+# packaged one the Bastillefile declares — so a `pkg upgrade` would quietly replace a
+# newer hand-built vaultwarden with an older packaged one, on the jail holding every
+# password. Remove it from this list once that jail is reverted to `PKG vaultwarden`;
+# at that point `latest` is strictly better than the hand-build, since it actually has
+# a security update path.
+pkg_branch_exclude_jails:
+  - vaultwarden
+
+# Per-jail IPs. The LAN is one flat 172.16.0.0/22 (see default_gateway above). The
+# top two /24s of it are carved into static jail space, one per host, so the two
+# hosts can never claim the same address:
+#   172.16.2.0/24 -> asgard   (host_vars/asgard.yaml)
+#   172.16.3.0/24 -> midgard  (host_vars/midgard.yaml)
+# DHCP covers the bottom /23 (172.16.0.0-172.16.1.255); .254 is the gateway. Last
+# octets are kept aligned across the two hosts (dns is always .7, ingress always
+# .11, ...) so an address reads as "<which host>.<which jail>" at a glance.
+#
+# These /24s are ALLOCATION ranges, not netmasks — nothing here configures a /24.
+# Each jail address is aliased onto the host NIC as a /32: `bastille create` passes
+# a bare address for a shared-IP (non-VNET) jail, and jail(8) defaults ip4.addr to
+# /32 when the address carries no suffix. That's deliberate and correct — the /22
+# connected route belongs to the host interface itself (host_ip0/host_ip1, both
+# already /22), and giving an in-subnet alias the full prefix only duplicates that
+# route. Do not "fix" these by appending /22.
+#
+# Only jails that run on BOTH hosts need a per-host address, and those live in
+# host_vars instead: dns, web, ingress, authdns. Everything below is pinned to a
+# single host by the inventory, so it keeps one shared address here — asgard's
+# `ingress` reverse-proxies to midgard's copy of these (see the ingress role's
+# Caddyfile.j2), which only works while they stay host-independent. They sit in
+# midgard's .3 range because that's where they actually run.
 vaultwarden_jail_ip: "172.16.3.9"
 backup_jail_ip: "172.16.3.10"
-ingress_jail_ip: "172.16.3.11"
-authdns_jail_ip: "172.16.3.12"
 syncthing_jail_ip: "172.16.3.13"
 caldav_jail_ip: "172.16.3.14"
 mqtt_jail_ip: "172.16.3.15"
@@ -59,15 +124,17 @@ syncthing_gui_user: "admin"
 # (dns, ingress, authdns); vaultwarden/web/backup stay IPv4-only for now (web could
 # be revisited later, vaultwarden/backup have no reason to need it). ipv6_prefix is
 # the actual ISP-routed /64 confirmed via `ifconfig rge0` on midgard (SLAAC autoconf
-# address there is ${ipv6_prefix}:8647:9ff:fe63:6bf) — NOT a ULA/made-up range. Static
-# addresses below just reuse each jail's last IPv4 octet as the low bits so they're
-# easy to eyeball together. Caveat: this prefix comes from RA/SLAAC, not a manually
-# configured static delegation — if the ISP ever re-delegates a different /64 this
-# whole block (plus carp_vip6/authdns_carp_vip6 below) needs updating to match.
+# address there is ${ipv6_prefix}:8647:9ff:fe63:6bf) — NOT a ULA/made-up range.
+# Caveat: this prefix comes from RA/SLAAC, not a manually configured static
+# delegation — if the ISP ever re-delegates a different /64, this prefix (plus
+# carp_vip6/authdns_carp_vip6 below and the per-host addresses in host_vars) needs
+# updating to match.
+#
+# The three per-jail IPv6 addresses that used to live here (dns/ingress/authdns) are
+# now in host_vars for exactly the same reason as their IPv4 siblings: all three
+# jails run on both hosts, and a shared-IP jail's address is a real alias on the
+# host NIC, so one value for two hosts is a duplicate-address conflict on the LAN.
 ipv6_prefix: "2a02:a457:f2c0:0"
-dns_jail_ip6: "{{ ipv6_prefix }}::7"
-ingress_jail_ip6: "{{ ipv6_prefix }}::11"
-authdns_jail_ip6: "{{ ipv6_prefix }}::12"
 
 # web jail — the Hugo static site (bilingual en/fy, served for xs4some.nl and
 # (de.)readefries.nl). Source repo is built in-jail by the `web` role. `_tag` is the
@@ -122,7 +189,7 @@ backup_jobs:
 # ext_if comment below and jails/authdns/README.md for why).
 carp_vip: "172.16.3.5"
 carp_vhid: 10
-carp_prefix: 24
+carp_prefix: 22
 carp_password: "changeme" # move to vault once this is real
 
 # IPv6 sibling of carp_vip, same vhid (CARP allows an inet and an inet6 address to
@@ -146,10 +213,14 @@ authdns_carp_vip6: "{{ ipv6_prefix }}::6"
 
 # External-facing interface on each host, for the pf redirect rules that get plain
 # DNS (53) and DoT (853) from the CARP VIP to the local `dns` jail — these can't go
-# through the `ingress` Caddy jail since they aren't HTTP. dns_jail_ip is reused
-# as-is here: it's fine for midgard and asgard to each run their own local `dns`
-# jail at the same private IP, since jail addressing is host-local. Also used by
-# authdns-pf-redirect for the authdns_carp_vip rules.
+# through the `ingress` Caddy jail since they aren't HTTP. dns_jail_ip resolves to
+# the LOCAL host's dns jail (it's a host_vars value now), so each host's rdr rule
+# points at its own jail — which is the point: whichever host holds carp_vip has
+# the live rule. This previously claimed the two hosts could share one dns_jail_ip
+# "since jail addressing is host-local" — that was wrong. These are shared-IP jails,
+# so the address is aliased straight onto rge0 and ARPs on the LAN; two hosts with
+# the same jail IP is a duplicate-address conflict, not an isolated namespace.
+# Also used by authdns-pf-redirect for the authdns_carp_vip rules.
 ext_if: "rge0" # was re0 — see jail_interface comment above for why this changed
 
 # Hidden-master authoritative DNS (see jails/authdns/README.md). midgard is the real,

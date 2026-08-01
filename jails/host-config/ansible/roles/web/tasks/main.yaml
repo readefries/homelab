@@ -5,6 +5,17 @@
   args:
     creates: /usr/local/bastille/jails/web
 
+# `creates:` makes the task above a permanent no-op once the jail exists, so it can't
+# renumber an already-built jail when web_jail_ip changes in host_vars. IPv4-only by
+# design (see the ipv6 block in group_vars/all/vars.yaml), hence ja_ip6: "".
+- name: Reconcile web jail address with host_vars
+  ansible.builtin.include_role:
+    name: jail-address
+  vars:
+    ja_jail: web
+    ja_ip4: "{{ web_jail_ip }}"
+    ja_ip6: ""
+
 - name: Apply web Bastille template
   ansible.builtin.command: >
     bastille template web {{ bastille_template_source }}/web

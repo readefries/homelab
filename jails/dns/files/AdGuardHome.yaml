@@ -160,8 +160,8 @@ statistics:
   ignored_enabled: false
 filters:
   - enabled: true
-    url: https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling/hosts
-    name: StevenBlack (fakenews-gambling)
+    url: https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling-porn/hosts
+    name: StevenBlack (fakenews-gambling-porn)
     id: 1
 whitelist_filters: []
 user_rules: []

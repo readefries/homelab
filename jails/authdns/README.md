@@ -213,7 +213,11 @@ Not deployed. Needs:
   `ns0.transip.net` as secondary per their KB workflow), confirm whether any glue
   record is needed (`ns.xs4some.nl` is out-of-bailiwick for `readefries.nl`, so
   likely not), and only then publish the DS record there
-- [x] Assign a real jail IP: `authdns_jail_ip: "172.16.3.12"` / `authdns_jail_ip6`
+- [x] Assign a real jail IP: `authdns_jail_ip` / `authdns_jail_ip6`, per-host in
+  `../host-config/ansible/host_vars/` (`172.16.3.12` on midgard, `172.16.2.12` on
+  asgard). The secondary's AXFR peer address is derived from the primary's
+  `authdns_jail_ip` via `hostvars` — previously `ansible_host`, which is the host,
+  not the jail, and resolved to empty so every zone block was silently omitted.
 - [x] IPv4 + IPv6 both wired through jail-create, `carp`, `authdns-pf-redirect`, and
   `nsd.conf.j2` — verified end-to-end for both `xs4some.nl` (hidden-master) and
   `readefries.nl` (public) shapes.

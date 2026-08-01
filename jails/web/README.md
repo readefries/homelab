@@ -40,9 +40,11 @@ Host-based language routing end to end: `xs4some.nl` / `www.xs4some.nl` →
 a destroyed jail via Ansible, so the whole chain (create → template → hugo build) is
 reproducible. Single-host until asgard exists; not yet fronted by `ingress`.
 
-Config knobs (`../host-config/ansible/group_vars/all.yaml`): `web_jail_ip`
-(`172.16.3.8`), `web_site_git_repo`, and `web_site_git_tag` (the git ref — branch, tag,
-or commit — to build; `main` by default).
+Config knobs: `web_jail_ip` — per-host in `../host-config/ansible/host_vars/`, since
+`web` runs on both (`172.16.3.8` on midgard, `172.16.2.8` on asgard; see the
+addressing table in `../README.md`) — plus `web_site_git_repo` and `web_site_git_tag`
+(the git ref — branch, tag, or commit — to build; `main` by default) in
+`../host-config/ansible/group_vars/all/vars.yaml`.
 
 Still open:
 

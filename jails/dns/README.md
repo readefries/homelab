@@ -71,8 +71,10 @@ Resolved during first deploy:
   tested yet (needs the second host)
 - [ ] Decide whether AdGuard Home's DNS database (query log, blocklist cache) needs to
   stay in sync between the two hosts' jails, or whether "cold start on failover" is fine
-- [x] Assign a real jail IP — `dns_jail_ip: 172.16.3.7` in
-  `../host-config/ansible/group_vars/all.yaml`
+- [x] Assign a real jail IP — `dns_jail_ip`, now per-host in
+  `../host-config/ansible/host_vars/` (`172.16.3.7` on midgard, `172.16.2.7` on
+  asgard; see the addressing table in `../README.md`). Both are allowed in
+  `files/unbound.conf`'s `access-control`, since that file is a static `CP`.
 - [ ] Set the AdGuard admin password via the web UI — the committed config has
   `users: []` on purpose (no password in git), so the UI is currently open on :3000
 - [ ] Point `ingress`'s Caddyfile at this jail's IP once `ingress` itself is built

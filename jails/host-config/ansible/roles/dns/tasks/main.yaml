@@ -11,40 +11,17 @@
     creates: /usr/local/bastille/jails/dns
 
 # The create task above is a no-op for a jail that already exists (its `creates:`
-# guard), so it alone won't add IPv6 to a jail that was first created IPv4-only
-# (true for midgard's dns jail today: `ip6 = disable;` in its jail.conf). `bastille
-# config <jail> set ip6/ip6.addr` edits jail.conf directly (confirmed in bastille
-# 1.4.4's config.sh) and is what actually adds it retroactively — these tasks check
-# the current value first so they're a no-op on a jail that's already dual-stack
-# (freshly created above, or a prior run of this same task). Matches the existing
-# ip4.addr format seen in jail.conf (`{{ jail_interface }}|<addr>`, no /prefix — that
-# suffix is only used for VNET jails, per bastille's create.sh).
-- name: Check current ip6 mode for dns jail
-  ansible.builtin.command: bastille config dns get ip6
-  register: _dns_ip6_mode
-  changed_when: false
-
-- name: Enable IPv6 on dns jail
-  ansible.builtin.command: bastille config dns set ip6 new
-  when: "'new' not in _dns_ip6_mode.stdout"
-  register: _dns_ip6_enabled
-  changed_when: true
-
-- name: Check current ip6.addr for dns jail
-  ansible.builtin.command: bastille config dns get ip6.addr
-  register: _dns_ip6_addr
-  changed_when: false
-
-- name: Set IPv6 address on dns jail
-  ansible.builtin.command: bastille config dns set ip6.addr "{{ jail_interface }}|{{ dns_jail_ip6 }}"
-  when: dns_jail_ip6 not in _dns_ip6_addr.stdout
-  register: _dns_ip6_addr_set
-  changed_when: true
-
-- name: Restart DNS jail if IPv6 config just changed
-  ansible.builtin.command: bastille restart dns
-  when: _dns_ip6_enabled is changed or _dns_ip6_addr_set is changed
-  changed_when: true
+# guard), so it alone never changes the addresses of a jail that's already built —
+# not to add IPv6 to one first created IPv4-only, and not to renumber IPv4 when
+# dns_jail_ip changes in host_vars. The `jail-address` role does both; see its own
+# comments for why it stops the jail before editing jail.conf.
+- name: Reconcile dns jail addresses with host_vars
+  ansible.builtin.include_role:
+    name: jail-address
+  vars:
+    ja_jail: dns
+    ja_ip4: "{{ dns_jail_ip }}"
+    ja_ip6: "{{ dns_jail_ip6 }}"
 
 - name: Apply DNS Bastille template
   ansible.builtin.command: >

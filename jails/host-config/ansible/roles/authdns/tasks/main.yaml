@@ -19,6 +19,18 @@
   args:
     creates: /usr/local/bastille/jails/authdns
 
+# `creates:` makes the task above a permanent no-op once the jail exists, so it can't
+# renumber an already-built jail when authdns_jail_ip/ip6 change in host_vars. This
+# role had no reconcile step at all (unlike dns/ingress, which had ip6-only ones), so
+# asgard's authdns kept midgard's 172.16.3.12 *and* ::12 after the per-host split.
+- name: Reconcile authdns jail addresses with host_vars
+  ansible.builtin.include_role:
+    name: jail-address
+  vars:
+    ja_jail: authdns
+    ja_ip4: "{{ authdns_jail_ip }}"
+    ja_ip6: "{{ authdns_jail_ip6 }}"
+
 - name: Apply authdns Bastille template (primary or secondary, depending on host)
   ansible.builtin.command: >
     bastille template authdns
@@ -42,16 +54,23 @@
   ansible.builtin.set_fact:
     authdns_peer_host: "{{ (groups['authdns_hosts'] | difference([inventory_hostname]))[0] | default('') }}"
 
-- name: Determine that peer's reachable address, if known
+# The peer address NSD needs is the peer's authdns JAIL address, not the peer host's
+# own address — NSD listens on authdns_jail_ip (see nsd.conf.j2's ip-address lines),
+# and AXFR/NOTIFY between the two hosts goes jail-to-jail over the LAN, never through
+# pf/CARP. This used to read `ansible_host`, which is the host, not the jail; since
+# the inventory sets no ansible_host it resolved to empty and the template silently
+# omitted every zone block on the secondary. Now that each host has its own
+# authdns_jail_ip in host_vars, hostvars[peer] has the right value to use directly.
+- name: Determine that peer's authdns jail address, if known
   ansible.builtin.set_fact:
-    authdns_peer_ip: "{{ hostvars[authdns_peer_host]['ansible_host'] | default('') if authdns_peer_host and authdns_peer_host in hostvars else '' }}"
+    authdns_peer_ip: "{{ hostvars[authdns_peer_host]['authdns_jail_ip'] | default('') if authdns_peer_host and authdns_peer_host in hostvars else '' }}"
 
 - name: Render nsd.conf
   ansible.builtin.template:
     src: nsd.conf.j2
     dest: "{{ authdns_jail_root }}/usr/local/etc/nsd/nsd.conf"
     mode: "0640"
-  notify: reload nsd
+  notify: restart nsd
 
 # DNSSEC key material only exists/matters on the primary — the secondary never signs,
 # it just serves whatever signed zonefile it pulls via AXFR from the primary. Restoring
@@ -61,14 +80,27 @@
 # re-sign the zone itself — that's still the manual `ldns-signzone` step in the
 # "Day-to-day zone edits" section of README.md; this task only restores the raw key
 # files so that step (or a rebuild) has something to sign with.
-- name: Ensure NSD zones directory exists (primary DNSSEC key material)
+# BOTH hosts, not just the primary. nsd.conf.j2 sets `zonesdir` unconditionally and
+# NSD chdirs into it at startup, so a missing directory is a hard start failure:
+# "cannot chdir to '/usr/local/etc/nsd/zones': No such file or directory". The
+# secondary needs it for its own reason too — it's where NSD writes the zone cache it
+# populates from AXFR, so there's nothing to pre-seed but somewhere to write is
+# mandatory.
+#
+# This was primary-only and stayed hidden for as long as the secondary had no zones at
+# all: authdns_peer_ip used to resolve to empty (it read `ansible_host`, which the
+# inventory never sets), so the template emitted zero zone blocks and nobody noticed
+# NSD wasn't coming up. Fixing that derivation to use the peer's authdns_jail_ip gave
+# the secondary real zone blocks and turned this latent gap into a failed start.
+# bastille-primary/Bastillefile has its own `CMD mkdir -p` for this path;
+# bastille-secondary/Bastillefile does not, which is why the role has to cover it.
+- name: Ensure NSD zones directory exists
   ansible.builtin.file:
     path: "{{ authdns_jail_root }}/usr/local/etc/nsd/zones"
     state: directory
     owner: root
     group: wheel
     mode: "0755"
-  when: inventory_hostname == authdns_primary_host
 
 - name: Restore DNSSEC key material per zone (primary only)
   ansible.builtin.include_tasks: dnssec-zone.yaml
