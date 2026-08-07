@@ -394,5 +394,7 @@
     - { src: "caldav/files", dest: "caldav" }
     - { src: "authdns/files", dest: "authdns-primary" }
     - { src: "mqtt/files", dest: "mqtt" }
-    - { src: "zigbee2mqtt/files", dest: "zigbee2mqtt" }
+  # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
+  # (configuration.yaml) is rendered by the zigbee2mqtt role from a Jinja template,
+  # not CP'd by its Bastillefile — see that role and the Bastillefile's comments.
   tags: [authdns]

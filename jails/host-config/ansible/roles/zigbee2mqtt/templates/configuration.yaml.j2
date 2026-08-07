@@ -1,0 +1,61 @@
+#jinja2: trim_blocks: True, lstrip_blocks: True
+# zigbee2mqtt configuration — MANAGED BY ANSIBLE, rendered from
+# roles/zigbee2mqtt/templates/configuration.yaml.j2. Do not hand-edit in the jail:
+# the next `--tags zigbee2mqtt` run overwrites it. Reference for the options:
+# https://www.zigbee2mqtt.io/guide/configuration/
+#
+# Rendered rather than CP'd from a static file, the same way the authdns role renders
+# nsd.conf. Two of the values here can't be static — mqtt.server depends on the mqtt
+# jail's IP from group_vars, and serial.port has to be discovered at deploy time — and
+# the previous CP-a-placeholder-then-sed-it approach had three writers racing over one
+# file (the Bastillefile's CP, the role's regex substitutions, and z2m's own rewrite
+# on start). That left `mqtt://MQTT_JAIL_IP` in the live config more than once.
+#
+# SCHEMA VERSION 4, deliberately. z2m 2.x migrates anything older on startup, writing
+# migration-N-to-M.log files and re-canonicalising the file every single boot. The
+# previous source was still v1, so every restart re-ran the v1->v2->v3->v4 migration.
+# Authoring v4 directly means z2m loads it as-is and the on-disk result matches what
+# is rendered here — which is what makes this task idempotent instead of flapping.
+#
+# Consequence worth knowing: settings changed through the z2m web UI (permit_join,
+# log level, homeassistant toggle, ...) are reverted on the next Ansible run, because
+# z2m persists those back into this same file.
+#
+# Device and group settings are explicitly NOT in that category — see the `devices:`
+# and `groups:` keys below. z2m appends a `devices:` block to whatever config file it
+# owns, one entry per paired device holding its friendly_name and any per-device
+# overrides. Left inline, this template would delete all of that on every run: the
+# pairings themselves survive in database.db, but the names and overrides would not.
+# Pointing the two keys at separate files hands those back to z2m and keeps this file
+# entirely Ansible-owned, so neither writer clobbers the other.
+homeassistant:
+  enabled: true
+frontend:
+  enabled: true
+  port: 8080
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://{{ mqtt_jail_ip }}
+serial:
+  # Detected at deploy time from `sysctl dev.umodem` by USB vendor/product
+  # (dresden elektronik 0x1cf1, ConBee II 0x0030) — see the detection task in
+  # tasks/main.yaml. Never pin a literal unit here: the cuaUN number drifts, and a
+  # wrong one is self-reinforcing (z2m fails to open it, exits, daemon -r restarts
+  # it, the open/close toggles DTR/RTS, the ConBee re-enumerates one unit higher).
+  # That cost six days of downtime once already.
+  port: /dev/cua{{ _z2m_ttyname.stdout | trim }}
+  # ConBee II is dresden elektronik's own stick (CDC-ACM, enumerates as umodem0),
+  # not the zstack-based dongle upstream's sample config assumes.
+  adapter: deconz
+device_options: {}
+# z2m-owned, never rendered by Ansible — see the note in this file's header. These are
+# paths relative to the z2m data dir (/var/db/z2m), and z2m creates/maintains both.
+devices: devices.yaml
+groups: groups.yaml
+advanced:
+  log_output:
+    - file
+  log_level: info
+  log_directory: /var/log/z2m/%TIMESTAMP%
+  log_file: z2m.log
+version: 4

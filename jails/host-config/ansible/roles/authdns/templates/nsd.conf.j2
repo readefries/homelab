@@ -154,10 +154,10 @@ zone:
 	request-xfr: {{ authdns_peer_ip }} authdns-tsig
 {% endfor %}
 {% else %}
-# Zone blocks omitted: {{ authdns_primary_host }}'s reachable internal address isn't
-# known yet (no `ansible_host` set for it in the inventory). Add one and re-run
-# this role — until then this host has no zones configured at all, which is fine
-# since it isn't meant to be deployed before {{ authdns_primary_host }} anyway.
+# Zone blocks omitted: {{ authdns_primary_host }}'s authdns jail address isn't known
+# (no authdns_jail_ip in its host_vars). Add one and re-run this role — until then
+# this host has no zones configured at all, which is fine since it isn't meant to be
+# deployed before {{ authdns_primary_host }} anyway.
 {% endif %}
 {% endif %}
 
