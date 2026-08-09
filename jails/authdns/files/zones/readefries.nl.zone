@@ -6,7 +6,7 @@ $TTL 300
 ; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
 ; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
 ; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
-@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026072300 7200 1800 1209600 3600
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026080901 7200 1800 1209600 3600
 
 ; NS RECORDS
 ; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
@@ -27,6 +27,13 @@ $TTL 300
 
 ; CNAME RECORDS
 _dmarc                              IN CNAME reject._dmarc.soverin.net.
+; Immich (jails/immich) — "byld" is Frisian for image/picture. CNAME to mnemonic rather
+; than a literal A/AAAA pair, matching `de` below: mnemonic.xs4some.nl already carries
+; both families pointing at the ingress CARP VIP, so this follows a failover without
+; needing an edit here. Note this zone has NO wildcard for addresses (the `*` records
+; further down are MX and TXT only), so unlike xs4some.nl a new host really does need
+; its own record — an omission here is a NXDOMAIN, not a silent fallback.
+byld                                IN CNAME mnemonic.xs4some.nl.
 de                                  IN CNAME mnemonic.xs4some.nl.
 soverin1._domainkey                 IN CNAME soverin1._domainkey.soverin.net.
 soverin2._domainkey                 IN CNAME soverin2._domainkey.soverin.net.

@@ -50,6 +50,43 @@ does for 53/853. No VNET / host-alias-binding jail needed.
 - **Certs**: Caddy automatic HTTPS (Let's Encrypt HTTP-01 / TLS-ALPN). Requires the
   router to forward WAN 80/443 to `carp_vip` — which is also the public cutover.
 
+## Adding a new hostname: let DNS propagate FIRST
+
+Cost an afternoon on `byld.readefries.nl` (2026-08-09). Deploying the Caddy route and the
+DNS record in the same window means certificate issuance races propagation, and it loses in
+a way that looks like a Caddy problem and is not.
+
+Caddy solves the challenge correctly — the log shows `served key authentication` for both
+`tls-alpn-01` and `http-01`. Let's Encrypt then fails it anyway:
+
+```
+challenge failed ... "During secondary validation: no valid A records found for <host>"
+```
+
+LE validates from **several network vantage points**. The primary one resolved; a secondary
+hit a nameserver that did not have the record yet. `xs4some.nl` hides this entirely because
+its `*` wildcard means every name resolves immediately — **`readefries.nl` has no address
+wildcard**, so every new host there is exposed to it. TransIP's secondaries do not support
+NOTIFY and pick changes up on their own refresh, so the window is real.
+
+**The part that actually bites: `service caddy reload` does not fix it.** The failed-issuance
+backoff is in-memory, and a reload does not clear it — after the initial burst Caddy simply
+stops retrying and logs nothing further, so it looks permanently broken. Verified: a reload
+produced no retry at all; a **restart** cleared the state and issuance succeeded on the
+first attempt.
+
+So, in order:
+
+1. Add the DNS record and deploy it (`authdns/scripts/update-zone.sh <zone>`).
+2. **Wait for every nameserver to agree** before deploying the Caddy route:
+   ```sh
+   for ns in ns.xs4some.nl ns0.transip.net ns1.transip.nl ns2.transip.eu; do
+     echo "$ns $(dig +short <newhost> @$ns)"
+   done
+   ```
+3. Then `--tags ingress`.
+4. If you got the order wrong: `bastille cmd ingress service caddy restart` — not reload.
+
 ## Status
 
 **Live on midgard** (2026-07-19). The router forwards WAN 80/443 to `carp_vip`
