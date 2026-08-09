@@ -49,7 +49,12 @@
 - name: "Decide whether {{ ja_jail }} needs renumbering"
   ansible.builtin.set_fact:
     _ja_ip4_wanted: "{{ jail_interface }}|{{ ja_ip4 }}"
-    _ja_ip6_wanted: "{{ jail_interface }}|{{ ja_ip6 }}"
+    # `| default('')` to match every other reference to ja_ip6 in this role. Without it a
+    # caller that simply omits ja_ip6 — the natural way to say "IPv4-only" — fails the
+    # whole play here with an undefined-variable error, even though _ja_ip6_change below
+    # would correctly evaluate to false and never use this value. Cost the redis role's
+    # first deploy.
+    _ja_ip6_wanted: "{{ jail_interface }}|{{ ja_ip6 | default('') }}"
     _ja_ip4_change: "{{ (jail_interface ~ '|' ~ ja_ip4) != (_ja_ip4_cur.stdout | trim) }}"
     _ja_ip6_change: >-
       {{ (ja_ip6 | default('') | length > 0) and
