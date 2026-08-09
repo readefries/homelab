@@ -70,6 +70,42 @@ syncthing.xs4some.nl {
 	}
 }
 
+# Immich. LAN-only, and deliberately NOT internet-facing like Vaultwarden/Radicale are:
+# this is a large Node/TypeScript app with a correspondingly large dependency tree, and
+# on FreeBSD it runs as root in podman/ocijail — a runtime whose own pkg-message says
+# "evaluation and testing purposes only". The blast radius is much worse than Vaultwarden
+# (small, Rust, built to be exposed), so its own login isn't a trust model worth relying
+# on from the WAN. Immich's own auth is the second layer here, not the only one.
+#
+# The backend is immich_jail_ip, the FLOATING alias — it lives on immich_active_host only
+# and moves with it, which is the whole point: both hosts render this identical line, so
+# a failover touches placement and never this file. See jails/immich/README.md.
+#
+# To reach this from outside the LAN, add 100.64.0.0/10 (Tailscale's CGNAT range) to the
+# matcher below once a tailscale subnet-router jail exists. That also needs a MagicDNS
+# split-DNS override for xs4some.nl pointing at the dns jail — without it, tailnet clients
+# resolve photos.xs4some.nl through the `*` wildcard to the public IP, arrive over the WAN
+# forward, and get 403'd here by their own guard.
+# byld.readefries.nl is the canonical name ("byld" = Frisian for image). Unlike
+# xs4some.nl, readefries.nl has no address wildcard, so this one needed a real record in
+# authdns/files/zones/readefries.nl.zone — a CNAME to mnemonic, same as `de`.
+#
+# photos.xs4some.nl is TRANSITIONAL and kept only so already-configured clients (the
+# Immich mobile app, which was set up against it) keep syncing through the rename. Serving
+# both from one block rather than redirecting is deliberate: the Immich app talks to
+# /api and does not reliably follow a 301 on API calls, so a redirect would break backup
+# rather than migrate it. Drop the second hostname once every client is re-pointed —
+# that is the whole change, this block otherwise stays as is.
+byld.readefries.nl, photos.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy {{ immich_jail_ip }}:2283
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 # MTA-STS policy — a single static file, served directly by Caddy rather than routed
 # to any backend jail: there's no dynamic content and no jail owns this hostname, so a
 # backend round-trip would just be overhead (and the web jail's content is rebuilt

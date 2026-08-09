@@ -1,0 +1,42 @@
+#!/bin/sh
+# Dead-man's-switch for Immich replication (Phase 6).
+#
+# This is the check that matters most for zrepl and the reason it exists as its own
+# script: a stalled replication looks EXACTLY like a working one. The datasets are still
+# there, still readonly, still the right size — they just stop advancing. Nothing errors,
+# nothing is missing, and the first time you find out is when you need the replica.
+#
+# So this does not check that zrepl is running, or that the datasets exist. It checks the
+# only thing that actually proves replication is alive: that a NEW snapshot has arrived
+# recently. That single test covers the daemon being down, the TLS certs having expired,
+# the source having stopped snapshotting, the network being partitioned, and the pool
+# being full — all of which present identically as "nothing new arrived".
+#
+# Runs on the STANDBY (the puller), because that is where the replica lives. The alerting
+# role only deploys it there, derived from immich_active_host.
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+SINK="{{ zrepl_sink_dataset }}"
+MAX_AGE_HOURS={{ zrepl_max_snapshot_age_hours }}
+NOW=$(date +%s)
+
+# -p gives creation as a raw epoch, which avoids parsing a localised date string.
+newest=$(zfs list -H -p -t snapshot -o creation -S creation -r "$SINK" 2>/dev/null | head -1)
+
+if [ -z "$newest" ]; then
+  alert_if_changed zrepl bad urgent \
+    "Immich replication has no snapshots on $(hostname)" \
+    "Nothing has ever been received under ${SINK}. Replication has never succeeded."
+  exit 0
+fi
+
+age_hours=$(( (NOW - newest) / 3600 ))
+
+if [ "$age_hours" -ge "$MAX_AGE_HOURS" ]; then
+  alert_if_changed zrepl bad urgent \
+    "Immich replication stalled on $(hostname)" \
+    "Newest snapshot under ${SINK} is ${age_hours}h old (max ${MAX_AGE_HOURS}h). The replica is not advancing."
+else
+  alert_if_changed zrepl ok
+fi

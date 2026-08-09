@@ -1,0 +1,175 @@
+---
+# Immich server stack (postgres + server) as native FreeBSD OCI containers under
+# podman/ocijail. NOT a Bastille jail — see jails/immich/README.md for why, and
+# jails/immich/spike/RESULTS.md for what was verified before any of this was written.
+#
+# This role runs on BOTH hosts (immich_hosts), but only STARTS the stack on
+# immich_active_host. That is deliberate: the other host is a warm standby with the
+# script, rc.d entry and dataset tree already in place, so a promote is a variable flip
+# plus a playbook run rather than a build. See the promote runbook in the README.
+#
+# The single invariant this role protects: the floating alias immich_jail_ip must exist
+# on EXACTLY ONE host. Two hosts aliasing it is a duplicate-address conflict on the LAN
+# (same reasoning as the per-host addressing rule in group_vars), and it would also mean
+# two servers writing one library. So the standby branch below actively REMOVES the
+# alias rather than merely not adding it.
+
+- name: Sanity-check that immich_active_host is one of the immich hosts
+  ansible.builtin.assert:
+    that: immich_active_host in groups['immich_hosts']
+    fail_msg: >-
+      immich_active_host is "{{ immich_active_host }}", which is not in [immich_hosts]
+      ({{ groups['immich_hosts'] | join(', ') }}). Nothing would run the stack. Fix
+      group_vars before continuing.
+  run_once: true
+
+- name: Set active/standby fact for this host
+  ansible.builtin.set_fact:
+    _immich_active: "{{ inventory_hostname == immich_active_host }}"
+
+# ---------------------------------------------------------------- Phase 1: storage
+#
+# The parent exists so `zfs snapshot -r` is atomic across the library and the database
+# — a DB snapshot that does not match the library snapshot replicates rows pointing at
+# files that never arrived, which Immich renders as broken assets. Do not flatten this.
+# Guarded on the DATASET, not on its mountpoint. `creates: /zroot/immich` looks like the
+# obvious idiom and is wrong here precisely because of the canmount=off above: the parent
+# never mounts, so that path only ever appears as a side effect of a CHILD mounting under
+# it. On the active host the children do exactly that and the guard appears to work; on
+# the standby there are no children, the path never exists, and `zfs create` re-runs on
+# every play and fails with "dataset already exists". Found on the second deploy.
+- name: Check whether the immich parent dataset exists
+  ansible.builtin.command: zfs list -H -o name {{ immich_zfs_parent }}
+  register: _immich_parent
+  changed_when: false
+  failed_when: false
+
+- name: Create the immich parent dataset
+  ansible.builtin.command: >-
+    zfs create -o canmount=off {{ immich_zfs_parent }}
+  when: _immich_parent.rc != 0
+  changed_when: true
+
+# Children are created only on the ACTIVE host. On the standby they are created by
+# `zfs recv` in Phase 6 instead — pre-creating them there would make the first
+# replication receive fail (or need -F, which is not something to normalise on a
+# dataset holding the only copy of the photo library).
+- name: Create the immich child datasets (active host only)
+  ansible.builtin.command: >-
+    zfs create {{ item.opts }} {{ immich_zfs_parent }}/{{ item.name }}
+  args:
+    creates: "/{{ immich_zfs_parent }}/{{ item.name }}"
+  loop:
+    # 1M records + no atime: media is large and already compressed.
+    - name: library
+      opts: "-o recordsize=1M -o atime=off"
+    # 16K matches postgres' 8K pages without the write amplification of 128K;
+    # logbias=throughput keeps large writes out of the ZIL.
+    - name: pgdata
+      opts: "-o recordsize=16K -o logbias=throughput"
+    # Immich's /config — small, but real state, so it lives under the replicated parent.
+    - name: config
+      opts: ""
+  when: _immich_active
+  loop_control:
+    label: "{{ item.name }}"
+
+# ---------------------------------------------------------------- the floating alias
+#
+# rc.conf alias slots 0-3 are the CARP VIPs (see the carp role), so immich takes
+# alias{{ immich_alias_index }}. Slot numbering must stay contiguous — FreeBSD's netif
+# stops at the first missing aliasN — which holds here because the standby simply has
+# no slot 4 at all, leaving 0-3 intact.
+- name: Configure the floating immich alias in rc.conf (active host)
+  ansible.builtin.blockinfile:
+    path: /etc/rc.conf
+    marker: "# {mark} ANSIBLE MANAGED IMMICH ALIAS"
+    block: |
+      ifconfig_{{ ext_if }}_alias{{ immich_alias_index }}="inet {{ immich_jail_ip }}/32"
+  when: _immich_active
+
+- name: Remove the floating immich alias from rc.conf (standby host)
+  ansible.builtin.blockinfile:
+    path: /etc/rc.conf
+    marker: "# {mark} ANSIBLE MANAGED IMMICH ALIAS"
+    state: absent
+  when: not _immich_active
+
+- name: Read current addresses on the external interface
+  ansible.builtin.command: ifconfig {{ ext_if }}
+  register: _immich_ifconfig
+  changed_when: false
+
+# Applied as a targeted ifconfig call rather than `service netif restart`, for the same
+# reason the carp role does: bouncing ext_if on this network has caused enough
+# unexplained drops already.
+- name: Bring the alias up now (active host)
+  ansible.builtin.command: ifconfig {{ ext_if }} alias {{ immich_jail_ip }}/32
+  when:
+    - _immich_active
+    - "'inet ' ~ immich_jail_ip ~ ' ' not in _immich_ifconfig.stdout"
+  changed_when: true
+
+- name: Tear the alias down now (standby host) — enforces the one-host invariant
+  ansible.builtin.command: ifconfig {{ ext_if }} -alias {{ immich_jail_ip }}
+  when:
+    - not _immich_active
+    - "'inet ' ~ immich_jail_ip ~ ' ' in _immich_ifconfig.stdout"
+  changed_when: true
+
+# ---------------------------------------------------------------- stack + rc.d
+- name: Install the immich stack script
+  ansible.builtin.template:
+    src: immich-stack.sh.j2
+    dest: /usr/local/sbin/immich-stack.sh
+    owner: root
+    group: wheel
+    mode: "0700" # contains the DB password
+  no_log: true
+  register: _immich_script
+
+- name: Install the immich rc.d script
+  ansible.builtin.copy:
+    src: immich.rc
+    dest: /usr/local/etc/rc.d/immich
+    owner: root
+    group: wheel
+    mode: "0755"
+
+- name: Enable immich at boot (active host)
+  community.general.sysrc:
+    name: immich_enable
+    value: "YES"
+  when: _immich_active
+
+- name: Disable immich at boot (standby host)
+  community.general.sysrc:
+    name: immich_enable
+    value: "NO"
+  when: not _immich_active
+
+# ---------------------------------------------------------------- run
+- name: Stop the stack on the standby host
+  ansible.builtin.command: /usr/local/sbin/immich-stack.sh stop
+  when: not _immich_active
+  changed_when: true
+
+- name: Start the stack on the active host
+  ansible.builtin.command: /usr/local/sbin/immich-stack.sh start
+  when: _immich_active
+  changed_when: true
+
+# A changed script means changed env/image/paths, and `podman start` on an EXISTING
+# container silently reuses the old ones — the container's config is fixed at create
+# time. So the containers have to be recreated, not restarted, or an image bump or
+# password rotation would appear to apply and quietly not.
+- name: Recreate containers when the stack script changed (active host)
+  ansible.builtin.shell: |
+    set -eu
+    /usr/local/sbin/immich-stack.sh stop
+    podman rm -f immich-server immich-postgres 2>/dev/null || true
+    /usr/local/sbin/immich-stack.sh start
+  when:
+    - _immich_active
+    - _immich_script is changed
+  changed_when: true

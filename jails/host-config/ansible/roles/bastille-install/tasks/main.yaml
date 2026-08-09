@@ -363,6 +363,10 @@
     - { src: "backup/bastille", dest: "backup" }
     - { src: "mqtt/bastille", dest: "mqtt" }
     - { src: "zigbee2mqtt/bastille", dest: "zigbee2mqtt" }
+    # No matching entry in the files/ loop below, deliberately: redis.conf needs this
+    # host's own jail IP and a vaulted password, so the `redis` role renders it directly
+    # into the jail rather than CPing it from a template dir. Same shape as zigbee2mqtt.
+    - { src: "redis/bastille", dest: "redis" }
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
     - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
 

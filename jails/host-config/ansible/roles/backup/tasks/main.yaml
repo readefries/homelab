@@ -56,10 +56,12 @@
   changed_when: false
   failed_when: false
 
+# Both job types get the same read-only nullfs treatment — the only difference is which
+# runner the cron entry calls, so there is no reason to mount them differently.
 - name: Mount each service jail's data read-only
   ansible.builtin.command: >
     bastille mount backup {{ item.src }} {{ item.mount }} nullfs ro 0 0
-  loop: "{{ backup_jobs }}"
+  loop: "{{ backup_jobs + backup_sync_jobs | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.mount not in _backup_fstab.stdout
@@ -72,4 +74,7 @@
     block: |
       {% for j in backup_jobs %}
       {{ j.schedule }} root /usr/local/sbin/jail-backup.sh {{ j.name }} {{ j.mount }} {{ j.dest }} {{ j.retention_days | default(30) }} >> /var/log/jail-backup.log 2>&1
+      {% endfor %}
+      {% for j in backup_sync_jobs | default([]) %}
+      {{ j.schedule }} root /usr/local/sbin/jail-sync.sh {{ j.name }} {{ j.mount }} {{ j.dest }} {{ j.retention_days | default(30) }} {{ j.min_entries | default(1) }}{% for e in j.excludes | default([]) %} '{{ e }}'{% endfor %} >> /var/log/jail-backup.log 2>&1
       {% endfor %}

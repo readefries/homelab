@@ -1,0 +1,48 @@
+#!/bin/sh
+# The podman/ocijail sibling of check-jails.sh. Immich is the one service here that is
+# not a Bastille jail (no FreeBSD port for it or for VectorChord — see
+# jails/immich/README.md), so `bastille list` cannot see it and the expected-jail
+# derivation in the alerting role explicitly skips its inventory groups. This covers
+# them instead.
+#
+# Expected container list is rendered per-host by the `alerting` Ansible role. The
+# standby immich host renders an EMPTY list on purpose: it carries the stack script and
+# the dataset tree but must not be running anything, so alerting there would page about
+# the correct state.
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+EXPECTED="{{ _alerting_expected_containers | join(' ') }}"
+
+# Nothing to watch on this host. Still record OK rather than exiting silently: after a
+# failover the demoted host legitimately runs nothing, and leaving a stale "bad" state
+# behind would suppress the next real alert here (alert_if_changed only fires on change).
+if [ -z "$EXPECTED" ]; then
+  alert_if_changed podman ok
+  exit 0
+fi
+
+# podman itself being gone is a different failure from a container being down, and it
+# would otherwise surface as "everything is missing". Say which one it is.
+if ! command -v podman >/dev/null 2>&1; then
+  alert_if_changed podman bad urgent "podman missing on $(hostname)" \
+    "Expected containers: ${EXPECTED}"
+  exit 0
+fi
+
+# --filter status=running rather than parsing `podman ps -a`: a container that exists but
+# is exited/created is exactly the case worth paging about, so it must NOT count as up.
+RUNNING=$(podman ps --filter status=running --format '{{ '{{' }}.Names{{ '}}' }}' 2>/dev/null || true)
+
+missing=""
+for c in $EXPECTED; do
+  if ! echo "$RUNNING" | grep -qx "$c"; then
+    missing="${missing}${c} "
+  fi
+done
+
+if [ -n "$missing" ]; then
+  alert_if_changed podman bad urgent "Container(s) down on $(hostname)" "Not running: ${missing}"
+else
+  alert_if_changed podman ok
+fi

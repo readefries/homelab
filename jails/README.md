@@ -129,12 +129,29 @@ jails/
   backup/                  # rclone -> Filen backups for the other stateful jails
   mqtt/                    # Mosquitto broker for IoT/ESP32 devices + zigbee2mqtt
   zigbee2mqtt/             # bridges the ConBee II Zigbee coordinator to mqtt
+  redis/                   # Immich's job queue, both hosts (stateless, one copy each)
+  immich/                  # photos — podman/ocijail containers, NOT a Bastille jail
   alerting/                # host-level ntfy.sh alerting (not a jail — see its README)
 ```
 
 Each service directory follows the same `{README.md, bastille/Bastillefile,
-files/}` shape (see any of the above for the pattern); `alerting/` is the one
-exception (host-level checks, no jail of its own).
+files/}` shape (see any of the above for the pattern), with two exceptions:
+
+- `alerting/` — host-level checks, no jail of its own.
+- `immich/` — **no `bastille/Bastillefile`, because there is no Bastille jail to
+  template.** Immich has no FreeBSD port and neither does its required VectorChord
+  postgres extension, so it runs as native FreeBSD OCI containers under podman/ocijail
+  — a second jail runtime alongside Bastille, managed separately. That is a real cost,
+  paid knowingly; `jails/immich/README.md` has the full reasoning and
+  `jails/immich/spike/RESULTS.md` has what was actually verified on the hardware.
+  Its job queue is the ordinary Bastille jail in `redis/`, deliberately kept out of
+  that runtime.
+
+The immich exception also propagates into alerting: `check-jails.sh` derives its
+expected-jail list from every `*_hosts` inventory group, so `immich_hosts` and
+`immich_ml_hosts` are excluded via `alerting_non_bastille_groups` and covered by
+`check-podman.sh` instead. Any future non-Bastille service needs the same treatment,
+in the same commit as its inventory group.
 
 ## Remaining from the original k8s-decommission plan
 

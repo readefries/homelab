@@ -92,7 +92,7 @@ pkg_branch_exclude_jails:
 # route. Do not "fix" these by appending /22.
 #
 # Only jails that run on BOTH hosts need a per-host address, and those live in
-# host_vars instead: dns, web, ingress, authdns. Everything below is pinned to a
+# host_vars instead: dns, web, ingress, authdns, redis. Everything below is pinned to a
 # single host by the inventory, so it keeps one shared address here — asgard's
 # `ingress` reverse-proxies to midgard's copy of these (see the ingress role's
 # Caddyfile.j2), which only works while they stay host-independent. They sit in
@@ -103,6 +103,122 @@ syncthing_jail_ip: "172.16.3.13"
 caldav_jail_ip: "172.16.3.14"
 mqtt_jail_ip: "172.16.3.15"
 zigbee2mqtt_jail_ip: "172.16.3.16"
+
+# ---------------------------------------------------------------------------- immich
+#
+# Immich is the one service here that is NOT a Bastille jail: it runs as native FreeBSD
+# OCI containers under podman/ocijail, because neither Immich nor its required
+# VectorChord postgres extension has a FreeBSD port. Read jails/immich/README.md before
+# changing anything below, and jails/immich/spike/RESULTS.md for what was actually
+# verified on the hardware rather than assumed.
+#
+# immich_jail_ip is a FLOATING address: configured as an rge0 alias on
+# immich_active_host only, and it moves when that variable changes. It looks like it
+# breaks the "jails on both hosts need per-host addresses" rule above, and it doesn't —
+# that rule exists because two hosts aliasing one address is a duplicate-address
+# conflict, and here only ever ONE host holds it. The precedent is already in this file:
+# carp_vip (.5) and authdns_carp_vip (.6) are both floating addresses parked in
+# midgard's .3 range. The payoff is that the ingress Caddyfile never changes on
+# failover — both hosts render `reverse_proxy {{ immich_jail_ip }}:2283` from this one
+# value, so a promote touches placement and nothing else.
+#
+# immich_ml_ip does NOT float: the ML container is stateless and pinned to asgard (it
+# has the RAM; midgard has the disk), so it is an ordinary single-host value. The
+# matching last octet across the pair keeps the "<which host>.<which jail>" reading of
+# addresses intact.
+immich_active_host: midgard
+immich_jail_ip: "172.16.3.17"
+immich_ml_ip: "172.16.2.17"
+
+# rc.conf alias slots. 0-3 are the CARP VIPs (see the carp role) — these continue from
+# there. Numbering must stay contiguous per host, since FreeBSD's netif stops at the
+# first missing aliasN; that holds because no host ever gets both of these (immich runs
+# on immich_active_host, immich-ml only on asgard).
+immich_alias_index: 4
+immich_ml_alias_index: 4
+
+# ZFS layout. The parent exists so `zfs snapshot -r` is atomic across library+pgdata —
+# a database snapshot that doesn't match the library snapshot means rows pointing at
+# files that never replicated, which Immich renders as broken assets. The ML model cache
+# is deliberately OUTSIDE that parent: ~1 GB, regenerates itself, and belongs in neither
+# the replication stream nor the backup.
+immich_zfs_parent: "zroot/immich"
+immich_library_mount: "/zroot/immich/library"
+immich_pgdata_mount: "/zroot/immich/pgdata"
+immich_config_mount: "/zroot/immich/config"
+immich_ml_cache_dataset: "zroot/immich-cache"
+immich_ml_cache_mount: "/zroot/immich-cache"
+
+# Images are PINNED, never `:latest`. Immich ships breaking database migrations, and the
+# nightly jail-pkg-upgrade.sh does not touch podman images — so there is neither an
+# accidental-upgrade path nor an automatic security path here. Bumping these is a
+# deliberate, read-the-release-notes act, and the ZFS snapshot beforehand is the
+# rollback. Versions below are the ones verified working in the Phase 0 spike.
+immich_server_image: "ghcr.io/daemonless/immich-server:3.1.0"
+immich_postgres_image: "ghcr.io/daemonless/immich-postgres:18"
+immich_ml_image: "ghcr.io/daemonless/immich-ml:3.1.0"
+
+immich_db_user: "postgres"
+immich_db_name: "immich"
+immich_tz: "Europe/Amsterdam"
+
+# ------------------------------------------------------------------- zrepl (Phase 6)
+#
+# ZFS replication of zroot/immich from immich_active_host to the standby. PULL mode, from
+# the standby — zrepl's own recommended direction, because the puller initiates and a
+# compromised source therefore has no path into its own off-box copy. See the Replication
+# section of jails/immich/README.md, including why postgres streaming replication was
+# rejected (it would leave the DB seconds behind while the library is minutes behind, so a
+# failover lands on rows pointing at files that never arrived).
+#
+# The zrepl role runs on immich_hosts and derives source/puller from immich_active_host,
+# so a promote stays a single variable flip. No dedicated *_hosts group on purpose — that
+# would also have to be added to alerting_non_bastille_groups.
+zrepl_config_dir: "/usr/local/etc/zrepl"
+zrepl_port: 8888
+zrepl_sink_dataset: "zroot/zrepl-sink"
+
+# Which host holds the CA and signs both certificates. Fixed rather than derived from
+# immich_active_host: the certs must stay stable across a promote, and both hosts get one
+# regardless of role, so a failover needs no new certificate.
+#
+# The CA private key is deliberately NOT vaulted. Nothing outside these two hosts trusts
+# it, so it is cheap to regenerate — unlike authdns_dnssec_private_keys, which are
+# published as DS records at the registrar and genuinely cannot be. Vaulting it would put
+# a credential in git for no operational gain. If it is ever lost or you want to roll it:
+# delete zrepl_config_dir's *.crt/*.key/*.csr on BOTH hosts and re-run `--tags zrepl`;
+# partial deletion is the one thing that breaks, because a new CA cannot validate an old
+# peer certificate and the symptom is a replica that quietly stops advancing.
+zrepl_ca_host: midgard
+zrepl_cert_days: 3650
+
+# Snapshot cadence on the source, and how often the standby dials in for them. Equal by
+# design: pulling more often than snapshots appear is wasted connections, less often just
+# widens the RPO for no benefit.
+zrepl_snapshot_interval: "15m"
+zrepl_pull_interval: "15m"
+# Prefix is what the pruning regexes match on. It also keeps zrepl's snapshots
+# distinguishable from any taken by hand, which the grids below will not touch.
+zrepl_snapshot_prefix: "zrepl_"
+
+# Retention. The sender keeps little — it holds the live copy, and its snapshots exist to
+# feed replication, not to be an archive. `not_replicated` in the role's config always
+# wins over these, so nothing is ever pruned before the replica has it.
+zrepl_sender_keep_last_n: 24 # 6h at a 15m cadence
+zrepl_sender_grid: "1x1h(keep=all) | 24x1h | 7x1d"
+# The receiver keeps much more: this is the copy that has to survive a mistake noticed
+# late. ~6 months, which at a 22 G library against asgard's 906 G free is not close to a
+# constraint. Still not a backup — a deletion replicates here faithfully and ages out of
+# the grid eventually, which is exactly why Phase 7 (Filen) exists alongside it.
+zrepl_receiver_grid: "1x1h(keep=all) | 24x1h | 30x1d | 6x30d"
+
+# Dead-man's-switch threshold for check-zrepl.sh (deployed to the standby only). At a 15m
+# snapshot+pull cadence a healthy replica is never more than ~30 minutes behind, so 3h is
+# ~6 missed cycles — late enough that a transient network blip or one slow large transfer
+# does not page, early enough to be the same day. The failure this catches is replication
+# silently stopping, which is otherwise indistinguishable from it working.
+zrepl_max_snapshot_age_hours: 3
+# immich_db_password and immich_redis_password are vaulted (group_vars/all/vault.yaml).
 
 # caldav (Radicale) users — plain usernames only (not sensitive on their own); each
 # gets its own htpasswd entry + collection. Passwords are vaulted (see
@@ -156,6 +272,9 @@ ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
+# redis.conf is rendered by the role (needs this host's jail IP + a vaulted password),
+# so the role writes through the jail root from the host — same as caldav's htpasswd.
+redis_jail_root: "/usr/local/bastille/jails/redis/root"
 zigbee2mqtt_jail_dir: "/usr/local/bastille/jails/zigbee2mqtt"
 zigbee2mqtt_jail_root: "{{ zigbee2mqtt_jail_dir }}/root"
 # Custom devfs ruleset number for the zigbee2mqtt jail's ConBee II USB
@@ -182,6 +301,48 @@ backup_jobs:
     dest: "filen:/backups/zigbee2mqtt"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+
+# Sync-style backups — same jail, same rclone remote, same heartbeat, DIFFERENT runner.
+# backup_jobs above use jail-backup.sh, which cp -a's the source to a tmpdir, tars it and
+# uploads the archive. That is right for small stateful services and fatal for a photo
+# library: it needs scratch space for the whole dataset and re-uploads everything nightly.
+# These use jail-sync.sh instead — incremental, streamed, no tarball.
+#
+# `excludes` is the strategy decision, not a micro-optimisation. Immich regenerates
+# thumbs/ and encoded-video/ from the originals (Administration -> Jobs), so they are
+# ~18% of the bytes but ~64% of the file count, and a sync's recurring cost scales with
+# files-to-compare. Excluding them trades CPU time on restore for a materially cheaper
+# nightly run — never data. backups/ is Immich's own nightly pg dump and is the single
+# most important thing here: the photos also exist on the phones that took them, the
+# albums/faces/edits do not.
+#
+# min_entries is a safety interlock, not a sanity check. `rclone sync` makes the remote
+# match the source, so an unmounted or failed-over dataset presenting as an empty
+# directory would otherwise empty the backup. See jail-sync.sh for the full reasoning.
+#
+# NOTE the host coupling: the backup jail runs on midgard (backup_hosts) and so does
+# Immich (immich_active_host). Promote Immich to asgard and this mount goes empty — the
+# interlock fires and pages rather than destroying the remote copy, but asgard has no
+# backup jail of its own yet, so backups would stop until one exists. Revisit with Phase 6.
+backup_sync_jobs:
+  - name: immich
+    src: "{{ immich_library_mount }}"
+    mount: "/mnt/immich"
+    dest: "filen:/backups/immich"
+    retention_days: 30
+    min_entries: 3
+    excludes:
+      - "thumbs/**"
+      - "encoded-video/**"
+      - "upload/**"
+    # 01:00, ahead of the 03:00 tar jobs: this one moves real volume and the first run is
+    # a full ~18 G upload, so it gets the quiet part of the night and a clear run at the
+    # 08:00 check-backups.sh window.
+    schedule: "0 1 * * *"
+    # Deliberately looser than the 6h default. These jobs are slow by nature and a first
+    # run can outlast the nightly check entirely; 30h still catches "stopped running"
+    # (the failure that actually matters) without paging over a long upload.
+    max_age_hours: 30
 
 # CARP — shared VIP between midgard and asgard, for ingress + the recursive `dns`
 # jail. carp_advskew is set per-host in the inventory (lower = preferred master); the

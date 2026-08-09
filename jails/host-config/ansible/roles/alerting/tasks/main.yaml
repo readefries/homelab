@@ -31,6 +31,13 @@
 # deployed via its own play in site.yaml — a jail is expected to be running on
 # this host if this host is a member of its group. Building this list here keeps
 # check-jails.sh.j2 in sync with the inventory automatically as jails are added.
+#
+# ...with one class of exception, which is why alerting_non_bastille_groups exists:
+# immich runs as podman/ocijail containers, not Bastille jails, so `bastille list` will
+# never show them. Left in, this derivation would page every 30 minutes about jails that
+# cannot exist. Those groups are covered by check-podman.sh below instead. Any future
+# non-Bastille service must be added to that list in the SAME commit as its inventory
+# group.
 - name: Compute expected jails for this host
   ansible.builtin.set_fact:
     _alerting_expected_jails: >-
@@ -39,10 +46,28 @@
         | dict2items
         | rejectattr('key', 'equalto', 'freebsd_hosts')
         | selectattr('key', 'match', '.*_hosts$')
+        | rejectattr('key', 'in', alerting_non_bastille_groups)
         | selectattr('value', 'contains', inventory_hostname)
         | map(attribute='key')
         | map('regex_replace', '_hosts$', '')
         | list
+      }}
+
+# The podman-side equivalent of the derivation above: which containers this host should
+# have running. Not derived from group names, because the mapping isn't one-to-one — the
+# immich play creates TWO containers, and only on the active host (the standby carries the
+# script and datasets but deliberately runs nothing, so alerting there would be noise).
+- name: Compute expected podman containers for this host
+  ansible.builtin.set_fact:
+    _alerting_expected_containers: >-
+      {{
+        (
+          (['immich-server', 'immich-postgres']
+            if inventory_hostname in groups.get('immich_hosts', [])
+            and inventory_hostname == immich_active_host else [])
+          +
+          (['immich-ml'] if inventory_hostname in groups.get('immich_ml_hosts', []) else [])
+        )
       }}
 
 - name: Deploy jail-liveness check
@@ -61,6 +86,31 @@
     group: wheel
     mode: "0755"
   when: inventory_hostname in groups['backup_hosts']
+
+- name: Deploy podman container-liveness check
+  ansible.builtin.template:
+    src: check-podman.sh.j2
+    dest: /usr/local/sbin/check-podman.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+  when: >-
+    inventory_hostname in groups.get('immich_hosts', []) or
+    inventory_hostname in groups.get('immich_ml_hosts', [])
+
+# Standby only: the replica lives on whichever immich host is NOT currently active, and
+# that is where "did anything new arrive" can be answered. Deploying it on the source
+# would check a sink dataset that host does not populate.
+- name: Deploy Immich replication dead-man's-switch
+  ansible.builtin.template:
+    src: check-zrepl.sh.j2
+    dest: /usr/local/sbin/check-zrepl.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+  when: >-
+    inventory_hostname in groups.get('immich_hosts', []) and
+    inventory_hostname != immich_active_host
 
 - name: Deploy zigbee2mqtt bridge check
   ansible.builtin.template:
@@ -83,6 +133,12 @@
     block: |
       */30 * * * * root /usr/local/sbin/check-zfs.sh >> /var/log/alerting.log 2>&1
       */30 * * * * root /usr/local/sbin/check-jails.sh >> /var/log/alerting.log 2>&1
+      {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
+      */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
+      {% endif %}
+      {% if inventory_hostname in groups.get('immich_hosts', []) and inventory_hostname != immich_active_host %}
+      */30 * * * * root /usr/local/sbin/check-zrepl.sh >> /var/log/alerting.log 2>&1
+      {% endif %}
       {% if inventory_hostname in groups['backup_hosts'] %}
       0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1
       {% endif %}

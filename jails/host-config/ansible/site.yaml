@@ -75,6 +75,58 @@
   roles:
     - backup
 
+- name: Deploy redis jail (Immich's job queue — both hosts, one local copy each; see
+    jails/redis/README.md for why this is a Bastille jail and not the fourth container
+    in the Immich stack)
+  hosts: redis_hosts
+  become: true
+  tags: [redis]
+  roles:
+    - redis
+
+# Immich is the one service here that is NOT a Bastille jail — it runs as native FreeBSD
+# OCI containers under podman/ocijail, because neither Immich nor its required VectorChord
+# postgres extension has a FreeBSD port. Read jails/immich/README.md before touching any
+# of the three plays below. podman-host must come first (it installs the runtime), and
+# redis above must come before the server stack (the server needs its queue reachable at
+# startup).
+- name: Install the podman/ocijail container runtime (Immich's runtime — both hosts)
+  hosts: immich_hosts:immich_ml_hosts
+  become: true
+  tags: [podman, immich]
+  roles:
+    - podman-host
+
+- name: Deploy the Immich machine-learning container (pinned to asgard — stateless and
+    RAM-hungry, and asgard has the memory while midgard has the disk)
+  hosts: immich_ml_hosts
+  become: true
+  tags: [immich-ml, immich]
+  roles:
+    - immich-ml
+
+# Runs against BOTH hosts but only starts the stack on immich_active_host; the standby
+# branch actively removes the floating alias, which is what keeps 172.16.3.17 on exactly
+# one host. ML first, above, so the endpoint exists before the server comes up.
+- name: Deploy the Immich server stack (postgres + server, active/warm-standby — see the
+    promote runbook in jails/immich/README.md)
+  hosts: immich_hosts
+  become: true
+  tags: [immich]
+  roles:
+    - immich
+
+# Runs on immich_hosts and works out source vs puller from immich_active_host, so it needs
+# no inventory group of its own. Must come AFTER the immich play: the source can only
+# serve zroot/immich once that play has created it.
+- name: Replicate the Immich library to the standby (zrepl, pull mode — see the
+    Replication section of jails/immich/README.md)
+  hosts: immich_hosts
+  become: true
+  tags: [zrepl, immich]
+  roles:
+    - zrepl
+
 - name: Deploy authoritative DNS hidden master (both hosts, active/passive via its
     own dedicated CARP VIP — see authdns/README.md)
   hosts: authdns_hosts

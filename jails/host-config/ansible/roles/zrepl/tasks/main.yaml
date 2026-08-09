@@ -1,0 +1,215 @@
+---
+# zrepl — ZFS replication of the Immich library/database from the active host to the
+# standby. Phase 6 of jails/immich/README.md; read the "Replication" section there for why
+# this is pull-mode and why postgres streaming replication was rejected.
+#
+# Runs on immich_hosts (both). Which side a host takes is derived from immich_active_host
+# rather than from a separate inventory group, so a promote is still a single variable
+# flip — and so no new *_hosts group appears for the alerting role to misread as a
+# Bastille jail.
+
+- name: Set replication role facts for this host
+  ansible.builtin.set_fact:
+    _zrepl_is_source: "{{ inventory_hostname == immich_active_host }}"
+    _zrepl_peer: >-
+      {{ (groups['immich_hosts'] | difference([inventory_hostname]))[0] }}
+    # Both sides need the ACTIVE host's address: the source binds it, the puller dials it.
+    _zrepl_source_ip: "{{ hostvars[immich_active_host].host_ip0.split('/')[0] }}"
+
+- name: Sanity-check that immich_hosts is exactly a pair
+  ansible.builtin.assert:
+    that: groups['immich_hosts'] | length == 2
+    fail_msg: >-
+      The zrepl role assumes exactly two immich_hosts (one source, one puller) and derives
+      the peer by elimination. Found {{ groups['immich_hosts'] | length }}:
+      {{ groups['immich_hosts'] | join(', ') }}. Rework the peer derivation before adding
+      a third host.
+  run_once: true
+
+- name: Install zrepl
+  ansible.builtin.package:
+    name: zrepl
+    state: present
+
+- name: Ensure the zrepl config directory exists
+  ansible.builtin.file:
+    path: "{{ zrepl_config_dir }}"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0750"
+
+# ------------------------------------------------------------------ TLS material
+#
+# Mutual TLS rather than ssh+stdinserver, which zrepl also supports: that would need
+# PermitRootLogin relaxed to forced-commands-only on the source, and this fleet
+# deliberately runs PermitRootLogin no. TLS keeps that posture and stays self-contained.
+#
+# Everything is generated ONCE on zrepl_ca_host and distributed from there. Guarded by
+# `creates:` throughout — regenerating a CA silently invalidates the peer's cert and
+# breaks replication in a way that only shows up as a stalled replica.
+- name: Generate the zrepl CA
+  ansible.builtin.command: >-
+    openssl req -x509 -newkey rsa:4096 -sha256 -days {{ zrepl_cert_days }} -nodes
+    -keyout {{ zrepl_config_dir }}/ca.key -out {{ zrepl_config_dir }}/ca.crt
+    -subj "/CN=zrepl-ca"
+  args:
+    creates: "{{ zrepl_config_dir }}/ca.crt"
+  delegate_to: "{{ zrepl_ca_host }}"
+  run_once: true
+
+# A cert per host, each signed by that CA. Both hosts get one regardless of which is
+# currently active, so a promote needs no new certificate — the puller simply verifies a
+# different server_cn and the source accepts a different client_cn.
+#
+# SANs matter here even though zrepl matches on CN: Go's TLS stack rejects certificates
+# with no SAN outright, so a CN-only cert fails the handshake before zrepl sees it.
+- name: Generate a host key and CSR for each immich host
+  ansible.builtin.command: >-
+    openssl req -newkey rsa:4096 -sha256 -nodes
+    -keyout {{ zrepl_config_dir }}/{{ item }}.key
+    -out {{ zrepl_config_dir }}/{{ item }}.csr
+    -subj "/CN={{ item }}"
+    -addext "subjectAltName=DNS:{{ item }}"
+  args:
+    creates: "{{ zrepl_config_dir }}/{{ item }}.csr"
+  loop: "{{ groups['immich_hosts'] | sort }}"
+  delegate_to: "{{ zrepl_ca_host }}"
+  run_once: true
+
+- name: Sign each host certificate
+  ansible.builtin.command: >-
+    openssl x509 -req -in {{ zrepl_config_dir }}/{{ item }}.csr
+    -CA {{ zrepl_config_dir }}/ca.crt -CAkey {{ zrepl_config_dir }}/ca.key
+    -CAcreateserial -days {{ zrepl_cert_days }} -sha256
+    -copy_extensions copyall
+    -out {{ zrepl_config_dir }}/{{ item }}.crt
+  args:
+    creates: "{{ zrepl_config_dir }}/{{ item }}.crt"
+  loop: "{{ groups['immich_hosts'] | sort }}"
+  delegate_to: "{{ zrepl_ca_host }}"
+  run_once: true
+
+# openssl writes new files through the process umask, which is typically 022 — so ca.key
+# and the per-host keys land world-readable unless something says otherwise. The
+# distribution step below sets 0600 on the copies; this covers the ORIGINALS sitting on
+# the CA host, which nothing else would ever touch.
+- name: Lock down private keys on the CA host
+  ansible.builtin.file:
+    path: "{{ zrepl_config_dir }}/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0600"
+  loop: >-
+    {{ ['ca.key'] + (groups['immich_hosts'] | sort | map('regex_replace', '$', '.key') | list) }}
+  delegate_to: "{{ zrepl_ca_host }}"
+  run_once: true
+
+- name: Read the CA certificate and this host's keypair
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  register: _zrepl_material
+  loop:
+    - "{{ zrepl_config_dir }}/ca.crt"
+    - "{{ zrepl_config_dir }}/{{ inventory_hostname }}.crt"
+    - "{{ zrepl_config_dir }}/{{ inventory_hostname }}.key"
+  delegate_to: "{{ zrepl_ca_host }}"
+  no_log: true
+
+# Written on every host including zrepl_ca_host — a no-op copy there, and it keeps this
+# from silently depending on which host happens to be the CA.
+- name: Install the CA certificate and this host's keypair
+  ansible.builtin.copy:
+    content: "{{ item.content | b64decode }}"
+    dest: "{{ zrepl_config_dir }}/{{ item.item | basename }}"
+    owner: root
+    group: wheel
+    mode: "{{ '0600' if item.item.endswith('.key') else '0644' }}"
+  loop: "{{ _zrepl_material.results }}"
+  loop_control:
+    label: "{{ item.item | basename }}"
+  no_log: true
+
+# ------------------------------------------------------------------ the sink dataset
+#
+# Only the puller needs it. Created here rather than left to zrepl so its properties are
+# ours: canmount=off because nothing should ever mount the container itself, and the
+# received children carry readonly=on from the recv override in the config.
+- name: Create the replication sink dataset (puller only)
+  ansible.builtin.command: >-
+    zfs create -o canmount=off -o mountpoint=none {{ zrepl_sink_dataset }}
+  register: _zrepl_sink
+  changed_when: _zrepl_sink.rc == 0
+  failed_when:
+    - _zrepl_sink.rc != 0
+    - "'dataset already exists' not in _zrepl_sink.stderr"
+  when: not _zrepl_is_source
+
+# ------------------------------------------------------------------ pf
+#
+# zrepl's mutual TLS is the real access control; this narrows who can even reach the
+# listener. Same shape and same reasoning as the immich-ml rules: FILTER rules appended at
+# EOF are fine (pf requires translation before filtering, and these are not translation),
+# pass must be `quick` and must precede the block since filter rules are last-match-wins.
+- name: Restrict the zrepl listener to the peer host (source only)
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    create: true
+    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS"
+    block: |
+      pass in quick on {{ ext_if }} inet proto tcp from {{ hostvars[_zrepl_peer].host_ip0.split('/')[0] }} to {{ _zrepl_source_ip }} port {{ zrepl_port }} keep state
+      block in quick on {{ ext_if }} inet proto tcp to {{ _zrepl_source_ip }} port {{ zrepl_port }}
+  when: _zrepl_is_source
+  register: _zrepl_pf
+
+# The standby must not keep a stale rule pointing at an address it no longer serves.
+- name: Remove the zrepl pf rules (puller)
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS"
+    state: absent
+  when: not _zrepl_is_source
+  register: _zrepl_pf_absent
+
+- name: Validate pf.conf before loading
+  ansible.builtin.command: pfctl -n -f /etc/pf.conf
+  when: _zrepl_pf is changed or _zrepl_pf_absent is changed
+  changed_when: false
+
+- name: Reload pf
+  ansible.builtin.command: pfctl -f /etc/pf.conf
+  when: _zrepl_pf is changed or _zrepl_pf_absent is changed
+  changed_when: true
+
+# ------------------------------------------------------------------ config + service
+- name: Render the zrepl configuration
+  ansible.builtin.template:
+    src: zrepl.yml.j2
+    dest: "{{ zrepl_config_dir }}/zrepl.yml"
+    owner: root
+    group: wheel
+    mode: "0600"
+  register: _zrepl_config
+
+# zrepl validates its own config far more thoroughly than a YAML parse would, and a bad
+# config makes the daemon exit at startup — which on the source means snapshotting
+# silently stops. Check before restarting into it.
+- name: Validate the zrepl configuration
+  ansible.builtin.command: zrepl --config {{ zrepl_config_dir }}/zrepl.yml configcheck
+  changed_when: false
+
+- name: Enable zrepl at boot
+  community.general.sysrc:
+    name: zrepl_enable
+    value: "YES"
+
+- name: Restart zrepl if the configuration changed
+  ansible.builtin.service:
+    name: zrepl
+    state: restarted
+  when: _zrepl_config is changed
+
+- name: Ensure zrepl is running
+  ansible.builtin.service:
+    name: zrepl
+    state: started

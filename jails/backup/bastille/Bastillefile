@@ -11,5 +11,9 @@
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG rclone sqlite3
 CP files/jail-backup.sh /usr/local/sbin/jail-backup.sh
+# jail-sync.sh is the sibling runner for data too large to tar (the Immich library):
+# incremental `rclone sync` with --backup-dir versioning instead of a nightly tarball.
+# Driven by backup_sync_jobs rather than backup_jobs. See jails/backup/README.md.
+CP files/jail-sync.sh /usr/local/sbin/jail-sync.sh
 # cron runs the backups from inside this jail.
 SYSRC cron_enable=YES

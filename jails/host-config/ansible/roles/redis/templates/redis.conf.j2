@@ -1,0 +1,49 @@
+# Redis config for the Immich job queue — rendered by the `redis` Ansible role.
+# Do not hand-edit in the jail; re-run the role instead.
+#
+# NOTE: this file REPLACES the one the FreeBSD port installs, so it has to carry the
+# three directives that port's rc.d script depends on. Its own header says so:
+# "For correct script working please update pidfile entries in [the config]". Drop them
+# and redis still starts and serves traffic perfectly well, but rc.d loses track of it —
+# `service redis status` reports "not running" while it is plainly listening, and
+# stop/restart silently do nothing. That in turn breaks this role's
+# restart-on-config-change path AND makes check-jails.sh's liveness view a lie.
+# Found exactly that way on first deploy.
+
+# rc.d greps for this pidfile; without `daemonize yes` redis never writes one.
+daemonize yes
+pidfile /var/run/redis/redis.pid
+
+# Working directory. With `save ""` below there is no RDB being written, so this is
+# belt-and-braces — it stops a manual SAVE/BGSAVE from dropping dump.rdb into whatever
+# the process's CWD happens to be.
+dir /var/db/redis/
+
+# Bind to this jail's own address only (host-specific, hence rendered rather than CP'd).
+# A shared-IP jail's address is a real alias on the host NIC, so "bind 0.0.0.0" here
+# would put redis on every address the host has, including the CARP VIPs.
+bind {{ redis_jail_ip }}
+port 6379
+
+# protected-mode's loopback-only clamp applies when there is neither a bind directive nor
+# a password. Both are set here, so it is not doing any work either way — left at the
+# default rather than switched off, so nothing depends on subtle semantics.
+protected-mode yes
+requirepass {{ immich_redis_password }}
+
+# No persistence, deliberately. This holds BullMQ job state for Immich — the queue is
+# ephemeral and every job in it is re-derivable from the library and the database (a lost
+# thumbnail job just gets re-queued). Persisting it would buy nothing and add write churn
+# on the boot pool. This is also why redis is not in backup_jobs and not replicated.
+save ""
+appendonly no
+
+# Don't let a queue backlog eat the jail. 256 MB is far more than Immich's queue needs;
+# noeviction means redis errors rather than silently dropping queued jobs, which is the
+# behaviour BullMQ expects.
+maxmemory 256mb
+maxmemory-policy noeviction
+
+logfile ""
+syslog-enabled yes
+syslog-ident redis

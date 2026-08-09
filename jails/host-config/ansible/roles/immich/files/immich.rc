@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# Immich server stack. Thin rc.d wrapper around /usr/local/sbin/immich-stack.sh, which
+# is rendered by the `immich` Ansible role.
+#
+# This is the ONLY thing that starts the stack at boot. The base podman rc script
+# deliberately cannot: it starts `--filter restart-policy=always` containers with no
+# user-stopped check, and ours are `unless-stopped` precisely so they stay out of its
+# reach (see immich-stack.sh's header for the failover reasoning). Requiring podman
+# below just orders us after the runtime is up.
+#
+# PROVIDE: immich
+# REQUIRE: podman LOGIN
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name=immich
+rcvar=${name}_enable
+
+: ${immich_enable:="NO"}
+
+start_cmd="/usr/local/sbin/immich-stack.sh start"
+stop_cmd="/usr/local/sbin/immich-stack.sh stop"
+restart_cmd="/usr/local/sbin/immich-stack.sh restart"
+status_cmd="/usr/local/sbin/immich-stack.sh status"
+extra_commands="status"
+
+load_rc_config ${name}
+run_rc_command "$1"

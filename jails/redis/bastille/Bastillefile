@@ -1,0 +1,26 @@
+# Redis jail — the job queue / cache for Immich.
+#
+# Immich's stack normally ships redis as a fourth container. It is a Bastille jail here
+# instead, on purpose: FreeBSD ports has redis natively (redis-8.8.1), and the
+# daemonless container image is literally that same package wrapped in a container
+# (its tags are `*-pkg-latest`). Same software either way — so this keeps one more piece
+# out of the experimental podman runtime and inside the pattern every other jail in this
+# repo already uses. See jails/redis/README.md.
+#
+# Runs on BOTH hosts, like `web`: it is stateless (the queue is ephemeral and every job
+# is re-derivable), so there is no failover story to coordinate — whichever host is
+# running the Immich stack talks to its own local copy. That is why redis_jail_ip lives
+# in host_vars rather than group_vars.
+#
+# No CP of redis.conf and no `SERVICE redis restart` here, deliberately — same reasoning
+# as zigbee2mqtt's and authdns's Bastillefiles. The config needs this jail's own IP
+# (host-dependent) and a vaulted password, neither of which exists at template time, so
+# the `redis` Ansible role renders the whole file and starts the service afterwards.
+# CP'ing a placeholder file and starting the service against it is how zigbee2mqtt ended
+# up live on `mqtt://MQTT_JAIL_IP` more than once.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG redis
+SYSRC redis_enable=YES

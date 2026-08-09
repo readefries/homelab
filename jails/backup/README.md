@@ -23,6 +23,51 @@ jails (jail data is host-local).
   `backup` role turns each entry into a read-only mount and a cron line in the jail's
   `/etc/crontab`.
 
+## Two runners: tar vs sync
+
+There are two job types, driven by two variables. Pick by whether the data can be
+tarred, not by preference.
+
+| | `backup_jobs` → `jail-backup.sh` | `backup_sync_jobs` → `jail-sync.sh` |
+|---|---|---|
+| Method | `cp -a` → tar → upload archive | incremental `rclone sync` |
+| Scratch space | needs a full copy of the dataset | none, streams |
+| Nightly transfer | the whole archive, every night | only what changed |
+| Point-in-time | dated tarballs | `--backup-dir` versions |
+| Use for | small stateful services | anything large (the Immich library) |
+
+`jail-backup.sh` **cannot** do the Immich library and must not be pointed at it: it would
+need 18 GB+ of scratch space and re-upload everything nightly.
+
+### Two things about `jail-sync.sh` that are load-bearing
+
+**`--backup-dir` is what makes it a backup rather than a mirror.** A plain `rclone sync`
+propagates deletions — delete a photo in Immich and the next run deletes it from Filen, so
+the copy meant to protect against mistakes faithfully reproduces them. With `--backup-dir`,
+anything deleted or overwritten is *moved* to `versions/<timestamp>/` and kept for
+`retention_days`. Layered on Immich's own 30-day trash, that is ~60 days of protection.
+
+**`min_entries` is a safety interlock.** `rclone sync` makes the remote match the source,
+so an unmounted or failed-over dataset presenting as an empty directory would otherwise
+empty the backup. The script refuses to run and exits non-zero, which goes stale and pages
+rather than quietly destroying the remote copy.
+
+### What gets excluded, and why that is a strategy and not a tweak
+
+For Immich the job excludes `thumbs/**`, `encoded-video/**` and `upload/**`. Measured on
+the real library: including them is 18,130 objects / 21.5 GiB; excluding them is 6,343
+objects / 17.6 GiB. So they are **~18% of the bytes but ~65% of the file count** — and a
+sync's recurring cost scales with files-to-compare, not bytes-transferred.
+
+Immich regenerates both from the originals (Administration → Jobs), so the trade is CPU
+time on restore, never lost data. `backups/` (Immich's own nightly `pg_dump`) is *not*
+excluded and is the most important thing in the set: the photos also exist on the phones
+that took them; the albums, faces and edits do not.
+
+> Host coupling worth knowing: the backup jail runs on midgard and so does Immich. Promote
+> Immich to asgard and this mount goes empty — the interlock fires rather than destroying
+> the remote copy, but asgard has no backup jail yet, so backups stop until it does.
+
 This jail only ever does **one-way, dated** backups (tar + retention). It previously
 also ran a live two-way Filen mirror here (`rclone bisync`, for the Syncthing
 `Documents` folder), but that's been moved into the `syncthing` jail itself, using
