@@ -132,12 +132,18 @@ jails/
   redis/                   # Immich's job queue, both hosts (stateless, one copy each)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail
   alerting/                # host-level ntfy.sh alerting (not a jail — see its README)
+  tailscale/               # host-level subnet routers (not a jail — see its README)
 ```
 
 Each service directory follows the same `{README.md, bastille/Bastillefile,
 files/}` shape (see any of the above for the pattern), with two exceptions:
 
 - `alerting/` — host-level checks, no jail of its own.
+- `tailscale/` — host-level too, and for a harder reason: a `tun` interface **cannot** be
+  created inside a shared-IP jail or an ocijail container at all (`SIOCIFCREATE2:
+  Operation not permitted`), even with `--privileged`. A subnet router is a routing
+  function like `pf` and `carp`, not an application. See its README for the full test
+  matrix.
 - `immich/` — **no `bastille/Bastillefile`, because there is no Bastille jail to
   template.** Immich has no FreeBSD port and neither does its required VectorChord
   postgres extension, so it runs as native FreeBSD OCI containers under podman/ocijail

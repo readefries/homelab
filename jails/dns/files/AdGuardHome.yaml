@@ -202,7 +202,37 @@ filtering:
   blocking_mode: default
   parental_block_host: family-block.dns.adguard.com
   safebrowsing_block_host: standard-block.dns.adguard.com
-  rewrites: []
+  # Split-horizon answers for the ingress hostnames that are LAN-ONLY.
+  #
+  # Scope rule, and the whole list follows from it: rewrite a name here if and only if its
+  # route in the ingress Caddyfile carries an `@lan remote_ip` guard. Those are the only
+  # ones that break without an internal answer — a tailnet client resolving them publicly
+  # leaves the tailnet, re-enters over the WAN, and arrives with a public source address
+  # that the guard then 403s. You would have working DNS and a forbidden page.
+  #
+  # Everything else the ingress fronts (the apex sites, www/de, vaultwarden, caldav, the
+  # dns DoH route) is PUBLIC, so a tailnet client reaches it over the public address
+  # perfectly well and needs nothing here. Rewriting those would only avoid a hairpin,
+  # which already works, in exchange for more config and more ways to be wrong.
+  #
+  # NEVER rewrite an apex domain. An AdGuard rewrite answers its domain for EVERY record
+  # type, returning NODATA for anything it cannot synthesise — so a rewrite on
+  # `xs4some.nl` or `readefries.nl` silently kills their MX, TXT/SPF, DKIM and DMARC for
+  # every LAN client. Verified on this hardware: with the apex rewritten, `dig xs4some.nl
+  # MX` returned empty, against `10 mx.soverin.net.` from an untouched resolver. The
+  # subdomains below are safe precisely because their MX/TXT live at the apex, not on them.
+  #
+  # Add a line here only when a new LAN-only route is added to the ingress Caddyfile.
+  rewrites:
+    - domain: byld.readefries.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: photos.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: syncthing.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
   safe_fs_patterns:
     - /var/db/adguardhome/userfilters/*
   safebrowsing_cache_size: 1048576

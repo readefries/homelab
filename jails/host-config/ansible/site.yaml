@@ -136,6 +136,18 @@
     - authdns
     - authdns-pf-redirect
 
+# Tailscale subnet routers — host-level like `alerting` below, and for a stronger reason:
+# a tun interface cannot be created inside a shared-IP jail or an ocijail container at
+# all. Targets freebsd_hosts rather than a tailscale_hosts group on purpose — a new
+# *_hosts group would make check-jails.sh expect a Bastille jail named `tailscale`.
+- name: Deploy Tailscale subnet routers (LAN reachable over the tailnet; no exit node —
+    see jails/tailscale/README.md)
+  hosts: freebsd_hosts
+  become: true
+  tags: [tailscale]
+  roles:
+    - tailscale
+
 # Lightweight, event/state-change-driven alerting (ntfy.sh + cron checks + a
 # syslog-piped CARP failover alert) — host-level, so it targets every jail host
 # directly rather than a per-service group. See roles/alerting/tasks/main.yaml.

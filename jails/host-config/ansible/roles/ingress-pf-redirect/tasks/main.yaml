@@ -21,10 +21,12 @@
     create: true
     marker: "# {mark} ANSIBLE MANAGED INGRESS HTTP/HTTPS REDIRECT"
     block: |
-      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 80 -> {{ ingress_jail_ip }} port 80
-      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 443 -> {{ ingress_jail_ip }} port 443
-      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 80 -> {{ ingress_jail_ip6 }} port 80
-      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 443 -> {{ ingress_jail_ip6 }} port 443
+      {% for i in vip_redirect_ifs %}
+      rdr pass on {{ i }} inet proto tcp from any to {{ carp_vip }} port 80 -> {{ ingress_jail_ip }} port 80
+      rdr pass on {{ i }} inet proto tcp from any to {{ carp_vip }} port 443 -> {{ ingress_jail_ip }} port 443
+      rdr pass on {{ i }} inet6 proto tcp from any to {{ carp_vip6 }} port 80 -> {{ ingress_jail_ip6 }} port 80
+      rdr pass on {{ i }} inet6 proto tcp from any to {{ carp_vip6 }} port 443 -> {{ ingress_jail_ip6 }} port 443
+      {% endfor %}
 
 - name: Load pf kernel module now
   ansible.builtin.command: kldload pf

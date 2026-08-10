@@ -1,0 +1,116 @@
+---
+# Tailscale subnet routers — remote access to the LAN without exposing anything to the
+# WAN. Runs on the HOSTS, not in a jail. See jails/tailscale/README.md for why that is
+# correct rather than a compromise, and for the empirical results that rule out the
+# container and jail options.
+#
+# Short version: a subnet router forwards packets on behalf of the host's LAN. It is a
+# routing function, the same category as `pf` and `carp`, both of which are already
+# host-level roles here. A shared-IP jail cannot create the tun interface at all
+# (SIOCIFCREATE2: Operation not permitted), and neither can an ocijail container under
+# --network=host, even with --privileged — verified on this hardware.
+
+- name: Install tailscale
+  ansible.builtin.package:
+    name: tailscale
+    state: present
+
+# Subnet routing is packet forwarding, so the host has to be a router. Without this the
+# routes advertise fine and traffic silently goes nowhere, which is a confusing failure.
+- name: Enable IPv4 forwarding at boot
+  community.general.sysrc:
+    name: gateway_enable
+    value: "YES"
+
+# Plain sysctl rather than ansible.posix.sysctl: this repo only depends on
+# community.general, and gateway_enable above already owns the persistent half.
+- name: Read current IPv4 forwarding state
+  ansible.builtin.command: sysctl -n net.inet.ip.forwarding
+  register: _ts_fwd
+  changed_when: false
+
+- name: Enable IPv4 forwarding now (rc.conf alone only applies at next boot)
+  ansible.builtin.command: sysctl net.inet.ip.forwarding=1
+  when: _ts_fwd.stdout | trim != '1'
+  changed_when: true
+
+- name: Enable tailscaled at boot
+  community.general.sysrc:
+    name: tailscaled_enable
+    value: "YES"
+
+# Explicit rather than relying on the default. This fleet deliberately does NOT offer an
+# exit node: the point is reaching the LAN, not tunnelling general internet traffic
+# through the house. Advertising one is opt-in per client and would route nobody's
+# traffic by itself, but not offering it at all is clearer.
+- name: Ensure exit-node mode stays off
+  community.general.sysrc:
+    name: tailscaled_exitnode_enable
+    value: "NO"
+
+# tailscaled_up_args is deliberately left EMPTY, and this is the important bit.
+#
+# The port's rc.d runs `tailscale up ${tailscaled_up_args}` from tailscaled_poststart on
+# every service start. On a host that is not yet authenticated, `tailscale up` prints an
+# auth URL and BLOCKS waiting for someone to visit it — at boot, that stalls the rc
+# sequence on a machine serving live DNS and HTTPS. Preferences are therefore applied
+# below with `tailscale set` instead, which persists them into tailscaled_state_dir and
+# survives reboots without ever needing `up` to run again.
+- name: Ensure rc.d never runs `tailscale up` at boot
+  community.general.sysrc:
+    name: tailscaled_up_args
+    value: ""
+
+- name: Start tailscaled
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+
+- name: Check whether this host is already authenticated to the tailnet
+  ansible.builtin.command: tailscale status --json
+  register: _ts_status
+  changed_when: false
+  failed_when: false
+  retries: 5
+  delay: 2
+  until: _ts_status.rc == 0 or 'not running' not in (_ts_status.stderr | default(''))
+
+- name: Parse the tailnet backend state
+  ansible.builtin.set_fact:
+    _ts_state: "{{ (_ts_status.stdout | from_json).BackendState | default('Unknown') }}"
+  when: _ts_status.stdout | length > 0
+
+# Authentication is a one-time interactive step per host, on purpose. The alternative is a
+# reusable auth key, which is a long-lived credential capable of adding machines to the
+# tailnet and would have to live in the vault. For two hosts, two browser logins avoids
+# storing that secret at all.
+- name: Explain how to authenticate (host not yet logged in)
+  ansible.builtin.debug:
+    msg:
+      - "{{ inventory_hostname }} is not authenticated to the tailnet (state: {{ _ts_state | default('unknown') }})."
+      - "Run this ON THE HOST once, then re-run this play:"
+      - "  sudo tailscale up --advertise-routes={{ tailscale_advertise_routes }} --accept-dns=false"
+      - "It prints a URL — open it and approve the machine."
+      - "Then APPROVE THE SUBNET ROUTES in the admin console (Machines -> {{ inventory_hostname }} -> Edit route settings)."
+      - "Advertising is not enough; routes stay inert until an admin approves them."
+  when: _ts_state | default('') != 'Running'
+
+# --accept-dns=false is not optional here. These hosts pin their own resolvers so that pkg
+# never depends on the dns jail (see bastille-install), and they are themselves the DNS
+# servers for this network. Letting tailscale rewrite /etc/resolv.conf would break that
+# and could make a nameserver depend on the tailnet to resolve anything.
+- name: Apply tailnet preferences (advertise routes, never touch resolv.conf)
+  ansible.builtin.command: >-
+    tailscale set
+    --advertise-routes={{ tailscale_advertise_routes }}
+    --accept-dns=false
+    --advertise-exit-node=false
+  when: _ts_state | default('') == 'Running'
+  changed_when: true
+
+- name: Show the resulting state
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: advertising {{ tailscale_advertise_routes }}.
+      Routes must be approved in the admin console before they carry traffic.
+  when: _ts_state | default('') == 'Running'

@@ -22,10 +22,12 @@
     create: true
     marker: "# {mark} ANSIBLE MANAGED DNS/DOT REDIRECT"
     block: |
-      rdr pass on {{ ext_if }} inet proto { udp tcp } from any to {{ carp_vip }} port 53 -> {{ dns_jail_ip }} port 53
-      rdr pass on {{ ext_if }} inet proto tcp from any to {{ carp_vip }} port 853 -> {{ dns_jail_ip }} port 853
-      rdr pass on {{ ext_if }} inet6 proto { udp tcp } from any to {{ carp_vip6 }} port 53 -> {{ dns_jail_ip6 }} port 53
-      rdr pass on {{ ext_if }} inet6 proto tcp from any to {{ carp_vip6 }} port 853 -> {{ dns_jail_ip6 }} port 853
+      {% for i in vip_redirect_ifs %}
+      rdr pass on {{ i }} inet proto { udp tcp } from any to {{ carp_vip }} port 53 -> {{ dns_jail_ip }} port 53
+      rdr pass on {{ i }} inet proto tcp from any to {{ carp_vip }} port 853 -> {{ dns_jail_ip }} port 853
+      rdr pass on {{ i }} inet6 proto { udp tcp } from any to {{ carp_vip6 }} port 53 -> {{ dns_jail_ip6 }} port 53
+      rdr pass on {{ i }} inet6 proto tcp from any to {{ carp_vip6 }} port 853 -> {{ dns_jail_ip6 }} port 853
+      {% endfor %}
 
 # pf_enable=YES (above) only takes effect on next boot — /dev/pf doesn't exist until
 # pf.ko is actually loaded, and pfctl fails against a nonexistent /dev/pf otherwise.
