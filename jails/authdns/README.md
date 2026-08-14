@@ -148,43 +148,72 @@ part of onboarding, but does **not** touch the registrar or configure a
 secondary provider; that's still a manual step once the zone is verified live,
 and the script prints the DS record as a reminder.
 
-## Custom NSD build (temporary)
+## Custom NSD build
 
 The ISP terminating this jail's public-facing port 53 requires that queries for
 zones we're not authoritative for be silently dropped instead of answered with
-REFUSED. Stock NSD doesn't have that option, so both `bastille-primary/Bastillefile`
-and `bastille-secondary/Bastillefile` currently build NSD from source — from
-[readefries/nsd](https://github.com/readefries/nsd), branch
-`copilot/silent-drop-nsd-responses` — right after `PKG nsd` installs the stock
-package, and `make install` overwrites the pkg's binaries in place. Everything else
-the `nsd` package sets up (the `nsd` user/group, the rc.d script, `/usr/local/etc/nsd/`)
-is left alone, so `nsd.conf.j2` and `service nsd ...` need no changes.
+REFUSED. Stock NSD doesn't have that option, so this jail runs a patched build —
+end to end, that's three pieces:
 
-This is a **quick-and-dirty way to test the patch**, not the long-term approach:
+1. **Build & publish**: `.forgejo/workflows/build-nsd-package.yaml` (repo root)
+   polls `NLnetLabs/nsd`'s own releases (never master — this only ever patches an
+   actual tagged release), applies the fix as a fixed commit
+   (`readefries/nsd@91ef00a`) rather than tracking a moving branch — so a future
+   upstream release touching the same lines fails the build loudly instead of
+   silently drifting — and builds a real FreeBSD package on the
+   `codeberg-runner-bsd` runner (`../codeberg-runner/README.md`). Published to
+   Codeberg's own generic package registry (`nsd-freebsd`, owner `readefries`,
+   public read — no auth needed to download) rather than standing up a dedicated
+   pkg repo for one package. Runs on a schedule; there's no "latest" alias on
+   Forgejo's package API, so consumers list published versions and take the
+   newest by `created_at`.
 
-- It rebuilds NSD from source on every `bastille template` run (a few minutes per
-  jail), pulling directly from a git branch rather than a released/reviewed
-  version.
-- Nothing polls upstream NSD releases — if `NLnetLabs/nsd` cuts a new release,
-  this branch (and this Bastillefile) won't know until someone rebases it by hand.
-- Configure flags mirror FreeBSD's `dns/nsd` port `OPTIONS_DEFAULT` (minus
-  `DNSTAP`/`MUNIN_PLUGIN`, which pull in dependencies this jail doesn't otherwise
-  need) — in particular `--enable-ratelimit`, since `nsd.conf.j2`'s `rrl-*` options
-  would make NSD refuse to start without it.
+2. **Provisioning** (`bastille-primary/Bastillefile` and `bastille-secondary/
+   Bastillefile`): plain `PKG nsd`, stock and unpatched. Deliberately nothing
+   NSD-version-specific here — see the next point for why.
 
-**Follow-up status**: `.forgejo/workflows/build-nsd-package.yaml` (repo root) now
-polls `NLnetLabs/nsd`'s releases (never master), applies the patch — as a fixed
-commit (`readefries/nsd@91ef00a`), not a moving branch, so a future upstream release
-touching the same lines fails the build loudly instead of silently drifting — and
-builds a real FreeBSD package on the `codeberg-runner-bsd` runner
-(`../codeberg-runner/README.md`), publishing it to Codeberg's own generic package
-registry (`nsd-freebsd`, owner `readefries`) rather than standing up a dedicated pkg
-repo for one package.
+3. **Keeping it current** (`roles/authdns/files/check-nsd-update.sh`, deployed by
+   the `authdns` role): a host-level script, run once right after every single
+   `--tags authdns` invocation (not just first deploy — a zone edit via
+   add-zone.sh/update-zone.sh re-verifies this every time too, at essentially no
+   cost since the script no-ops once already current) *and* nightly from root's
+   crontab on both hosts, that checks Codeberg for a
+   newer published version than what's recorded in the jail's own
+   `/usr/local/etc/nsd/.nsd-freebsd-version` marker, and if there is one, extracts
+   the package's binaries directly (deliberately not `pkg add` — that would
+   register a second package claiming ownership of files the stock `nsd` package
+   already owns, leaving `pkg`'s own database inconsistent about which package a
+   later `pkg upgrade`/`pkg check` should trust) over the ones `PKG nsd` installed,
+   then restarts NSD. This is *why* step 2 above needs no NSD-specific logic at
+   all: whether the jail was created five minutes ago or five months ago, this is
+   the one thing that ever changes its NSD build — no separate "just provisioned"
+   code path to keep in sync with the steady-state one.
 
-**Still open**: nothing on the consuming side yet. These Bastillefiles still build
-from source at provision time (above) — switching them to fetch the published
-package instead (and how the two already-running jails pick up a new version
-without a full jail rebuild) is a separate, not-yet-designed step.
+   Ansible only ever runs from a laptop, not continuously on these hosts, so this
+   couldn't be an Ansible-side check — the cron job is the actual mechanism, not
+   wallpaper alongside a "real" Ansible-driven update path. The two hosts'
+   cron times are staggered 30 minutes apart (`:15`/`:45` past 3am, keyed off
+   `authdns_primary_host`) rather than simultaneous: this pair exists specifically
+   for failover resilience, and `service nsd restart` briefly stops that host
+   answering queries (CARP failover is host/interface liveness, not NSD-process
+   health, so a restart alone never triggers a failover) — a same-instant restart
+   on both hosts would mean neither answers for that window.
+
+   **Ordering guarantee**: in `authdns/tasks/main.yaml`, this check runs *before*
+   the "Ensure NSD is running"/"Start NSD if not running" tasks, not after. That's
+   deliberate, not incidental — the whole point of this patch is the ISP's abuse
+   team's REFUSED-vs-drop requirement, so NSD must never be observed running
+   unpatched here, not even for the seconds it'd take Ansible to reach a
+   patch-after-start task. Running the check first means the very first time NSD
+   ever starts on a given jail (fresh create, or a from-scratch rebuild), it's
+   already the patched build — `service nsd restart` inside the script is what
+   starts it, since nothing is running yet to stop first.
+
+Configure flags (baked into the CI build, not something this jail's Bastillefile
+needs to know about) mirror FreeBSD's `dns/nsd` port `OPTIONS_DEFAULT` (minus
+`DNSTAP`/`MUNIN_PLUGIN`, which pull in dependencies the build doesn't otherwise
+need) — in particular `--enable-ratelimit`, since `nsd.conf.j2`'s `rrl-*` options
+would make NSD refuse to start without it.
 
 ## Adding a new zone (manual)
 

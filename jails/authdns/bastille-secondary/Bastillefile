@@ -22,9 +22,7 @@
 # Bastillefiles.
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG nsd
-# TEMPORARY quick test of a patched NSD — see bastille-primary/Bastillefile's
-# comment (same block, kept in sync across both sides) and authdns/README.md's
-# "Custom NSD build (temporary)" section for the full rationale.
-PKG git autoconf automake libtool flex bison
-CMD cd /tmp && git clone --branch copilot/silent-drop-nsd-responses --depth 1 --recurse-submodules https://github.com/readefries/nsd.git nsd-build && cd nsd-build && autoreconf -fi && ./configure --with-configdir=/usr/local/etc/nsd --with-user=nsd --with-libevent=/usr/local --with-ssl=/usr --enable-bind8-stats --enable-largefile --enable-minimal-responses --enable-nsec3 --enable-radix-tree --enable-ratelimit --enable-zone-stats && make && make install && cd / && rm -rf /tmp/nsd-build
+# Stock nsd only — see bastille-primary/Bastillefile's comment (same reasoning,
+# kept in sync across both sides) and authdns/README.md's "Custom NSD build"
+# section.
 SYSRC nsd_enable=YES

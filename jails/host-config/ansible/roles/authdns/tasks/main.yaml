@@ -109,6 +109,54 @@
     loop_var: zone
   when: inventory_hostname == authdns_primary_host
 
+# Keeps the patched NSD build current — see the script's own header and
+# authdns/README.md's "Custom NSD build" section. HOST-level (not jail-level),
+# same shape as jail-pkg-upgrade.sh: it edits the jail's files from outside via
+# its root filesystem path and `bastille cmd`.
+- name: Install jq (for check-nsd-update.sh's JSON parsing)
+  community.general.pkgng:
+    name: jq
+    state: present
+
+- name: Deploy check-nsd-update.sh
+  ansible.builtin.copy:
+    src: check-nsd-update.sh
+    dest: /usr/local/sbin/check-nsd-update.sh
+    mode: "0755"
+
+# Staggered by primary/secondary rather than both at the same time: this pair
+# exists specifically for failover resilience, and 'service nsd restart' briefly
+# stops that host from answering queries (CARP failover is host/interface
+# liveness, not NSD-process health, so a restart alone never triggers it) — a
+# same-instant restart on both hosts would mean neither answers for that window.
+# 30 minutes apart is comfortably longer than a restart takes to confirm healthy.
+- name: Schedule nightly NSD update check
+  ansible.builtin.cron:
+    name: "check for a newer patched NSD build"
+    minute: "{{ '15' if inventory_hostname == authdns_primary_host else '45' }}"
+    hour: "3"
+    user: root
+    job: "/usr/local/sbin/check-nsd-update.sh {{ zfs_pool }} >> /var/log/nsd-update.log 2>&1"
+
+# Deliberately runs BEFORE "Ensure NSD is running"/"Start NSD if not running"
+# below, not after — the ISP's REFUSED-vs-drop requirement means NSD must never
+# be running unpatched here even briefly. `PKG nsd` in the Bastillefile installs
+# the stock build; if NSD were started/confirmed-running first and only patched
+# afterward, a fresh jail (or a from-scratch rebuild) would serve unpatched
+# REFUSED replies for however long it took Ansible to reach this task — exactly
+# the exposure the ISP's abuse team threatened disconnection over. Running the
+# check first means the very first time NSD ever starts on this jail, it's
+# already the patched build (the script's own `service nsd restart` starts it,
+# since nothing is running yet to stop) — there's no "started, then patched"
+# window at all. Runs on every single invocation of this role, not just first
+# deploy — the script is a cheap no-op once already current, so a zone edit via
+# add-zone.sh/update-zone.sh re-verifies this every time too, not just cron.
+- name: Run the NSD update check now
+  ansible.builtin.command: /usr/local/sbin/check-nsd-update.sh {{ zfs_pool }}
+  register: _nsd_update
+  changed_when: "'updating ' in _nsd_update.stdout"
+  failed_when: _nsd_update.rc != 0
+
 - name: Ensure NSD is running
   ansible.builtin.command: bastille cmd authdns service nsd status
   register: _nsd_status
