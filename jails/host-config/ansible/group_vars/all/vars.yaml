@@ -327,6 +327,9 @@ caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
 # redis.conf is rendered by the role (needs this host's jail IP + a vaulted password),
 # so the role writes through the jail root from the host — same as caldav's htpasswd.
 redis_jail_root: "/usr/local/bastille/jails/redis/root"
+# Used to check for the .runner registration marker (codeberg_runner_bsd role) — see
+# jails/codeberg-runner/README.md.
+codeberg_runner_bsd_jail_root: "/usr/local/bastille/jails/codeberg_runner_bsd/root"
 zigbee2mqtt_jail_dir: "/usr/local/bastille/jails/zigbee2mqtt"
 zigbee2mqtt_jail_root: "{{ zigbee2mqtt_jail_dir }}/root"
 # Custom devfs ruleset number for the zigbee2mqtt jail's ConBee II USB

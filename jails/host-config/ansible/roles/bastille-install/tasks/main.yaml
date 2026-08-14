@@ -369,6 +369,7 @@
     - { src: "redis/bastille", dest: "redis" }
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
     - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
+    - { src: "codeberg-runner/bastille", dest: "codeberg_runner_bsd" }
   # Same reason as the "Sync per-jail files directories" task's tag below: authdns/
   # scripts/add-zone.sh and update-zone.sh only run `ansible-playbook --tags authdns`,
   # never `--tags bootstrap`. Without this tag, editing bastille-primary/Bastillefile
@@ -376,7 +377,11 @@
   # `--tags authdns` run) silently re-templates the jail from whatever stale
   # Bastillefile is already on the host — confirmed live: a Bastillefile edit sat
   # uncommitted-to-host through a full `--tags authdns` run with no error anywhere.
-  tags: [authdns]
+  # codeberg-runner-bsd gets the same tag preemptively, for the same reason: it's the
+  # one other jail whose Bastillefile is expected to change on its own (new PKG lines
+  # as future workflows need new build toolchains) independent of a `--tags bootstrap`
+  # run.
+  tags: [authdns, codeberg-runner-bsd]
 
 # Bastille resolves a Bastillefile's relative `CP` source paths against the
 # Bastillefile's own directory (confirmed against bastille 1.4.4's template.sh),
@@ -406,7 +411,8 @@
     - { src: "caldav/files", dest: "caldav" }
     - { src: "authdns/files", dest: "authdns-primary" }
     - { src: "mqtt/files", dest: "mqtt" }
+    - { src: "codeberg-runner/files", dest: "codeberg_runner_bsd" }
   # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
   # (configuration.yaml) is rendered by the zigbee2mqtt role from a Jinja template,
   # not CP'd by its Bastillefile — see that role and the Bastillefile's comments.
-  tags: [authdns]
+  tags: [authdns, codeberg-runner-bsd]

@@ -35,6 +35,9 @@ authdns_jail_ip: "172.16.3.12"
 # stateless, so each host talks to its own local copy and there's no failover to
 # coordinate. See jails/redis/README.md.
 redis_jail_ip: "172.16.3.18"
+# FreeBSD-native Forgejo Actions runner — outbound-only (long-polls Codeberg for jobs),
+# same "both hosts, no failover needed" shape as redis. See jails/codeberg-runner/README.md.
+codeberg_runner_bsd_jail_ip: "172.16.3.19"
 
 # IPv6 siblings (ipv6_prefix lives in group_vars). midgard keeps the original flat
 # ::<last-octet> form; asgard uses ::2:<last-octet> to mirror its .2 IPv4 slice.

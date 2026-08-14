@@ -1,0 +1,62 @@
+# Confirmed against bastille 1.4.4's template.sh (same pattern as every other jail's
+# Bastillefile in this repo): relative `CP` source paths resolve as
+# `${bastille_template}/${args}` — i.e. relative to this Bastillefile's own directory
+# on the host (/usr/local/etc/bastille-templates/codeberg-runner-bsd), not one level up.
+#
+# This is the FreeBSD-native counterpart to the k8s `codeberg-runner` (Helm chart under
+# ../../codeberg-runner/helm/, deployed via host-config/ansible on the k3s cluster): that
+# one runs the forgejo-runner container image with docker-in-docker, registered with the
+# label set Docker/Linux workflows expect. This jail runs the FreeBSD `forgejo-runner`
+# **port** directly on bare metal (no jail-in-jail docker), registered under a distinct
+# `bsd:host` label so a workflow can specifically ask for a real FreeBSD build
+# environment — e.g. building the patched NSD in jails/authdns/README.md's "Custom NSD
+# build" section, which needs FreeBSD's own toolchain (autoconf/ports-style configure
+# flags), not a Linux container.
+#
+# "host" execution mode (the `:host` suffix on the registered label, set at register
+# time — see the codeberg-runner-bsd role's own comment) means act_runner runs job
+# steps directly in this jail via `sh`/`bash`, with no per-job container at all. That
+# has one real consequence for any workflow targeting `runs-on: bsd`: it must NOT use
+# `uses: actions/*`-style JS actions (actions/checkout, actions/setup-*, ...) — those
+# require a Node.js runtime that GitHub/Forgejo's hosted runners auto-provision inside
+# the job container, which host mode has no container to provide, and there is no
+# official FreeBSD Node.js build for act_runner to fetch instead. Use plain `run:` shell
+# steps (a raw `git clone`, `pkg install`, etc.) instead — see the README for the actual
+# pattern.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with every other jail's Bastillefile.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+# git: every workflow step that needs a repo does a plain `git clone`/`git fetch`
+# (see the host-mode/no-JS-actions note above) instead of actions/checkout.
+# bash: Actions' implicit default `shell:` (when a `run:` step doesn't set one) is
+# bash, matching GitHub/Forgejo's own hosted runners — FreeBSD base has no bash, so
+# without this every step that doesn't explicitly say `shell: sh` fails immediately.
+# The package is named forgejo-act_runner (PKGNAMEPREFIX=forgejo- + PORTNAME=act_runner
+# in the port's Makefile), not "forgejo-runner" — confirmed via `pkg search forgejo`,
+# which also lists an unrelated `forgejo`/`forgejo-lts` (the Forgejo *server* itself,
+# not the Actions runner) that's easy to grab by mistake.
+#
+# opendoas, not "doas" bare and not FreeBSD base: unlike OpenBSD, FreeBSD never
+# imported doas into base — confirmed the hard way (`jexec: execvp: doas: No such
+# file or directory`) after assuming otherwise. `pkg search doas` lists two
+# candidates; opendoas is the actively-maintained portable fork (the plain `doas`
+# port has seen no upstream activity in years).
+PKG forgejo-act_runner git bash opendoas
+SYSRC act_runner_enable=YES
+# Static config, no per-host templating needed (no secrets, no host-specific values —
+# the registration token only ever appears as a one-time CLI argument to `act_runner
+# register`, handled by the codeberg-runner-bsd Ansible role, never written to disk in
+# this file). See files/act_runner.conf's own header for what's set and why.
+CP files/act_runner.conf /usr/local/etc/act_runner.conf
+
+# The port's rc.d script drops privileges to an unprivileged `act_runner` user, baked
+# into the pre-built package at poudriere time (there's no rcvar to override it — unlike
+# every other rc.d script in this repo). Job steps therefore also run as that
+# unprivileged user, not root, so a workflow step can't `pkg install` its own build
+# dependencies on its own. Rather than override the rc script or run the whole daemon
+# as root (this jail runs untrusted-by-comparison, repeatedly-triggered CI job content,
+# unlike e.g. AdGuard Home's own "jail is the boundary" root justification), grant
+# exactly one narrow, passwordless doas rule: `pkg` as root, nothing else. A workflow
+# step that needs a package prefixes the command with `doas` — see README.md.
+CP files/doas.conf /usr/local/etc/doas.conf

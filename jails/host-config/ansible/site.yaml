@@ -136,6 +136,16 @@
     - authdns
     - authdns-pf-redirect
 
+- name: Deploy FreeBSD-native Forgejo Actions runner (both hosts, one runner each —
+    see jails/codeberg-runner/README.md; this is the bare-metal counterpart to the
+    k8s codeberg-runner Helm deployment, for jobs that need a real FreeBSD build
+    environment rather than a Linux container)
+  hosts: codeberg_runner_bsd_hosts
+  become: true
+  tags: [codeberg-runner-bsd]
+  roles:
+    - codeberg-runner-bsd
+
 # Tailscale subnet routers — host-level like `alerting` below, and for a stronger reason:
 # a tun interface cannot be created inside a shared-IP jail or an ocijail container at
 # all. Targets freebsd_hosts rather than a tailscale_hosts group on purpose — a new

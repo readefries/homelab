@@ -130,6 +130,7 @@ jails/
   mqtt/                    # Mosquitto broker for IoT/ESP32 devices + zigbee2mqtt
   zigbee2mqtt/             # bridges the ConBee II Zigbee coordinator to mqtt
   redis/                   # Immich's job queue, both hosts (stateless, one copy each)
+  codeberg-runner/         # FreeBSD-native Forgejo Actions runner, both hosts (bsd:host label)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail
   alerting/                # host-level ntfy.sh alerting (not a jail — see its README)
   tailscale/               # host-level subnet routers (not a jail — see its README)

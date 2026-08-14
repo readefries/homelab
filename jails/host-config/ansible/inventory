@@ -54,6 +54,13 @@ asgard
 midgard
 asgard
 
+# FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
+# jails/codeberg-runner/README.md. One per host, both register under the same `bsd`
+# label; no failover story needed, it's stateless CI compute.
+[codeberg_runner_bsd_hosts]
+midgard
+asgard
+
 # Redis is Immich's job queue and nothing else uses it. On both hosts because it is
 # stateless (the queue is entirely re-derivable) — whichever host is running the Immich
 # stack talks to its own local copy, so there is no failover to coordinate and no state
