@@ -27,6 +27,20 @@
 # Bastillefiles.
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG nsd
+# TEMPORARY quick test of a patched NSD (readefries/nsd, branch
+# copilot/silent-drop-nsd-responses: silently drop queries for non-authoritative
+# zones instead of replying REFUSED, per an ISP requirement) — see
+# authdns/README.md's "Custom NSD build (temporary)" section. Builds from source
+# and overwrites the binaries the `nsd` pkg above just installed, in place, so the
+# pkg's nsd user/group, rc.d script, and directory layout (which nsd.conf.j2 and
+# `service nsd ...` all depend on) are untouched. Configure flags mirror FreeBSD's
+# dns/nsd port defaults (OPTIONS_DEFAULT minus DNSTAP/MUNIN_PLUGIN, which pull in
+# extra deps this jail doesn't otherwise need) — --enable-ratelimit in particular
+# is required, not cosmetic: nsd.conf.j2 sets rrl-* options that a build without
+# RRL support would reject at startup. To be replaced by a real CI-built package
+# once the patch is proven out (see README).
+PKG git autoconf automake libtool flex bison
+CMD cd /tmp && git clone --branch copilot/silent-drop-nsd-responses --depth 1 --recurse-submodules https://github.com/readefries/nsd.git nsd-build && cd nsd-build && autoreconf -fi && ./configure --with-configdir=/usr/local/etc/nsd --with-user=nsd --with-libevent=/usr/local --with-ssl=/usr --enable-bind8-stats --enable-largefile --enable-minimal-responses --enable-nsec3 --enable-radix-tree --enable-ratelimit --enable-zone-stats && make && make install && cd / && rm -rf /tmp/nsd-build
 # ldns-utils (ldns-keygen/ldns-signzone/ldns-key2ds) for DNSSEC signing — NSD itself
 # doesn't sign zones, it only serves whatever's already in the zonefile. See
 # authdns/README.md's "DNSSEC" section for the full signing workflow.

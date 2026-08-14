@@ -148,6 +148,38 @@ part of onboarding, but does **not** touch the registrar or configure a
 secondary provider; that's still a manual step once the zone is verified live,
 and the script prints the DS record as a reminder.
 
+## Custom NSD build (temporary)
+
+The ISP terminating this jail's public-facing port 53 requires that queries for
+zones we're not authoritative for be silently dropped instead of answered with
+REFUSED. Stock NSD doesn't have that option, so both `bastille-primary/Bastillefile`
+and `bastille-secondary/Bastillefile` currently build NSD from source — from
+[readefries/nsd](https://github.com/readefries/nsd), branch
+`copilot/silent-drop-nsd-responses` — right after `PKG nsd` installs the stock
+package, and `make install` overwrites the pkg's binaries in place. Everything else
+the `nsd` package sets up (the `nsd` user/group, the rc.d script, `/usr/local/etc/nsd/`)
+is left alone, so `nsd.conf.j2` and `service nsd ...` need no changes.
+
+This is a **quick-and-dirty way to test the patch**, not the long-term approach:
+
+- It rebuilds NSD from source on every `bastille template` run (a few minutes per
+  jail), pulling directly from a git branch rather than a released/reviewed
+  version.
+- Nothing polls upstream NSD releases — if `NLnetLabs/nsd` cuts a new release,
+  this branch (and this Bastillefile) won't know until someone rebases it by hand.
+- Configure flags mirror FreeBSD's `dns/nsd` port `OPTIONS_DEFAULT` (minus
+  `DNSTAP`/`MUNIN_PLUGIN`, which pull in dependencies this jail doesn't otherwise
+  need) — in particular `--enable-ratelimit`, since `nsd.conf.j2`'s `rrl-*` options
+  would make NSD refuse to start without it.
+
+**Planned follow-up**: once the patch is confirmed to do what the ISP wants, replace
+this with a scheduled Forgejo Actions workflow — polling `NLnetLabs/nsd` releases,
+rebasing the patch on top, and building — running on a native FreeBSD Forgejo
+runner (the existing `codeberg-runner` is a Linux/docker runner and can't produce a
+FreeBSD binary), publishing to a small local pkg repo so the Bastillefiles go back
+to a plain `PKG nsd`-style install pinned at an internal repo instead of building
+from source at provision time.
+
 ## Adding a new zone (manual)
 
 1. Add SOA + NS records (and a sane `$TTL`, e.g. `300` — several exported zonefiles

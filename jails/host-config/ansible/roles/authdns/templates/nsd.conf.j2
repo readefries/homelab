@@ -45,6 +45,13 @@ server:
 	logfile: "/var/log/nsd.log"
 	hide-version: yes
 
+	# ISP requirement: silently drop queries for zones this server isn't
+	# authoritative for, instead of NSD's normal REFUSED reply. Stock NSD has no
+	# such option — this only takes effect on the patched build from
+	# readefries/nsd (branch copilot/silent-drop-nsd-responses); see
+	# authdns/README.md's "Custom NSD build (temporary)" section.
+	drop-unauthoritative: yes
+
 	# Response Rate Limiting: since some zones now get real public NS records
 	# (see authdns_zones's own comment in group_vars — readefries.nl's NS records
 	# point at ns.xs4some.nl directly, not just at a hidden-master-only secondary),

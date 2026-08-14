@@ -369,6 +369,14 @@
     - { src: "redis/bastille", dest: "redis" }
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
     - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
+  # Same reason as the "Sync per-jail files directories" task's tag below: authdns/
+  # scripts/add-zone.sh and update-zone.sh only run `ansible-playbook --tags authdns`,
+  # never `--tags bootstrap`. Without this tag, editing bastille-primary/Bastillefile
+  # or bastille-secondary/Bastillefile and running one of those scripts (or any
+  # `--tags authdns` run) silently re-templates the jail from whatever stale
+  # Bastillefile is already on the host — confirmed live: a Bastillefile edit sat
+  # uncommitted-to-host through a full `--tags authdns` run with no error anywhere.
+  tags: [authdns]
 
 # Bastille resolves a Bastillefile's relative `CP` source paths against the
 # Bastillefile's own directory (confirmed against bastille 1.4.4's template.sh),
