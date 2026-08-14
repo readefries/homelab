@@ -1,0 +1,191 @@
+name: 'Build patched NSD package'
+
+# Our ISP requires unserved zones' queries be dropped instead of answered REFUSED;
+# stock NSD has no such option. This polls NLnetLabs/nsd's own releases (deliberately
+# NOT their master branch -- we only ever want to patch an actual tagged release),
+# applies the drop-unauthoritative patch (readefries/nsd@91ef00a, cherry-picked onto
+# every new release rather than tracked as a moving branch, so a future upstream
+# change to the same files can only ever conflict against one fixed, known-good
+# commit) and builds it into a real FreeBSD package, versioned as
+# "<upstream-version>_<patch revision>". Bump PATCH_REVISION below (not the version
+# scheme itself) if the patch or build flags change without a new upstream release.
+#
+# Publishes to Codeberg's own generic package registry (this account already has one,
+# reused rather than standing up a dedicated pkg repo for a single package -- see
+# jails/authdns/README.md's "Custom NSD build" section) instead of pushing anything to
+# the authdns jails directly from here. Consuming that from the jail side is a
+# separate, not-yet-wired-up step.
+#
+# Runs on the FreeBSD-native `bsd` runner (jails/codeberg-runner/README.md) -- this
+# needs FreeBSD's own toolchain and package tooling (pkg create), not something a
+# Linux container can produce.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+env:
+  PKG_OWNER: readefries
+  PKG_NAME: nsd-freebsd
+  PATCH_REPO: readefries/nsd
+  PATCH_COMMIT: 91ef00a47d732c9673ea38214b748897d666b335
+  PATCH_REVISION: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  build-nsd-package:
+    runs-on: bsd
+
+    steps:
+      # Deliberately NLnetLabs/nsd's *releases* API, not a branch/commit -- we only
+      # ever want to patch an actual tagged release, never a moving master.
+      - name: Determine latest upstream NSD release
+        id: upstream
+        run: |
+          set -e
+          tag=$(curl -fsSL https://api.github.com/repos/NLnetLabs/nsd/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d '"' -f4)
+          # Release tags look like NSD_4_15_0_REL -> 4.15.0
+          version=$(echo "$tag" | sed -E 's/^NSD_//; s/_REL$//; s/_/./g')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream release: $tag ($version)"
+
+      # Gate on the actual published artifact, not a separate state file -- the
+      # registry is the one place that can't drift out of sync with itself. A no-op
+      # day (the common case) skips every remaining step.
+      - name: Check whether this version is already published
+        id: check
+        run: |
+          pkg_version="${{ steps.upstream.outputs.version }}_${PATCH_REVISION}"
+          file="${PKG_NAME}-${pkg_version}.pkg"
+          url="https://codeberg.org/api/packages/${PKG_OWNER}/generic/${PKG_NAME}/${pkg_version}/${file}"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -u "${{ secrets.PRIVATE_REGISTRY_USERNAME }}:${{ secrets.PRIVATE_REGISTRY_PASSWORD }}" "$url")
+          echo "pkg_version=$pkg_version" >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "200" ]; then
+            echo "Already published: $file"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not yet published (HTTP $code) -- building $file"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # git (for the patch step's --exclude support) + the base build toolchain.
+      # Release tarballs already bundle a generated ./configure and the simdzone
+      # submodule's sources -- confirmed against nsd-4.15.0.tar.gz -- so no
+      # autoconf/automake/libtool/bison/flex needed, unlike building straight from a
+      # git clone (see jails/authdns/README.md's "Custom NSD build" section, which
+      # does need them for exactly that reason).
+      - name: Install build toolchain
+        if: steps.check.outputs.exists == 'false'
+        run: doas pkg install -y git libevent
+
+      - name: Download and extract the release tarball
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -e
+          rm -rf /tmp/nsd-build && mkdir -p /tmp/nsd-build
+          cd /tmp/nsd-build
+          curl -fsSL "https://www.nlnetlabs.nl/downloads/nsd/nsd-${{ steps.upstream.outputs.version }}.tar.gz" -o nsd.tar.gz
+          tar -xzf nsd.tar.gz
+
+      # Fetch just the one commit's diff, not the fork's history -- the fork's own
+      # branch this originated from has since moved/been squashed away; the commit
+      # hash is the durable reference. --exclude the tpkg/ test-fixture hunks: the
+      # release tarball doesn't ship NSD's own test suite, so those paths don't exist
+      # here and would make the whole patch fail to apply otherwise (confirmed: this
+      # is the actual failure mode when they're not excluded).
+      #
+      # Fails loudly and stops the whole job on conflict (git apply's own exit code)
+      # rather than silently shipping a stale/unpatched build -- a future upstream
+      # release touching the same lines needs a human to rebase this patch, not a
+      # silent skip.
+      - name: Apply the drop-unauthoritative patch
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -e
+          cd "/tmp/nsd-build/nsd-${{ steps.upstream.outputs.version }}"
+          curl -fsSL "https://github.com/${PATCH_REPO}/commit/${PATCH_COMMIT}.patch" -o /tmp/nsd-build/patch.diff
+          git apply --exclude='tpkg/*' /tmp/nsd-build/patch.diff
+
+      # Configure flags mirror FreeBSD's own dns/nsd port OPTIONS_DEFAULT (minus
+      # DNSTAP and MUNIN_PLUGIN, which pull in extra deps this build doesn't need) --
+      # --enable-ratelimit in particular is required, not cosmetic: authdns's
+      # nsd.conf sets rrl-* options that a build without RRL support would refuse to
+      # start with. --disable-dnstap must be explicit: dnstap defaults ON in NSD's
+      # own configure (it's opt-out, not opt-in) and otherwise fails outright looking
+      # for protoc, which isn't installed here.
+      - name: Configure and build
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -e
+          cd "/tmp/nsd-build/nsd-${{ steps.upstream.outputs.version }}"
+          ./configure \
+            --with-configdir=/usr/local/etc/nsd \
+            --with-user=nsd \
+            --with-libevent=/usr/local \
+            --with-ssl=/usr \
+            --disable-dnstap \
+            --enable-bind8-stats \
+            --enable-largefile \
+            --enable-minimal-responses \
+            --enable-nsec3 \
+            --enable-radix-tree \
+            --enable-ratelimit \
+            --enable-zone-stats
+          make
+
+      # `pkg create -m` needs an explicit plist or it packages metadata only (no
+      # actual files) -- confirmed the hard way building this. libevent's version is
+      # queried rather than hardcoded so the manifest dependency always matches
+      # whatever's actually installed on the runner.
+      - name: Stage install and create the package
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -e
+          src="/tmp/nsd-build/nsd-${{ steps.upstream.outputs.version }}"
+          stage="/tmp/nsd-build/stage"
+          rm -rf "$stage" && mkdir -p "$stage"
+          cd "$src"
+          make install "DESTDIR=$stage"
+
+          manifest=/tmp/nsd-build/manifest
+          mkdir -p "$manifest"
+          libevent_version=$(pkg query '%v' libevent)
+          pkg_version="${{ steps.check.outputs.pkg_version }}"
+          cat > "$manifest/+MANIFEST" <<EOF
+          name: ${PKG_NAME}
+          version: "${pkg_version}"
+          origin: dns/nsd
+          comment: "Patched NSD (drop-unauthoritative) for xs4some.nl authdns"
+          desc: "NSD built from NLnetLabs/nsd ${{ steps.upstream.outputs.tag }} with ${PATCH_REPO}@${PATCH_COMMIT} (drop-unauthoritative) applied. Built by .forgejo/workflows/build-nsd-package.yaml."
+          maintainer: readefries@xs4some.nl
+          www: "https://github.com/readefries/nsd"
+          prefix: /usr/local
+          deps: {
+            libevent: {origin: "devel/libevent", version: "${libevent_version}"}
+          }
+          EOF
+
+          find "$stage" -type f | sed "s|^$stage||" > "$manifest/plist"
+          out=/tmp/nsd-build/out
+          mkdir -p "$out"
+          pkg create -m "$manifest" -p "$manifest/plist" -r "$stage" -o "$out"
+
+      - name: Publish to Codeberg's package registry
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -e
+          pkg_version="${{ steps.check.outputs.pkg_version }}"
+          file="${{ steps.check.outputs.file }}"
+          curl -fsSL -u "${{ secrets.PRIVATE_REGISTRY_USERNAME }}:${{ secrets.PRIVATE_REGISTRY_PASSWORD }}" \
+            --upload-file "/tmp/nsd-build/out/${file}" \
+            "https://codeberg.org/api/packages/${PKG_OWNER}/generic/${PKG_NAME}/${pkg_version}/${file}"
+          echo "Published ${file}"
+
+      - name: Clean up build directory
+        if: always()
+        run: rm -rf /tmp/nsd-build

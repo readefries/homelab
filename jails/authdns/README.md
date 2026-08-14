@@ -172,13 +172,19 @@ This is a **quick-and-dirty way to test the patch**, not the long-term approach:
   need) — in particular `--enable-ratelimit`, since `nsd.conf.j2`'s `rrl-*` options
   would make NSD refuse to start without it.
 
-**Planned follow-up**: once the patch is confirmed to do what the ISP wants, replace
-this with a scheduled Forgejo Actions workflow — polling `NLnetLabs/nsd` releases,
-rebasing the patch on top, and building — running on a native FreeBSD Forgejo
-runner (the existing `codeberg-runner` is a Linux/docker runner and can't produce a
-FreeBSD binary), publishing to a small local pkg repo so the Bastillefiles go back
-to a plain `PKG nsd`-style install pinned at an internal repo instead of building
-from source at provision time.
+**Follow-up status**: `.forgejo/workflows/build-nsd-package.yaml` (repo root) now
+polls `NLnetLabs/nsd`'s releases (never master), applies the patch — as a fixed
+commit (`readefries/nsd@91ef00a`), not a moving branch, so a future upstream release
+touching the same lines fails the build loudly instead of silently drifting — and
+builds a real FreeBSD package on the `codeberg-runner-bsd` runner
+(`../codeberg-runner/README.md`), publishing it to Codeberg's own generic package
+registry (`nsd-freebsd`, owner `readefries`) rather than standing up a dedicated pkg
+repo for one package.
+
+**Still open**: nothing on the consuming side yet. These Bastillefiles still build
+from source at provision time (above) — switching them to fetch the published
+package instead (and how the two already-running jails pick up a new version
+without a full jail rebuild) is a separate, not-yet-designed step.
 
 ## Adding a new zone (manual)
 
