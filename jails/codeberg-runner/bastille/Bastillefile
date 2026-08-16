@@ -42,7 +42,7 @@ CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled:
 # file or directory`) after assuming otherwise. `pkg search doas` lists two
 # candidates; opendoas is the actively-maintained portable fork (the plain `doas`
 # port has seen no upstream activity in years).
-PKG forgejo-act_runner git bash opendoas
+PKG forgejo-act_runner git bash opendoas node26 npm-node26 wget gohugo
 SYSRC act_runner_enable=YES
 # Static config, no per-host templating needed (no secrets, no host-specific values —
 # the registration token only ever appears as a one-time CLI argument to `act_runner
