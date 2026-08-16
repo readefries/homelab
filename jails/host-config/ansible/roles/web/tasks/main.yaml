@@ -25,26 +25,16 @@
   ansible.builtin.command: bastille start web
   changed_when: true
 
-# Site content build. Kept separate from the Bastillefile so content can be rebuilt
-# without re-provisioning the jail — this is the INTERIM update mechanism until the
-# Forgejo runner jails can build+push on commit (see jails/web/README.md). Builds
-# in-jail with the same `hugo --gc --minify` the source repo's own .forgejo CI uses;
-# the theme is a git submodule, so the clone/fetch must pull submodules or the SCSS
-# build fails.
-- name: Clone or update the Hugo site source in the web jail
+- name: Install website from latest forgejo release
   ansible.builtin.command: >
     bastille cmd web sh -c
-    'if [ -d /root/site-src/.git ]; then
-       git -C /root/site-src fetch --depth 1 origin {{ web_site_git_tag }} &&
-       git -C /root/site-src reset --hard FETCH_HEAD &&
-       git -C /root/site-src submodule update --init --recursive --depth 1;
-     else
-       git clone --depth 1 --branch {{ web_site_git_tag }} --recurse-submodules {{ web_site_git_repo }} /root/site-src;
-     fi'
-  changed_when: true
-
-- name: Build the Hugo site into Caddy's web root
-  ansible.builtin.command: >
-    bastille cmd web sh -c
-    'cd /root/site-src && hugo --gc --minify --destination /usr/local/www/site'
+      'set -eu
+      latest=$(curl -fsSL "https://codeberg.org/api/v1/packages/readefries?type=generic" \
+        | jq -r "[.[] | select(.name==\"readefries-web\")] | sort_by(.created_at) | last | .version // empty")
+      [ -n "${latest}" ]
+      tarball="/tmp/public-${latest}.tar.gz"
+      curl -fsSL -o "${tarball}" "https://codeberg.org/api/packages/readefries/generic/readefries-web/${latest}/public-${latest}.tar.gz"
+      find /usr/local/www/site -mindepth 1 -delete
+      tar -C /usr/local/www/site -xzf "${tarball}"
+      rm -f "${tarball}"'
   changed_when: true

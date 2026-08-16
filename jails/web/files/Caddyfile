@@ -32,7 +32,7 @@
 			header_regexp Host (?i)^(de\.)?readefries\.nl$
 			not path /fy/*
 			not path /css/* /js/* /fonts/* /images/* /img/* /static/* /assets/*
-			not path /favicon.ico /robots.txt /sitemap.xml /avatar.jpg
+			not path /favicon.ico /robots.txt /sitemap.xml /avatar.jpg /gravatar.png
 		}
 		rewrite @fy /fy{path}
 
