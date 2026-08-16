@@ -6,7 +6,7 @@ $TTL 300
 ; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
 ; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
 ; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
-@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026080901 7200 1800 1209600 3600
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026081401 7200 1800 1209600 3600
 
 ; NS RECORDS
 ; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
@@ -53,3 +53,7 @@ www                                 IN CNAME @
                                              )
 @                                   IN TXT   "v=spf1 +a include:soverin.net -all"
 _github-pages-challenge-readefries  IN TXT   "7569159843779f3afc8fc8c12ea33f"
+; BIMI (self-asserted, no VMC) — logo served by ingress, see
+; host-config/ansible/roles/ingress/templates/bimi-logo.svg and Caddyfile.j2's
+; /.well-known/bimi/logo.svg handle.
+default._bimi                       IN TXT   "v=BIMI1; l=https://readefries.nl/.well-known/bimi/logo.svg;"

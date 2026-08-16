@@ -1,5 +1,5 @@
 $ORIGIN xs4some.nl.
-@	3600	IN	SOA	ns.xs4some.nl. hostmaster.xs4some.nl. 2026072401 7200 1800 1209600 3600
+@	3600	IN	SOA	ns.xs4some.nl. hostmaster.xs4some.nl. 2026081401 7200 1800 1209600 3600
 mnemonic	300	IN	A	86.83.157.220
 @	300	IN	CAA	0 issue "letsencrypt.org"
 ha	300	IN	CNAME	mnemonic.xs4some.nl.
@@ -47,6 +47,7 @@ _smtp._tls	300	IN	TXT	"3m6IqAgesdWkMPTfo2cktEFFDspDXuctI1_wt6BlIpsVARSNJ4s0h-Sky
 _smtp._tls	300	IN	TXT	"v=TLSRPTv1; rua=mailto:1eea7617@reports.mailshield.app"
 mta-sts	300	IN	CNAME	mnemonic.xs4some.nl.
 _mta-sts	300	IN	TXT	"v=STSv1; id=_ySrLh5V"
+default._bimi	300	IN	TXT	"v=BIMI1; l=https://xs4some.nl/.well-known/bimi/logo.svg;"
 mnemonic	300	IN	AAAA	2a02:a457:f2c0:0::5
 dns	300	IN	AAAA	2a02:a457:f2c0::6
 dns	300	IN	A	86.83.157.220

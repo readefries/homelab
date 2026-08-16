@@ -17,7 +17,32 @@
 # Static site (bilingual). All these hostnames hit the same web jail; it does the
 # (de.)readefries.nl -> /fy routing itself off the Host header.
 xs4some.nl, www.xs4some.nl, readefries.nl, www.readefries.nl, de.readefries.nl {
-	reverse_proxy {{ web_jail_ip }}:80
+	# add security.txt
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<SECURITYTXT
+Contact: mailto:readefries+security@xs4some.nl
+Expires: 2087-08-13T13:52:26Z
+SECURITYTXT 200
+	}
+	# BIMI logo — referenced by the default._bimi TXT records in both
+	# authdns/files/zones/xs4some.nl.zone and readefries.nl.zone (self-asserted, no
+	# VMC). SVG Tiny 1.2 Portable/Secure profile (baseProfile="tiny-ps") per the BIMI
+	# spec — no scripts, no external references, square viewBox. Included from
+	# bimi-logo.svg (this role's templates/ dir) via Jinja's include directive below,
+	# rather than CP'd as a static file: ingress has no files/ sync entry in
+	# bastille-install at all today (it's purely Caddyfile-templated), and one small
+	# logo isn't reason enough to add one.
+	handle /.well-known/bimi/logo.svg {
+		header Content-Type "image/svg+xml"
+		respond <<BIMISVG
+{% include 'bimi-logo.svg' %}
+
+BIMISVG 200
+	}
+	handle {
+		reverse_proxy {{ web_jail_ip }}:80
+	}
 }
 
 # Vaultwarden — plain HTTP on the jail's internal 8080 (runs as unprivileged www).
@@ -113,7 +138,7 @@ byld.readefries.nl, photos.xs4some.nl {
 # https://datatracker.ietf.org/doc/html/rfc8461 — sending servers report failures
 # without enforcing yet; bump to "enforce" once that's been observed clean for a
 # while. Only /.well-known/mta-sts.txt is served; everything else 404s.
-mta-sts.xs4some.nl {
+mta-sts.xs4some.nl, mta-sts.readefries.nl {
 	handle /.well-known/mta-sts.txt {
 		header Content-Type "text/plain; charset=utf-8"
 		respond <<MTASTSPOLICY
@@ -125,5 +150,16 @@ MTASTSPOLICY 200
 	}
 	handle {
 		respond "Not Found" 404
+	}
+}
+
+# Expose zigbee2mqtt over lan
+zigbee.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy {{ zigbee2mqtt_jail_ip }}:8080
+	}
+	handle {
+		respond "Forbidden" 403
 	}
 }
