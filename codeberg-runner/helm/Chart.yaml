@@ -1,6 +1,0 @@
-apiVersion: v2
-name: codeberg-runner
-description: Helm chart for the codeberg runner workload
-type: application
-version: 0.1.0
-appVersion: "12"

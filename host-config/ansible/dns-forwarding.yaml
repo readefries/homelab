@@ -1,7 +1,0 @@
----
-- name: Setup DNS forwarder services
-  hosts: midgard
-  become: yes
-  roles:
-    - dns-forward-ipv6-tcp
-    - dns-forward-ipv6-udp

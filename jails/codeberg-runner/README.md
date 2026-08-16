@@ -1,20 +1,15 @@
 # FreeBSD-native Forgejo Actions runner
 
-Bare-metal counterpart to the k8s `codeberg-runner` (`../../codeberg-runner/helm/`,
-deployed via the k3s-side `host-config/ansible`): that one runs the `forgejo-runner`
-container image with docker-in-docker on the cluster, registered under whatever
-labels a normal Linux/docker Actions workflow expects. This jail runs the FreeBSD
-`forgejo-runner` **port** (`act_runner`) directly, one per host (`midgard`,
-`asgard`), registered under a distinct `bsd` label — for workflows that need a real
-FreeBSD build environment, not a Linux container. First use case: building the
-patched NSD in `../authdns/README.md`'s "Custom NSD build (temporary)" section,
-which needs FreeBSD's own toolchain and `./configure` flags, not something a docker
-container running Linux can produce.
+Runs the FreeBSD `forgejo-runner` **port** (`act_runner`) directly, one jail per host
+(`midgard`, `asgard`), registered under a `bsd` label — for workflows that need a
+real FreeBSD build environment. First use case: building the patched NSD in
+`../authdns/README.md`'s "Custom NSD build (temporary)" section, which needs
+FreeBSD's own toolchain and `./configure` flags.
 
-Both jails register to the same Codeberg account as the k8s runner, reusing its
-vaulted `codeberg_runner_token` (copied — not re-derived — into this tree's
-`group_vars/all/vault.yaml`; both `ansible.cfg`s share the same
-`vault_password_file`, so the ciphertext is portable as-is).
+Both jails register to the same Codeberg account, reusing the vaulted
+`codeberg_runner_token` (copied into this tree's `group_vars/all/vault.yaml`; both
+`ansible.cfg`s share the same `vault_password_file`, so the ciphertext is portable
+as-is).
 
 ## Targeting this runner from a workflow
 
@@ -36,12 +31,10 @@ consequence every workflow targeting `runs-on: bsd` must respect:
 
 **Do not use `uses: actions/*`-style JS actions** — `actions/checkout`,
 `actions/setup-*`, `actions/cache`, etc. Those actions declare `using: node20` (or
-similar) in their `action.yml` and need a Node.js runtime to execute; GitHub/
-Forgejo's hosted runners (and the k8s docker-based runner here) get that for free
-from the job container image or an auto-downloaded tool-cache binary, and there is
-no official FreeBSD build of Node in that tool cache for `act_runner` to fetch
-instead. A workflow step that uses a JS action here will fail trying to launch a
-runtime that doesn't exist.
+similar) in their `action.yml` and need a Node.js runtime to execute; Forgejo's
+hosted Linux runners get that from the job container image, but there is no official
+FreeBSD Node.js build in `act_runner`'s tool cache, so a workflow step that uses a JS
+action here will fail trying to launch a runtime that doesn't exist.
 
 Use plain `run:` shell steps instead — everything this runner needs to do (clone a
 repo, install packages, build something) is a shell command anyway:

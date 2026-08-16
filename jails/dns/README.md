@@ -1,28 +1,18 @@
-# DNS (FreeBSD jail draft)
+# DNS (FreeBSD jail)
 
-Draft mirror of the existing [`dns/`](../../dns) setup, running as a Bastille jail on
-**both** `midgard` and `asgard` (active/passive, like [`ingress`](../ingress)) instead
-of a k3s pod. Uses **AdGuard Home** instead of Technitium for the
-filtering frontend: Technitium is built on .NET, which isn't officially supported on
-FreeBSD (community-maintained port, historically unstable for long-running server
-processes) — AdGuard Home is a Go binary with official FreeBSD builds and covers the
-same job (blocklists, DoH/DoT, web UI).
+Bastille jail running on **both** `midgard` and `asgard` (active/passive, like
+[`ingress`](../ingress)). Uses **AdGuard Home** for the filtering frontend — a Go
+binary with official FreeBSD builds covering blocklists, DoH/DoT, and a web UI.
 
 ## Components
 
 - **Jail**: `dns`, FreeBSD `{{ freebsd_release }}` thin jail
 - **Filtering frontend**: AdGuard Home (`bastille/Bastillefile`)
 - **Resolver**: Unbound, as upstream for AdGuard Home (`bastille/Bastillefile`)
-- **Config**: real now, not placeholders — [`files/unbound.conf`](files/unbound.conf)
-  is ported from
-  [`dns/helm/unbound/templates/configmap.yaml`](../../dns/helm/unbound/templates/configmap.yaml)
-  (see its header comment for the two things that changed: local-only
-  interface/port since AdGuard Home now owns port 53, and the FreeBSD CA bundle
-  path). [`files/AdGuardHome.yaml`](files/AdGuardHome.yaml) has no k3s equivalent to
-  port, so it's freshly authored — same single blocklist as
-  [`dns/technitium/*-values.yaml`](../../dns/technitium), everything else left for
-  AdGuard Home's own defaults / first-run setup wizard (no admin password committed
-  here on purpose)
+- **Config**: [`files/unbound.conf`](files/unbound.conf) (see its header for the two
+  key settings: local-only interface/port since AdGuard Home owns port 53, and the
+  FreeBSD CA bundle path). [`files/AdGuardHome.yaml`](files/AdGuardHome.yaml) is a
+  complete schema-v34 config; no admin password committed on purpose.
 - **DoH exposure**: reverse-proxied through the [`ingress`](../ingress) front-door jail
   like everything else — DoH is just HTTPS to a `/dns-query` endpoint, so AdGuard Home
   runs its DoH listener on plain HTTP behind `ingress` (set AdGuard Home's "behind

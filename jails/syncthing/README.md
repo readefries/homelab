@@ -1,7 +1,6 @@
 # Syncthing (FreeBSD jail)
 
-Mirror of [`syncthing/`](../../syncthing) (the k3s deployment), running as a Bastille
-jail at `172.16.3.13`. Syncthing listens on plain HTTP inside the jail — TLS
+Bastille jail at `172.16.3.13`. Syncthing listens on plain HTTP inside the jail — TLS
 terminates once, centrally, at the [`ingress`](../ingress) front-door jail, which
 reverse-proxies to this jail's GUI. Stateful and pinned to a single host (holds the
 real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deployed on
@@ -13,10 +12,8 @@ real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deploye
   it directly (`syncthing`, currently 2.1.2). No build-from-source.
 - **Runs as** the port's unprivileged `syncthing` user. GUI on **8384** (not proxied
   to the internet unauthenticated — see Ingress below), P2P sync on **22000** tcp/udp,
-  discovery on **21027** udp — both bound directly on this jail's LAN IP (unlike the
-  k3s deployment, where those ports were only reachable via a `ClusterIP` Service, so
-  effectively unreachable from anywhere; the jail incidentally makes them
-  LAN-reachable, which is fine — no extra pf/CARP work needed for that).
+  discovery on **21027** udp — both bound directly on this jail's LAN IP, making them
+  LAN-reachable (no extra pf/CARP work needed).
 - **Config**: `/usr/local/etc/syncthing` (cert, GUI API key, device ID, database) —
   generated non-interactively once by the `syncthing` Ansible role via
   `syncthing generate` (GUI user/password from the vault), then patched to bind the
@@ -24,24 +21,15 @@ real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deploye
 - **Data**: `/usr/local/syncthing-data` — `Documents` (and any other folders added via
   the GUI) plus `.filen-cli-state` (the Filen mirror's persistent sync-state dir, kept
   alongside but excluded from what actually gets synced). Folders are added under here
-  via the GUI after first deploy — **not** migrated from the k3s deployment; started
-  fresh by design (no paired devices/folders carried over).
+  via the GUI after first deploy — started fresh (no prior device pairings carried
+  over).
 
-## Scope decision (this migration)
+## Design
 
-The k3s deployment ran two pieces: a `syncthing` Deployment (plain Syncthing daemon)
-and a separate `filen-sync` CronJob using `@filen/cli` (`filen sync`) to mirror
-Syncthing's data to Filen every 15 min. That CronJob's `filen-cli` state directory was
-an ephemeral `emptyDir`, wiped on every run — so every invocation was a "cold" sync
-with no memory of the previous run's state, which is exactly the kind of bug that
-causes genuine deletions to be silently "restored" (see incident below). It's unclear
-whether that CronJob was ever actually applied to the cluster; either way it's being
-retired as part of this migration, along with the Deployment itself.
-
-This migration ports **core Syncthing** as a jail (`syncthing` daemon, for live P2P
-sync with phone/laptop — Filen's own mobile app can only do photo upload, not
-arbitrary two-way folder sync, hence Syncthing as the bridge), plus a **Filen mirror
-running inside this same jail**, not the `backup` jail — see "Filen mirror" below.
+**Core Syncthing** runs as a jail (`syncthing` daemon, for live P2P sync with
+phone/laptop — Filen's own mobile app can only do photo upload, not arbitrary two-way
+folder sync, hence Syncthing as the bridge), plus a **Filen mirror running inside
+this same jail**, not the `backup` jail — see "Filen mirror" below.
 
 ## Filen mirror
 
@@ -70,7 +58,7 @@ twoWay`), running as a **persistent rc.d service inside this jail**
 ([`files/filen-sync`](files/filen-sync), [`files/filen-sync-wrapper.sh`](files/filen-sync-wrapper.sh),
 [`files/syncPairs.json`](files/syncPairs.json)) — not a periodic cron job. Its sync
 state lives at `/usr/local/syncthing-data/.filen-cli-state`, which persists across
-service/jail restarts (unlike the k3s CronJob's `emptyDir`), so it always has a real
+service/jail restarts, so it always has a real
 baseline to diff against and can correctly distinguish "deleted on purpose" from
 "never existed" on both sides. Credentials (`filen_email`/`filen_password`) come from
 the vault, rendered by the `syncthing` Ansible role into
@@ -84,8 +72,8 @@ see [`backup/README.md`](../backup/README.md).
 
 `https://syncthing.xs4some.nl` → `172.16.3.13:8384` via the `ingress` Caddy jail.
 No forward-auth (not yet ported to the jails side) — auth is Syncthing's own GUI
-login, plus a LAN-only IP restriction in the Caddyfile (mirrors the k8s deployment's
-`ipAllowList` middleware: `172.16.0.0/22`, `2a02:a457:f2c0::/48`).
+login, plus a LAN-only IP restriction in the Caddyfile (`172.16.0.0/22`,
+`2a02:a457:f2c0::/48`).
 
 ## Deploy
 
@@ -129,9 +117,8 @@ existing Filen copy (297 MiB / 277 files) after the one-way-sync incidents above
 Filen-side duplicate objects from those incidents cleaned up via `rclone dedupe`.
 Filen mirroring now runs as a persistent `@filen/cli` service inside this jail (see
 above) rather than a cron job in the `backup` jail, patched to work around the
-FreeBSD `isValidPath` bug above. The old k3s `syncthing` Deployment/CronJob
-manifests, Ansible role, and container-rebuild workflow have been removed from the
-repo (2026-07-22). `Documents` re-verified restored (250 MiB / 277 items) after the
+FreeBSD `isValidPath` bug above. `Documents` re-verified restored (250 MiB / 277
+items) after the
 `isValidPath` fix (2026-07-22); a stray `.stfolder` that leaked to Filen during
 manual debugging (bypassing `excludeDotFiles` via the CLI's literal-pair syntax) was
 cleaned up — the real service, driven by `syncPairs.json`'s `excludeDotFiles: true`,

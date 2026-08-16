@@ -1,32 +1,23 @@
 # FreeBSD Jails
 
-Status: **deployed and live** — the FreeBSD-jail counterpart to the k3s cluster,
-running on **midgard** so far (asgard is planned but not yet running
-FreeBSD/Bastille — see the inventory comments for per-service placement notes on
-that). Several services here have fully superseded and replaced their original k3s
-equivalents; the k3s side has been decommissioned for everything that's live here.
+Status: **deployed and live** on both **midgard** and **asgard** — see the inventory
+comments for per-service placement notes.
 
-## Why this looks different from the k3s side
+## Architecture
 
-Jails don't cluster the way k3s nodes do — there's no scheduler that spans hosts, no
-shared control plane, no automatic rescheduling on failure. Each host owns its own
-jails. So the pattern here is:
+There's no scheduler that spans hosts — each host owns its own jails. The pattern:
 
-- **Ansible is the cross-host orchestrator** — same tool as the k3s side, just running
-  `bastille` commands instead of `kubectl`/`helm`.
-- **Bastille** manages jails per-host — closest thing to `docker compose` for jails
-  (templated builds instead of raw `iocage`/`ezjail` commands).
+- **Ansible is the cross-host orchestrator** — running `bastille` commands against both
+  hosts from `jails/host-config/ansible/`.
+- **Bastille** manages jails per-host via templated builds (`bastille template`).
 - **Placement is static** — you decide up front which host runs which jail
-  (`host-config/ansible/inventory`), Ansible just applies it. No dynamic scheduling to
-  build or maintain.
-- **CARP** provides the shared-VIP failover that MetalLB gives the k3s side for free,
-  for the services that need to survive one host going down (`ingress`, `dns`,
-  `authdns`). Everything stateful (real data, no active/passive story) is pinned to a
-  single host instead.
-- **A single `ingress` jail is the front door** — one external IPv4, one Caddy instance
-  bound to the CARP VIP doing hostname routing and TLS termination for everything else,
-  the same job Traefik + cert-manager does on the k3s side. Backend jails only ever
-  speak plain HTTP internally.
+  (`host-config/ansible/inventory`), Ansible just applies it.
+- **CARP** provides shared-VIP failover for the services that need to survive one host
+  going down (`ingress`, `dns`, `authdns`). Everything stateful is pinned to a single
+  host instead.
+- **A single `ingress` jail is the front door** — one Caddy instance bound to the CARP
+  VIP doing hostname routing and TLS termination for everything else. Backend jails
+  only ever speak plain HTTP internally.
 - **`dns`/`authdns` are active/passive across both hosts too**, since plain DNS (53)
   and DoT (853) aren't HTTP and can't ride through `ingress` — each host's `pf`
   redirects the CARP VIP straight to its own local jail instead (`*-pf-redirect`
@@ -160,14 +151,6 @@ expected-jail list from every `*_hosts` inventory group, so `immich_hosts` and
 `check-podman.sh` instead. Any future non-Bastille service needs the same treatment,
 in the same commit as its inventory group.
 
-## Remaining from the original k8s-decommission plan
+## Open items
 
 - **SSO** (a Pocket-ID/forward-auth replacement) — not yet started.
-
-## Open question worth sitting with
-
-DNS, Vaultwarden, Syncthing, and Caldav are small and stateful — they don't need
-dynamic scheduling, so jails + CARP is genuinely enough. If this ever grows into
-wanting more dynamic placement or self-healing, that's usually a sign the answer is
-"add these hosts to the k3s cluster" rather than building a second orchestration
-story from scratch.

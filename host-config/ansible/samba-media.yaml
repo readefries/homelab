@@ -1,5 +1,0 @@
-- name: Setup Samba share for /Media
-  hosts: midgard
-  become: yes
-  roles:
-    - samba-media

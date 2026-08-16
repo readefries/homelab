@@ -1,13 +1,10 @@
-# Web (FreeBSD jail draft)
+# Web
 
-Mirror of [`www/`](../../www), running as a Bastille jail. Single static site that
-answers to several domains — `xs4some.nl` / `www.xs4some.nl` (English) and
-`readefries.nl` / `de.readefries.nl` (Frisian). Deliberately simpler than the k3s
-version: no container image / registry, no multi-replica Deployment — just Caddy
-serving a Hugo build. No VIP of its own; the point is purely so [`ingress`](../ingress)
+Bastille jail serving the Hugo static site across several domains — `xs4some.nl` /
+`www.xs4some.nl` (English) and `readefries.nl` / `de.readefries.nl` (Frisian). Caddy
+serves plain HTTP only; no VIP of its own — the point is so [`ingress`](../ingress)
 always has a local copy to reverse-proxy to no matter which host currently holds its
-CARP VIP. The jail only ever serves plain HTTP — TLS terminates once, centrally, at
-`ingress`.
+CARP VIP. TLS terminates once, centrally, at `ingress`.
 
 ## Components
 
@@ -22,13 +19,13 @@ CARP VIP. The jail only ever serves plain HTTP — TLS terminates once, centrall
   own `.forgejo` CI. `resources/` and `public/` are gitignored upstream, so SCSS is
   compiled at build time — the theme submodule must be checked out.
 
-### Content updates — DEFERRED
+### Content updates
 
-The **automated** update path is intentionally left for later, once the Forgejo
-runner jails exist on the FreeBSD side (they don't yet). At that point CI will build
-and push to the web jail on each commit. **For now** the site is built once at deploy
-time by the `web` Ansible role (clone + submodule + `hugo`), and the interim "update"
-is just re-running that role.
+The site content is pulled from the latest `readefries-web` generic package on
+Codeberg. The `web` Ansible role installs `/usr/local/sbin/update-web-site.sh` on
+each host, runs it during deploy, and schedules a daily root cron job at 04:20 that
+refreshes the jail from the newest published tarball and logs to
+`/var/log/web-update.log` on the host.
 
 ## Status
 
@@ -48,8 +45,6 @@ addressing table in `../README.md`) — plus `web_site_git_repo` and `web_site_g
 
 Still open:
 
-- [ ] Automated content updates — deferred to the Forgejo runner jails (see above).
-  For now, re-run the `web` role to pull + rebuild.
 - [ ] Point `ingress`'s Caddyfile at `172.16.3.8:80` once `ingress` is built, and
   confirm ingress forwards the Host header (the language routing depends on it).
 
@@ -60,5 +55,5 @@ ansible-playbook -i ../host-config/ansible/inventory \
   ../host-config/ansible/site.yaml --limit web_hosts --tags bootstrap,web
 ```
 
-To publish a content change in the interim, just re-run the same command (the `web`
-role fetches `web_site_git_tag` and rebuilds).
+To force a refresh outside the daily schedule, re-run the same command or execute
+`/usr/local/sbin/update-web-site.sh` on the host.
