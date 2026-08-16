@@ -25,16 +25,20 @@
   ansible.builtin.command: bastille start web
   changed_when: true
 
+- name: Install web update script on the host
+  ansible.builtin.copy:
+    src: update-web-site.sh
+    dest: /usr/local/sbin/update-web-site.sh
+    mode: "0755"
+
 - name: Install website from latest forgejo release
-  ansible.builtin.command: >
-    bastille cmd web sh -c
-      'set -eu
-      latest=$(curl -fsSL "https://codeberg.org/api/v1/packages/readefries?type=generic" \
-        | jq -r "[.[] | select(.name==\"readefries-web\")] | sort_by(.created_at) | last | .version // empty")
-      [ -n "${latest}" ]
-      tarball="/tmp/public-${latest}.tar.gz"
-      curl -fsSL -o "${tarball}" "https://codeberg.org/api/packages/readefries/generic/readefries-web/${latest}/public-${latest}.tar.gz"
-      find /usr/local/www/site -mindepth 1 -delete
-      tar -C /usr/local/www/site -xzf "${tarball}"
-      rm -f "${tarball}"'
+  ansible.builtin.command: /usr/local/sbin/update-web-site.sh
   changed_when: true
+
+- name: Schedule daily website update
+  ansible.builtin.cron:
+    name: "update web jail from latest forgejo package"
+    minute: "20"
+    hour: "4"
+    user: root
+    job: "/usr/local/sbin/update-web-site.sh >> /var/log/web-update.log 2>&1"
