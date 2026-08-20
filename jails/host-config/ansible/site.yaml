@@ -158,6 +158,19 @@
   roles:
     - tailscale
 
+# Restricts the base-system ntpd (enabled by bsdinstall on both hosts, before
+# this repo existed) to client-only: stops it answering ordinary time
+# requests from the internet while leaving its own sync to the FreeBSD pool
+# servers untouched. Host-level, same reasoning as `alerting`/`tailscale`
+# below — targets freebsd_hosts directly rather than a per-service group. See
+# roles/ntp/tasks/main.yaml.
+- name: Restrict ntpd to client-only (no public NTP service)
+  hosts: freebsd_hosts
+  become: true
+  tags: [ntp]
+  roles:
+    - ntp
+
 # Lightweight, event/state-change-driven alerting (ntfy.sh + cron checks + a
 # syslog-piped CARP failover alert) — host-level, so it targets every jail host
 # directly rather than a per-service group. See roles/alerting/tasks/main.yaml.
