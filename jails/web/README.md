@@ -13,7 +13,7 @@ CARP VIP. TLS terminates once, centrally, at `ingress`.
   [`ingress/`](../ingress) for where the cert actually gets issued. The Caddyfile
   ports the Host-based language routing from the source repo's `nginx.conf`:
   `(de.)readefries.nl` → the Frisian `/fy/` build, every other host → the English root.
-- **Content**: Hugo site built from `https://codeberg.org/readefries/xs4some` (bilingual
+- **Content**: Hugo site built from `https://codeberg.org/readefries/web` (bilingual
   en + fy, theme `hugo-theme-m10c` pulled in as a git submodule; needs hugo-extended
   for the theme's SCSS). Built in-jail with `hugo --gc --minify`, same as the repo's
   own `.forgejo` CI. `resources/` and `public/` are gitignored upstream, so SCSS is
