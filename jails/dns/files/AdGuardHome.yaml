@@ -82,7 +82,9 @@ dns:
   fallback_dns: []
   upstream_mode: load_balance
   fastest_timeout: 1s
-  allowed_clients: []
+  allowed_clients:
+    - 172.16.0.0/22
+    - 2a02:a457:f2c0::/48
   disallowed_clients: []
   blocked_hosts:
     - version.bind
