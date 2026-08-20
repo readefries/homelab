@@ -66,17 +66,22 @@ frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.fr
 }
 
 # DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
-# and the DoH handler on :3000, so expose ONLY the /dns-query path publicly and 404
-# everything else — never proxy the admin UI to the internet.
+# and the DoH handler on :3000, so expose ONLY the /dns-query path publicly, admin UI
+# is only available over lan of via Tailscale, in other cases it will return a 403.
 dns.xs4some.nl {
 	@doh path /dns-query /dns-query/*
 	handle @doh {
 		reverse_proxy {{ dns_jail_ip }}:3000
 	}
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy {{ dns_jail_ip }}:80
+	}
 	handle {
-		respond "Not Found" 404
+		respond "Not Found" 403
 	}
 }
+
 
 # Syncthing GUI. No forward-auth here (Pocket-ID/forward-auth hasn't been ported to
 # the jails side yet); Syncthing's own GUI login (vaulted credentials, see the
