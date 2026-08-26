@@ -1,5 +1,5 @@
 $ORIGIN borgergroep.nl.
-@	3600	IN	SOA	ns.xs4some.nl. hostmaster.borgergroep.nl. 2026072402 7200 1800 1209600 3600
+@	3600	IN	SOA	ns.xs4some.nl. hostmaster.borgergroep.nl. 2026082501 7200 1800 1209600 3600
 @	IN	NS	ns.xs4some.nl.
 @	IN	NS	ns0.transip.net.
 @	IN	NS	ns1.transip.nl.

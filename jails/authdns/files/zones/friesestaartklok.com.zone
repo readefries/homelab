@@ -4,7 +4,7 @@ $TTL 3600
 ; SOA RECORD
 ; ns.xs4some.nl. is the primary (this jail, authdns_carp_vip), same pattern as
 ; readefries.nl — TransIP as secondary/fallback (see nsd.conf.j2/README.md).
-@                     3600 IN SOA   ns.xs4some.nl. hostmaster.friesestaartklok.com. 2026072302 7200 1800 1209600 3600
+@                     3600 IN SOA   ns.xs4some.nl. hostmaster.friesestaartklok.com. 2026082501 7200 1800 1209600 3600
 
 ; NS RECORDS
 @                     IN NS    ns.xs4some.nl.
