@@ -167,3 +167,38 @@
   ansible.builtin.command: bastille cmd authdns service nsd start
   when: "'is running' not in _nsd_status.stdout"
   changed_when: true
+
+# Keeps DNSSEC signatures from silently expiring -- ldns-signzone's default
+# validity is 28 days, and nothing else re-signs a zone unless a content edit
+# goes through update-zone.sh/add-zone.sh. Primary-only, same reasoning as
+# "Restore DNSSEC key material per zone" above: private key material and the
+# hand-edited zonefiles only exist on authdns_primary_host, so this is the only
+# host where re-signing is possible or meaningful. Deployed via Ansible but,
+# like check-nsd-update.sh, the actual ongoing mechanism is host cron -- once
+# this task has run once, it keeps firing every night with no further Ansible
+# runs required.
+- name: Deploy resign-expiring-zones.sh
+  ansible.builtin.copy:
+    src: resign-expiring-zones.sh
+    dest: /usr/local/sbin/resign-expiring-zones.sh
+    mode: "0755"
+  when: inventory_hostname == authdns_primary_host
+  tags: [dnssec-resign]
+
+- name: Schedule nightly DNSSEC re-sign check
+  ansible.builtin.cron:
+    name: "re-sign DNSSEC zones nearing RRSIG expiration"
+    minute: "5"
+    hour: "4"
+    user: root
+    job: "/usr/local/sbin/resign-expiring-zones.sh >> /var/log/dnssec-resign.log 2>&1"
+  when: inventory_hostname == authdns_primary_host
+  tags: [dnssec-resign]
+
+- name: Run the DNSSEC re-sign check now
+  ansible.builtin.command: /usr/local/sbin/resign-expiring-zones.sh
+  register: _dnssec_resign
+  changed_when: "'re-signed' in _dnssec_resign.stdout"
+  failed_when: _dnssec_resign.rc != 0
+  when: inventory_hostname == authdns_primary_host
+  tags: [dnssec-resign]
