@@ -46,8 +46,24 @@ BIMISVG 200
 }
 
 # Vaultwarden — plain HTTP on the jail's internal 8080 (runs as unprivileged www).
+# /admin (user/org management, raw DB access) is LAN-only, same trust model as
+# syncthing/immich/zigbee below — ADMIN_TOKEN (vault secret, see
+# jails/vaultwarden/templates/vaultwarden.env.j2) is still required underneath this,
+# this just keeps the login page itself off the public internet. Everything else
+# (API sync + web vault) stays internet-facing — that's Vaultwarden's whole purpose,
+# and its own login is the trust boundary there, same as the block comment below on
+# byld.readefries.nl/photos.xs4some.nl explains for Immich's contrast case.
 vaultwarden.xs4some.nl {
-	reverse_proxy {{ vaultwarden_jail_ip }}:8080
+	@admin_wan {
+		path /admin /admin/*
+		not remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	}
+	handle @admin_wan {
+		respond "Forbidden" 403
+	}
+	handle {
+		reverse_proxy {{ vaultwarden_jail_ip }}:8080
+	}
 }
 
 # CalDAV/CardDAV (Radicale). Internet-facing like Vaultwarden — clients (phones,

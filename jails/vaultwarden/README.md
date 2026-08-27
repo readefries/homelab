@@ -15,9 +15,19 @@ migration (revisit placement when asgard exists — see the inventory comment).
   (not 80 — `www` can't bind privileged ports; the internal port is arbitrary behind
   `ingress`). Working dir `/usr/local/www/vaultwarden`; data in `data/`, UI in
   `web-vault/` there.
-- **Config**: [`files/vaultwarden.env`](files/vaultwarden.env), read as a dotenv from
-  the working dir. See the file header for the two jail-specific changes (IPv4
-  `ROCKET_ADDRESS`, port 8080).
+- **Config**: [`templates/vaultwarden.env.j2`](templates/vaultwarden.env.j2), read as a
+  dotenv from the working dir. See the file header for the two jail-specific changes
+  (IPv4 `ROCKET_ADDRESS`, port 8080). Rendered by the `vaultwarden` Ansible role (not
+  CP'd by the Bastillefile) because it carries `ADMIN_TOKEN`, a vault secret.
+- **Admin backend** (`/admin`): enabled via `ADMIN_TOKEN` (vault variable
+  `vaultwarden_admin_token`). Gated LAN-only at the `ingress` Caddy layer (see
+  `host-config/ansible/roles/ingress/templates/Caddyfile.j2`) — the rest of the site
+  (API sync + web vault) stays internet-facing. To set/rotate the token:
+  ```bash
+  ansible-vault encrypt_string --name vaultwarden_admin_token "$(openssl rand -base64 48)"
+  ```
+  paste the resulting block into `group_vars/all/vault.yaml`, then re-run the deploy
+  (below) — it re-renders the env file and restarts the service.
 
 ## Status
 
@@ -39,5 +49,8 @@ Done since:
 
 ```bash
 ansible-playbook -i ../host-config/ansible/inventory \
-  ../host-config/ansible/site.yaml --limit vaultwarden_hosts --tags bootstrap,vaultwarden
+  ../host-config/ansible/site.yaml --limit vaultwarden_hosts --tags bootstrap,vaultwarden,ingress
 ```
+
+(`ingress` tag needed too whenever the Caddyfile route changes, e.g. the `/admin` LAN-gate below —
+same as [`syncthing`](../syncthing)'s deploy command.)

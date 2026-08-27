@@ -324,6 +324,9 @@ ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
+# ADMIN_TOKEN (vaultwarden_admin_token, from the vault) is rendered through the jail
+# root from the host, same as caldav's htpasswd and redis.conf below.
+vaultwarden_jail_root: "/usr/local/bastille/jails/vaultwarden/root"
 # redis.conf is rendered by the role (needs this host's jail IP + a vaulted password),
 # so the role writes through the jail root from the host — same as caldav's htpasswd.
 redis_jail_root: "/usr/local/bastille/jails/redis/root"

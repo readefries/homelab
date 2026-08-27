@@ -13,3 +13,25 @@
 - name: Start Vaultwarden jail
   ansible.builtin.command: bastille start vaultwarden
   changed_when: true
+
+# --- ADMIN_TOKEN (secret) -----------------------------------------------------------
+# Rendered here, not via the Bastillefile's CP, because it carries a vault secret —
+# same pattern as the backup role's rclone.conf and the syncthing role's
+# filen-sync.env. Re-rendered every run (unlike those, which only write once) since
+# there's no non-deterministic generation step to protect here, just a template.
+- name: Render Vaultwarden env (with ADMIN_TOKEN from the vault)
+  ansible.builtin.template:
+    src: vaultwarden.env.j2
+    dest: "{{ vaultwarden_jail_root }}/usr/local/www/vaultwarden/.env"
+    mode: "0600"
+  no_log: true
+
+- name: Ensure Vaultwarden env is owned by the www user
+  ansible.builtin.file:
+    path: "{{ vaultwarden_jail_root }}/usr/local/www/vaultwarden/.env"
+    owner: www
+    group: www
+
+- name: Restart Vaultwarden jail service
+  ansible.builtin.command: bastille service vaultwarden vaultwarden restart
+  changed_when: true
