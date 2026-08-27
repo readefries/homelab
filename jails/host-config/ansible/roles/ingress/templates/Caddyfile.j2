@@ -48,7 +48,7 @@ BIMISVG 200
 # Vaultwarden — plain HTTP on the jail's internal 8080 (runs as unprivileged www).
 # /admin (user/org management, raw DB access) is LAN-only, same trust model as
 # syncthing/immich/zigbee below — ADMIN_TOKEN (vault secret, see
-# jails/vaultwarden/templates/vaultwarden.env.j2) is still required underneath this,
+# roles/vaultwarden/templates/vaultwarden.env.j2) is still required underneath this,
 # this just keeps the login page itself off the public internet. Everything else
 # (API sync + web vault) stays internet-facing — that's Vaultwarden's whole purpose,
 # and its own login is the trust boundary there, same as the block comment below on

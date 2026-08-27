@@ -15,10 +15,12 @@ migration (revisit placement when asgard exists — see the inventory comment).
   (not 80 — `www` can't bind privileged ports; the internal port is arbitrary behind
   `ingress`). Working dir `/usr/local/www/vaultwarden`; data in `data/`, UI in
   `web-vault/` there.
-- **Config**: [`templates/vaultwarden.env.j2`](templates/vaultwarden.env.j2), read as a
-  dotenv from the working dir. See the file header for the two jail-specific changes
-  (IPv4 `ROCKET_ADDRESS`, port 8080). Rendered by the `vaultwarden` Ansible role (not
-  CP'd by the Bastillefile) because it carries `ADMIN_TOKEN`, a vault secret.
+- **Config**: [`../host-config/ansible/roles/vaultwarden/templates/vaultwarden.env.j2`](../host-config/ansible/roles/vaultwarden/templates/vaultwarden.env.j2),
+  read as a dotenv from the working dir. See the file header for the two jail-specific
+  changes (IPv4 `ROCKET_ADDRESS`, port 8080). Rendered by the `vaultwarden` Ansible
+  role (not CP'd by the Bastillefile, and living under the role's own `templates/`
+  rather than this jail's directory, same as backup's `rclone.conf.j2` and
+  syncthing's `filen-sync.env.j2`) because it carries `ADMIN_TOKEN`, a vault secret.
 - **Admin backend** (`/admin`): enabled via `ADMIN_TOKEN` (vault variable
   `vaultwarden_admin_token`). Gated LAN-only at the `ingress` Caddy layer (see
   `host-config/ansible/roles/ingress/templates/Caddyfile.j2`) — the rest of the site
