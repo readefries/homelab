@@ -405,7 +405,6 @@
   loop:
     - { src: "dns/files", dest: "dns" }
     - { src: "web/files", dest: "web" }
-    - { src: "vaultwarden/files", dest: "vaultwarden" }
     - { src: "backup/files", dest: "backup" }
     - { src: "syncthing/files", dest: "syncthing" }
     - { src: "caldav/files", dest: "caldav" }
@@ -415,4 +414,9 @@
   # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
   # (configuration.yaml) is rendered by the zigbee2mqtt role from a Jinja template,
   # not CP'd by its Bastillefile — see that role and the Bastillefile's comments.
+  #
+  # No vaultwarden entry either, for the same reason: its Bastillefile no longer has
+  # a CP line (files/ was removed) — vaultwarden.env is now rendered by the
+  # vaultwarden role from templates/vaultwarden.env.j2, since it carries the vaulted
+  # ADMIN_TOKEN. See jails/vaultwarden/README.md.
   tags: [authdns, codeberg-runner-bsd]
