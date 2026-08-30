@@ -312,6 +312,21 @@ ipv6_prefix: "2a02:a457:f2c0:0"
 web_site_git_repo: "https://codeberg.org/readefries/xs4some.git"
 web_site_git_tag: "main"
 
+# Vaultwarden mail/verification policy. Non-secret SMTP knobs live here so they are
+# reproducible via Ansible; SMTP password lives in group_vars/all/vault.yaml.
+vaultwarden_domain: "https://vaultwarden.xs4some.nl"
+vaultwarden_signups_verify: true
+vaultwarden_smtp_host: "smtp.soverin.net"
+vaultwarden_smtp_security: "starttls"
+vaultwarden_smtp_port: 587
+vaultwarden_smtp_from: "vaultwarden@xs4some.nl"
+vaultwarden_smtp_from_name: "Vaultwarden"
+vaultwarden_smtp_username: "hbruinsma@xs4some.nl"
+vaultwarden_smtp_timeout: 15
+vaultwarden_smtp_embed_images: true
+vaultwarden_smtp_accept_invalid_certs: false
+vaultwarden_smtp_accept_invalid_hostnames: false
+
 # backup jail — a dedicated jail that backs up other jails' data to Filen via rclone
 # (the FreeBSD-jail equivalent of the k3s per-service backup CronJobs). Each entry in
 # backup_jobs gets: a read-only nullfs mount of `src` at `mount`, and a cron entry

@@ -21,6 +21,9 @@ migration (revisit placement when asgard exists — see the inventory comment).
   role (not CP'd by the Bastillefile, and living under the role's own `templates/`
   rather than this jail's directory, same as backup's `rclone.conf.j2` and
   syncthing's `filen-sync.env.j2`) because it carries `ADMIN_TOKEN`, a vault secret.
+  SMTP is rendered there too: non-secret knobs come from `group_vars/all/vars.yaml`,
+  and `SMTP_PASSWORD` comes from the vaulted variable
+  `vaultwarden_smtp_password` in `group_vars/all/vault.yaml`.
 - **Admin backend** (`/admin`): enabled via `ADMIN_TOKEN` (vault variable
   `vaultwarden_admin_token`). Gated LAN-only at the `ingress` Caddy layer (see
   `host-config/ansible/roles/ingress/templates/Caddyfile.j2`) — the rest of the site
