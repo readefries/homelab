@@ -22,7 +22,11 @@ xs4some.nl, www.xs4some.nl, readefries.nl, www.readefries.nl, de.readefries.nl {
 		header Content-Type "text/plain; charset=utf-8"
 		respond <<SECURITYTXT
 Contact: mailto:readefries+security@xs4some.nl
-Expires: 2087-08-13T13:52:26Z
+Expires: {{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_date_time.epoch | int + 31536000) }}
+Preferred-Languages: fy, nl, en
+Encryption: dns:66273e21edf4fdf870a4af3e31ad3783fef4d1a93af3a6b3e5b47490._openpgpkey.xs4some.nl?type=OPENPGPKEY
+Canonical: https://xs4some.nl/.well-known/security.txt
+Canonical: https://readefries.nl/.well-known/security.txt
 SECURITYTXT 200
 	}
 	# BIMI logo — referenced by the default._bimi TXT records in both
