@@ -1,22 +1,31 @@
-# Rendered by the `ingress` Ansible role from group_vars (backend jail IPs).
-#
-# The single front door: TLS termination + hostname routing for the jail-backed
-# services, mirroring what Traefik + cert-manager do on the k3s side. Backends speak
-# plain HTTP on their private jail IPs; Caddy gets/renews Let's Encrypt certs
-# automatically (HTTP-01 / TLS-ALPN) — which requires the router to forward WAN 80/443
-# to this jail (via carp_vip -> pf, see roles/ingress-pf-redirect).
-#
-# Caddy preserves the inbound Host header to upstreams by default, which matters here:
-# the web jail keys its en/fy language routing off Host, and Vaultwarden validates its
-# configured DOMAIN.
-
 {
 	email readefries@xs4some.nl
+}
+
+# Reusable security headers, applied to internet-facing sites below via
+# `import security_headers`. Kept as a snippet so all public hostnames stay in
+# sync — LAN-only jails (syncthing, immich, zigbee) don't strictly need this,
+# since browsers on the LAN aren't the threat model there, but it's harmless
+# to include everywhere if you'd rather keep it uniform.
+(security_headers) {
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), camera=(), microphone=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# Start with Content-Security-Policy-Report-Only while tuning per-site,
+		# then switch to Content-Security-Policy once verified safe.
+		Content-Security-Policy "default-src 'self'"
+		-Server
+	}
 }
 
 # Static site (bilingual). All these hostnames hit the same web jail; it does the
 # (de.)readefries.nl -> /fy routing itself off the Host header.
 xs4some.nl, www.xs4some.nl, readefries.nl, www.readefries.nl, de.readefries.nl {
+	import security_headers
+
 	# add security.txt
 	handle /.well-known/security.txt {
 		header Content-Type "text/plain; charset=utf-8"
@@ -29,14 +38,6 @@ Canonical: https://xs4some.nl/.well-known/security.txt
 Canonical: https://readefries.nl/.well-known/security.txt
 SECURITYTXT 200
 	}
-	# BIMI logo — referenced by the default._bimi TXT records in both
-	# authdns/files/zones/xs4some.nl.zone and readefries.nl.zone (self-asserted, no
-	# VMC). SVG Tiny 1.2 Portable/Secure profile (baseProfile="tiny-ps") per the BIMI
-	# spec — no scripts, no external references, square viewBox. Included from
-	# bimi-logo.svg (this role's templates/ dir) via Jinja's include directive below,
-	# rather than CP'd as a static file: ingress has no files/ sync entry in
-	# bastille-install at all today (it's purely Caddyfile-templated), and one small
-	# logo isn't reason enough to add one.
 	handle /.well-known/bimi/logo.svg {
 		header Content-Type "image/svg+xml"
 		respond <<BIMISVG
@@ -49,14 +50,6 @@ BIMISVG 200
 	}
 }
 
-# Vaultwarden — plain HTTP on the jail's internal 8080 (runs as unprivileged www).
-# /admin (user/org management, raw DB access) is LAN-only, same trust model as
-# syncthing/immich/zigbee below — ADMIN_TOKEN (vault secret, see
-# roles/vaultwarden/templates/vaultwarden.env.j2) is still required underneath this,
-# this just keeps the login page itself off the public internet. Everything else
-# (API sync + web vault) stays internet-facing — that's Vaultwarden's whole purpose,
-# and its own login is the trust boundary there, same as the block comment below on
-# byld.readefries.nl/photos.xs4some.nl explains for Immich's contrast case.
 vaultwarden.xs4some.nl {
 	@admin_wan {
 		path /admin /admin/*
@@ -70,121 +63,7 @@ vaultwarden.xs4some.nl {
 	}
 }
 
-# CalDAV/CardDAV (Radicale). Internet-facing like Vaultwarden — clients (phones,
-# laptops) need to sync from outside the LAN — auth is Radicale's own htpasswd file,
-# same trust model as Vaultwarden's own login above.
 caldav.xs4some.nl {
+	import security_headers
 	reverse_proxy {{ caldav_jail_ip }}:5232
-}
-
-# Marketing/redirect-only domains: both "staartklok" spellings just 301 to the real
-# site, klokreparatiejoure.nl (itself hosted externally on GitHub Pages, not on this
-# jail — see authdns/files/zones/klokreparatiejoure.nl.zone). No backend jail
-# involved, Caddy handles the redirect directly.
-frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.friesestaartklok.com {
-	redir https://klokreparatiejoure.nl{uri} permanent
-}
-
-# DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
-# and the DoH handler on :3000, so expose ONLY the /dns-query path publicly, admin UI
-# is only available over lan of via Tailscale, in other cases it will return a 403.
-dns.xs4some.nl {
-	@doh path /dns-query /dns-query/*
-	handle @doh {
-		reverse_proxy {{ dns_jail_ip }}:3000
-	}
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
-	handle @lan {
-		reverse_proxy {{ dns_jail_ip }}:80
-	}
-	handle {
-		respond "Not Found" 403
-	}
-}
-
-
-# Syncthing GUI. No forward-auth here (Pocket-ID/forward-auth hasn't been ported to
-# the jails side yet); Syncthing's own GUI login (vaulted credentials, see the
-# syncthing role) is the auth layer, same trust model as Vaultwarden's own login
-# above. LAN-only on top of that (mirrors the k8s deployment's ipAllowList
-# middleware) since there's no reason for this GUI to be internet-reachable at all —
-# only the P2P sync ports need to cross the WAN, and those are direct on the jail's
-# IP, not proxied through here.
-syncthing.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
-	handle @lan {
-		reverse_proxy {{ syncthing_jail_ip }}:8384
-	}
-	handle {
-		respond "Forbidden" 403
-	}
-}
-
-# Immich. LAN-only, and deliberately NOT internet-facing like Vaultwarden/Radicale are:
-# this is a large Node/TypeScript app with a correspondingly large dependency tree, and
-# on FreeBSD it runs as root in podman/ocijail — a runtime whose own pkg-message says
-# "evaluation and testing purposes only". The blast radius is much worse than Vaultwarden
-# (small, Rust, built to be exposed), so its own login isn't a trust model worth relying
-# on from the WAN. Immich's own auth is the second layer here, not the only one.
-#
-# The backend is immich_jail_ip, the FLOATING alias — it lives on immich_active_host only
-# and moves with it, which is the whole point: both hosts render this identical line, so
-# a failover touches placement and never this file. See jails/immich/README.md.
-#
-# To reach this from outside the LAN, add 100.64.0.0/10 (Tailscale's CGNAT range) to the
-# matcher below once a tailscale subnet-router jail exists. That also needs a MagicDNS
-# split-DNS override for xs4some.nl pointing at the dns jail — without it, tailnet clients
-# resolve photos.xs4some.nl through the `*` wildcard to the public IP, arrive over the WAN
-# forward, and get 403'd here by their own guard.
-# byld.readefries.nl is the canonical name ("byld" = Frisian for image). Unlike
-# xs4some.nl, readefries.nl has no address wildcard, so this one needed a real record in
-# authdns/files/zones/readefries.nl.zone — a CNAME to mnemonic, same as `de`.
-#
-# photos.xs4some.nl is TRANSITIONAL and kept only so already-configured clients (the
-# Immich mobile app, which was set up against it) keep syncing through the rename. Serving
-# both from one block rather than redirecting is deliberate: the Immich app talks to
-# /api and does not reliably follow a 301 on API calls, so a redirect would break backup
-# rather than migrate it. Drop the second hostname once every client is re-pointed —
-# that is the whole change, this block otherwise stays as is.
-byld.readefries.nl, photos.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
-	handle @lan {
-		reverse_proxy {{ immich_jail_ip }}:2283
-	}
-	handle {
-		respond "Forbidden" 403
-	}
-}
-
-# MTA-STS policy — a single static file, served directly by Caddy rather than routed
-# to any backend jail: there's no dynamic content and no jail owns this hostname, so a
-# backend round-trip would just be overhead (and the web jail's content is rebuilt
-# from an external git repo, where this file doesn't belong). "testing" mode per
-# https://datatracker.ietf.org/doc/html/rfc8461 — sending servers report failures
-# without enforcing yet; bump to "enforce" once that's been observed clean for a
-# while. Only /.well-known/mta-sts.txt is served; everything else 404s.
-mta-sts.xs4some.nl, mta-sts.readefries.nl {
-	handle /.well-known/mta-sts.txt {
-		header Content-Type "text/plain; charset=utf-8"
-		respond <<MTASTSPOLICY
-version: STSv1
-mode: testing
-mx: mx.soverin.net
-max_age: 604800
-MTASTSPOLICY 200
-	}
-	handle {
-		respond "Not Found" 404
-	}
-}
-
-# Expose zigbee2mqtt over lan
-zigbee.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
-	handle @lan {
-		reverse_proxy {{ zigbee2mqtt_jail_ip }}:8080
-	}
-	handle {
-		respond "Forbidden" 403
-	}
 }
