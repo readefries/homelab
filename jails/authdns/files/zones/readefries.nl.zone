@@ -6,7 +6,7 @@ $TTL 300
 ; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
 ; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
 ; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
-@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026081401 7200 1800 1209600 3600
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026090101 7200 1800 1209600 3600
 
 ; NS RECORDS
 ; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
@@ -21,20 +21,27 @@ $TTL 300
 
 ; A RECORDS
 @                                   IN A     86.83.157.220
+de                                  IN A     86.83.157.220
 
 ; AAAA RECORDS
 @                                   IN AAAA  2a02:a457:f2c0::6
+de                                  IN AAAA  2a02:a457:f2c0::6
+
+@ 300 IN CAA 0 issue "letsencrypt.org"
+de 300 IN CERT 3 0 15 mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8sygCMqCNm5bFK2/3mt53Ovy0K2hicnVpbnNtYUB4czRzb21lLm5sIDxoYnJ1aW5zbWFAeHM0c29tZS5ubD6IjAQQFgoAPgWCZYSszQQLCQcICZBCNoSNego0AwMVCAoEFgACAQIZAQKbAwIeARYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAACwoQD+K4CVu83khAHDlC5rNy2zLvbuZQQhdYxmcJXhgRCp9IUA/2dnXcZl7g5eCL3CpQy41r5nHxvvhGrwn+AmkuS4m6MFuDgEZYSszRIKKwYBBAGXVQEFAQEHQOYy5qOeRwOilfHK5kJVgeRpxB9MRopqqfVqcb5JwrsbAwEIB4h4BBgWCgAqBYJlhKzNCZBCNoSNego0AwKbDBYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAAA+KgEA0U6SEFZrdWYBiRjnsTVe8ReoaP/dwp8MjF0BJZCVqXkBAIeohOUoVtMqt8mEGHwhvmTihrvg/DoaNFkXaakEUlEC
+de 300 IN CERT 6 0 15 aHR0cHM6Ly94czRzb21lLm5sL2hicnVpbnNtYS5wdWJrZXkudHh0
+66273e21edf4fdf870a4af3e31ad3783fef4d1a93af3a6b3e5b47490._openpgpkey 300 IN OPENPGPKEY mDMEZYSszRYJKwYBBAHaRw8BAQdAQXlY+LIYNu+g+xkwYzY8sygCMqCNm5bFK2/3mt53Ovy0K2hicnVpbnNtYUB4czRzb21lLm5sIDxoYnJ1aW5zbWFAeHM0c29tZS5ubD6IjAQQFgoAPgWCZYSszQQLCQcICZBCNoSNego0AwMVCAoEFgACAQIZAQKbAwIeARYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAACwoQD+K4CVu83khAHDlC5rNy2zLvbuZQQhdYxmcJXhgRCp9IUA/2dnXcZl7g5eCL3CpQy41r5nHxvvhGrwn+AmkuS4m6MFuDgEZYSszRIKKwYBBAGXVQEFAQEHQOYy5qOeRwOilfHK5kJVgeRpxB9MRopqqfVqcb5JwrsbAwEIB4h4BBgWCgAqBYJlhKzNCZBCNoSNego0AwKbDBYhBIXS8RQFEgnK8ddQv0I2hI16CjQDAAA+KgEA0U6SEFZrdWYBiRjnsTVe8ReoaP/dwp8MjF0BJZCVqXkBAIeohOUoVtMqt8mEGHwhvmTihrvg/DoaNFkXaakEUlEC
+openpgpkey 300 IN CNAME wkd.keys.openpgp.org.
 
 ; CNAME RECORDS
 _dmarc                              IN CNAME reject._dmarc.soverin.net.
 ; Immich (jails/immich) — "byld" is Frisian for image/picture. CNAME to mnemonic rather
-; than a literal A/AAAA pair, matching `de` below: mnemonic.xs4some.nl already carries
-; both families pointing at the ingress CARP VIP, so this follows a failover without
-; needing an edit here. Note this zone has NO wildcard for addresses (the `*` records
-; further down are MX and TXT only), so unlike xs4some.nl a new host really does need
-; its own record — an omission here is a NXDOMAIN, not a silent fallback.
+; than a literal A/AAAA pair: mnemonic.xs4some.nl already carries both families
+; pointing at the ingress CARP VIP, so this follows a failover without needing an
+; edit here. Note this zone has NO wildcard for addresses (the `*` records further
+; down are MX and TXT only), so unlike xs4some.nl a new host really does need its
+; own record — an omission here is a NXDOMAIN, not a silent fallback.
 byld                                IN CNAME mnemonic.xs4some.nl.
-de                                  IN CNAME mnemonic.xs4some.nl.
 soverin1._domainkey                 IN CNAME soverin1._domainkey.soverin.net.
 soverin2._domainkey                 IN CNAME soverin2._domainkey.soverin.net.
 soverin3._domainkey                 IN CNAME soverin3._domainkey.soverin.net.
@@ -57,3 +64,10 @@ _github-pages-challenge-readefries  IN TXT   "7569159843779f3afc8fc8c12ea33f"
 ; host-config/ansible/roles/ingress/templates/bimi-logo.svg and Caddyfile.j2's
 ; /.well-known/bimi/logo.svg handle.
 default._bimi                       IN TXT   "v=BIMI1; l=https://readefries.nl/.well-known/bimi/logo.svg;"
+
+_imaps._tcp 300 IN SRV 10 0 993 imap.soverin.net.
+_caldavs._tcp 300 IN SRV 10 0 443 caldav.soverin.net.
+_submission._tcp 300 IN SRV 10 0 587 smtp.soverin.net.
+_autodiscover._tcp 300 IN SRV 10 0 443 autodiscover.soverin.net.
+_imap._tcp 300 IN SRV 10 0 993 imap.soverin.net.
+_smtp._tcp 300 IN SRV 10 0 587 smtp.soverin.net.
