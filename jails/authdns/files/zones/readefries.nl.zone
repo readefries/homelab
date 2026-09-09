@@ -6,7 +6,7 @@ $TTL 300
 ; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
 ; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
 ; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
-@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026090101 7200 1800 1209600 3600
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026090902 7200 1800 1209600 3600
 
 ; NS RECORDS
 ; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
@@ -71,3 +71,5 @@ _submission._tcp 300 IN SRV 10 0 587 smtp.soverin.net.
 _autodiscover._tcp 300 IN SRV 10 0 443 autodiscover.soverin.net.
 _imap._tcp 300 IN SRV 10 0 993 imap.soverin.net.
 _smtp._tcp 300 IN SRV 10 0 587 smtp.soverin.net.
+
+_mailshield 300 IN TXT "mailshield-verify=w0enge1ynZOP5gTKxH-eTat0yzTi2nN6"
