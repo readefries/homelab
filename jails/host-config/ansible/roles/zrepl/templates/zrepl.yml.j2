@@ -1,83 +1,91 @@
 {#
   zrepl config — rendered per host by the `zrepl` role. Do not hand-edit on the host.
 
-  Which job a host gets is derived from immich_active_host, not from the inventory: the
-  host running Immich is the SOURCE (it holds the live library and takes the snapshots),
-  the other is the PULLER. Flip immich_active_host and re-run, and the roles swap with it.
+  One job block per entry in zrepl_jobs. Which side THIS host takes for a given job is
+  derived from that job's own active_host, not from the inventory: the host running a
+  job's service is the SOURCE (it holds the live data and takes the snapshots), the
+  other is the PULLER. Flip a job's *_active_host and re-run, and that job's roles swap
+  — independently of any other job.
 #}
-# Managed by Ansible ({{ 'source' if _zrepl_is_source else 'pull' }} job for this host).
+# Managed by Ansible ({{ zrepl_jobs | length }} job(s) for this host).
 #
-# Replication direction is PULL, from the standby. That is zrepl's own recommended
-# direction and the reason is containment: the puller initiates, so a compromised source
-# has no credentials or path into the replica it would need to corrupt the backup. A push
-# setup inverts that — the machine most exposed to the internet would hold write access to
-# its own off-box copy.
+# Replication direction is PULL, from the standby, for every job. That is zrepl's own
+# recommended direction and the reason is containment: the puller initiates, so a
+# compromised source has no credentials or path into the replica it would need to
+# corrupt the backup. A push setup inverts that — the machine most exposed to the
+# internet would hold write access to its own off-box copy.
 jobs:
-{% if _zrepl_is_source %}
-- name: immich_source
+{% for job in zrepl_jobs -%}
+{% set is_source = (inventory_hostname == job.active_host) -%}
+{% set source_ip = hostvars[job.active_host].host_ip0.split('/')[0] -%}
+{% if is_source %}
+- name: {{ job.name }}_source
   type: source
   serve:
     type: tls
-    listen: "{{ _zrepl_source_ip }}:{{ zrepl_port }}"
+    listen: "{{ source_ip }}:{{ job.port }}"
     ca: "{{ zrepl_config_dir }}/ca.crt"
     cert: "{{ zrepl_config_dir }}/{{ inventory_hostname }}.crt"
     key: "{{ zrepl_config_dir }}/{{ inventory_hostname }}.key"
-    # Mutual TLS: only a cert signed by our CA *and* carrying this CN may connect. This is
-    # the actual access control on the replication stream — the pf rule alongside it is
-    # defence in depth, not the lock.
+    # Mutual TLS: only a cert signed by our CA *and* carrying this CN may connect. This
+    # is the actual access control on the replication stream — the pf rule alongside it
+    # is defence in depth, not the lock.
     client_cns:
       - "{{ _zrepl_peer }}"
-  # "<" means this dataset and everything below it. Recursive is load-bearing, not
-  # convenience: library and pgdata must be snapshotted at the SAME instant, or the
-  # replica holds a database referencing photos whose files never arrived, which Immich
-  # renders as broken assets. That is the whole reason zroot/immich exists as a parent.
+  # "<" means this dataset and everything below it. For immich this is load-bearing,
+  # not convenience: library and pgdata must be snapshotted at the SAME instant, or the
+  # replica holds a database referencing photos whose files never arrived (rendered as
+  # broken assets) — the whole reason zroot/immich exists as a parent. For pocket_id's
+  # single flat dataset the recursion just also carries its /root child along.
   filesystems: {
-    "{{ immich_zfs_parent }}<": true
+    "{{ job.dataset }}<": true
   }
   snapshotting:
     type: periodic
     interval: {{ zrepl_snapshot_interval }}
     prefix: "{{ zrepl_snapshot_prefix }}"
 {% else %}
-- name: immich_pull
+- name: {{ job.name }}_pull
   type: pull
   connect:
     type: tls
-    address: "{{ _zrepl_source_ip }}:{{ zrepl_port }}"
+    address: "{{ source_ip }}:{{ job.port }}"
     ca: "{{ zrepl_config_dir }}/ca.crt"
     cert: "{{ zrepl_config_dir }}/{{ inventory_hostname }}.crt"
     key: "{{ zrepl_config_dir }}/{{ inventory_hostname }}.key"
     server_cn: "{{ _zrepl_peer }}"
   # Received filesystems land UNDER this dataset, not at their original paths — zrepl
-  # never writes outside root_fs. So the replica is not a drop-in zroot/immich and a
-  # promote has to move it into place; see the promote runbook in jails/immich/README.md
-  # for the exact paths, which were confirmed against a real replication rather than
-  # assumed from the docs.
+  # never writes outside root_fs. So the replica is not a drop-in and a promote has to
+  # move it into place; see the promote runbook in jails/immich/README.md (and
+  # jails/pocket-id/README.md for pocket_id's own, less-drilled equivalent) for the
+  # exact paths, confirmed against a real replication rather than assumed from the docs.
   root_fs: "{{ zrepl_sink_dataset }}"
   interval: {{ zrepl_pull_interval }}
   recv:
-    # zrepl mirrors the SOURCE's full dataset path under root_fs, so zroot/immich arrives
-    # as zroot/zrepl-sink/zroot/immich — which means it has to invent an intermediate
-    # "zroot" dataset that corresponds to nothing on the sender. Those are placeholders,
-    # and 0.7 refuses to create one unless told how to handle encryption; without this the
-    # very first pull dies with "placeholder filesystem encryption handling is unspecified
+    # zrepl mirrors the SOURCE's full dataset path under root_fs, so e.g. zroot/immich
+    # arrives as zroot/zrepl-sink/zroot/immich — which means it has to invent
+    # intermediate placeholder datasets that correspond to nothing on the sender. 0.7
+    # refuses to create one unless told how to handle encryption; without this the very
+    # first pull dies with "placeholder filesystem encryption handling is unspecified
     # in receiver config" and nothing replicates at all.
     #
     # `off` rather than `inherit` because every dataset involved on both hosts is
     # unencrypted (verified, not assumed). If the pool is ever converted to native
-    # encryption this must be revisited deliberately — `inherit` would then silently make
-    # the replica's encryption depend on whatever the sink's parent happens to be.
+    # encryption this must be revisited deliberately — `inherit` would then silently
+    # make the replica's encryption depend on whatever the sink's parent happens to be.
     placeholder:
       encryption: off
     properties:
       override:
-        # The replica must never be mounted writable. postgres opening a dataset that is
-        # still receiving is the failure this prevents, and it is also why the standby
-        # stack stays stopped (immich_enable=NO on the standby, set by the immich role).
+        # The replica must never be mounted writable. For immich, postgres opening a
+        # dataset that is still receiving is the failure this prevents (and why the
+        # standby stack stays stopped, immich_enable=NO, set by the immich role). For
+        # pocket_id, an accidentally-mounted-writable replica is exactly what must NOT
+        # happen before a deliberate promote.
         "readonly": "on"
   pruning:
-    # keep_sender governs snapshots on the SOURCE. not_replicated first and always: never
-    # delete a snapshot the replica has not received yet, whatever the grid says.
+    # keep_sender governs snapshots on the SOURCE. not_replicated first and always:
+    # never delete a snapshot the replica has not received yet, whatever the grid says.
     keep_sender:
       - type: not_replicated
       - type: last_n
@@ -92,4 +100,5 @@ jobs:
       - type: grid
         grid: {{ zrepl_receiver_grid }}
         regex: "^{{ zrepl_snapshot_prefix }}"
-{% endif %}
+{% endif -%}
+{% endfor -%}

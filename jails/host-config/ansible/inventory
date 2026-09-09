@@ -88,6 +88,14 @@ asgard
 midgard
 asgard
 
+# pocket_id_hosts holds BOTH hosts, same reasoning as immich_hosts above: the standby
+# gets nothing pre-provisioned (not even `bastille create` — see the pocket_id role and
+# jails/pocket-id/README.md), so a promote is a variable flip plus a playbook run.
+# `pocket_id_active_host` in group_vars is the single source of truth.
+[pocket_id_hosts]
+midgard
+asgard
+
 # The ML container does not float. It is the only stateless piece of the stack and the
 # RAM hog (2-4 GB), and the hosts are asymmetric in the useful direction — asgard has the
 # memory, midgard has the disk. If asgard dies, Immich degrades to "no smart search / no

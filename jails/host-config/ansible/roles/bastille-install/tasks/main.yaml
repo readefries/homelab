@@ -370,6 +370,7 @@
     - { src: "authdns/bastille-primary", dest: "authdns-primary" }
     - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
     - { src: "codeberg-runner/bastille", dest: "codeberg_runner_bsd" }
+    - { src: "pocket-id/bastille", dest: "pocket-id" }
   # Same reason as the "Sync per-jail files directories" task's tag below: authdns/
   # scripts/add-zone.sh and update-zone.sh only run `ansible-playbook --tags authdns`,
   # never `--tags bootstrap`. Without this tag, editing bastille-primary/Bastillefile

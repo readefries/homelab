@@ -1,0 +1,156 @@
+---
+# Pocket-ID — OIDC provider (Tailscale's custom-OIDC identity source), active/warm-standby
+# across pocket_id_hosts (both midgard and asgard), same shape as the immich role: only
+# pocket_id_active_host actually creates and runs the jail. The standby gets NOTHING
+# pre-provisioned here — unlike immich's podman containers, Pocket-ID is a real Bastille
+# jail, and Bastille keeps a jail's jail.conf fragment inside the SAME parent ZFS dataset
+# as its /root (confirmed: `zfs list -r zroot/bastille` shows
+# zroot/bastille/jails/<name> and .../root as sibling datasets under one parent). So the
+# zrepl replica of that whole parent (see the zrepl role) arrives on the standby with its
+# own jail.conf already in place — there is deliberately no `bastille create` on the
+# standby, ever; a promote is "rename the replica into zroot/bastille/jails/pocket_id,
+# then bastille start pocket_id". This exact mechanic has no precedent in this repo
+# (immich isn't a Bastille jail) and is UNVERIFIED — see jails/pocket-id/README.md's
+# promote runbook, and drill it before trusting it in a real failover.
+
+- name: Sanity-check that pocket_id_active_host is one of the pocket_id hosts
+  ansible.builtin.assert:
+    that: pocket_id_active_host in groups['pocket_id_hosts']
+    fail_msg: >-
+      pocket_id_active_host is "{{ pocket_id_active_host }}", which is not in
+      [pocket_id_hosts] ({{ groups['pocket_id_hosts'] | join(', ') }}).
+  run_once: true
+
+- name: Set active/standby fact for this host
+  ansible.builtin.set_fact:
+    _pocket_id_active: "{{ inventory_hostname == pocket_id_active_host }}"
+
+# ---------------------------------------------------------------- the floating alias
+#
+# rc.conf alias slots 0-3 are the CARP VIPs, 4 is immich's (see group_vars). pocket_id
+# takes 5, immediately after — contiguous IS load-bearing (FreeBSD's netif stops at the
+# first missing aliasN on boot), which today only holds because pocket_id_active_host
+# and immich_active_host are the same value (midgard). If either is ever promoted
+# WITHOUT the other, the host left with a gap (alias4 present/absent while alias5 is
+# not) will still get its alias applied LIVE by the ifconfig task below — this only
+# risks the alias not coming back automatically on that host's NEXT REBOOT, until the
+# next ansible-playbook run re-applies it. Not eliminated, just narrow and self-healing;
+# noting it rather than hiding it.
+- name: Configure the floating pocket_id alias in rc.conf (active host)
+  ansible.builtin.blockinfile:
+    path: /etc/rc.conf
+    marker: "# {mark} ANSIBLE MANAGED POCKET_ID ALIAS"
+    block: |
+      ifconfig_{{ ext_if }}_alias{{ pocket_id_alias_index }}="inet {{ pocket_id_jail_ip }}/32"
+  when: _pocket_id_active
+
+- name: Remove the floating pocket_id alias from rc.conf (standby host)
+  ansible.builtin.blockinfile:
+    path: /etc/rc.conf
+    marker: "# {mark} ANSIBLE MANAGED POCKET_ID ALIAS"
+    state: absent
+  when: not _pocket_id_active
+
+- name: Read current addresses on the external interface
+  ansible.builtin.command: ifconfig {{ ext_if }}
+  register: _pocket_id_ifconfig
+  changed_when: false
+
+- name: Bring the alias up now (active host)
+  ansible.builtin.command: ifconfig {{ ext_if }} alias {{ pocket_id_jail_ip }}/32
+  when:
+    - _pocket_id_active
+    - "'inet ' ~ pocket_id_jail_ip ~ ' ' not in _pocket_id_ifconfig.stdout"
+  changed_when: true
+
+- name: Tear the alias down now (standby host) — enforces the one-host invariant
+  ansible.builtin.command: ifconfig {{ ext_if }} -alias {{ pocket_id_jail_ip }}
+  when:
+    - not _pocket_id_active
+    - "'inet ' ~ pocket_id_jail_ip ~ ' ' in _pocket_id_ifconfig.stdout"
+  changed_when: true
+
+# ---------------------------------------------------------------- the jail (active host only)
+- name: Create the pocket_id jail (active host only)
+  ansible.builtin.command: >
+    bastille create pocket_id {{ freebsd_release }} {{ pocket_id_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/pocket_id
+  when: _pocket_id_active
+
+- name: Apply the pocket_id Bastille template (active host only)
+  ansible.builtin.command: >
+    bastille template pocket_id {{ bastille_template_source }}/pocket-id
+  when: _pocket_id_active
+  changed_when: true
+
+- name: Start the pocket_id jail (active host only)
+  ansible.builtin.command: bastille start pocket_id
+  when: _pocket_id_active
+  changed_when: true
+
+# --- ENCRYPTION_KEY (secret) --------------------------------------------------------
+# Rendered as a separate key FILE, per Pocket-ID's own documented recommendation
+# (ENCRYPTION_KEY_FILE over inline ENCRYPTION_KEY) — same "secrets never go through
+# the Bastillefile's static CP" pattern as vaultwarden's ADMIN_TOKEN.
+- name: Render the Pocket-ID encryption key file (active host only)
+  ansible.builtin.template:
+    src: pocket-id-encryption.key.j2
+    dest: "{{ pocket_id_jail_root }}{{ pocket_id_encryption_key_file }}"
+    mode: "0600"
+  no_log: true
+  when: _pocket_id_active
+  register: _pocket_id_key
+
+- name: Render the Pocket-ID env (active host only)
+  ansible.builtin.template:
+    src: pocket-id.env.j2
+    dest: "{{ pocket_id_jail_root }}/usr/local/etc/pocket-id.env"
+    mode: "0600"
+  when: _pocket_id_active
+  register: _pocket_id_env
+
+# The `pocket-id` user is created by the port's postinstall INSIDE the jail's own
+# passwd database — it does not exist on the host, so ansible.builtin.file (which
+# resolves owner/group names on the HOST) can't use the name "pocket-id" directly
+# (unlike vaultwarden's `www`, a base-system user present on both host and jail).
+# Look up the real numeric uid/gid from inside the jail instead of hardcoding a
+# number, since each host's independent pkg install could allocate a different one.
+- name: Look up the pocket-id user's uid/gid inside the jail (active host only)
+  ansible.builtin.command: "bastille cmd pocket_id id -u pocket-id"
+  register: _pocket_id_uid
+  changed_when: false
+  when: _pocket_id_active
+
+- name: Look up the pocket-id group's gid inside the jail (active host only)
+  ansible.builtin.command: "bastille cmd pocket_id id -g pocket-id"
+  register: _pocket_id_gid
+  changed_when: false
+  when: _pocket_id_active
+
+- name: Ensure Pocket-ID's data dir exists and is owned by the pocket-id user (active host only)
+  ansible.builtin.file:
+    path: "{{ pocket_id_jail_root }}/var/db/pocket-id"
+    state: directory
+    owner: "{{ _pocket_id_uid.stdout_lines[-1] | trim }}"
+    group: "{{ _pocket_id_gid.stdout_lines[-1] | trim }}"
+    recurse: true
+  when: _pocket_id_active
+
+- name: Ensure Pocket-ID's rendered config files are owned by the pocket-id user (active host only)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: file
+    owner: "{{ _pocket_id_uid.stdout_lines[-1] | trim }}"
+    group: "{{ _pocket_id_gid.stdout_lines[-1] | trim }}"
+  loop:
+    - "{{ pocket_id_jail_root }}/usr/local/etc/pocket-id.env"
+    - "{{ pocket_id_jail_root }}{{ pocket_id_encryption_key_file }}"
+  when: _pocket_id_active
+
+# Restarts every run, same as vaultwarden's role — there's no non-deterministic
+# generation step to protect here, just a template render.
+- name: Restart the pocket_id jail service (active host only)
+  ansible.builtin.command: bastille service pocket_id pocket-id restart
+  when: _pocket_id_active
+  changed_when: true

@@ -137,6 +137,24 @@ immich_ml_ip: "172.16.2.17"
 immich_alias_index: 4
 immich_ml_alias_index: 4
 
+# ------------------------------------------------------------------------- pocket-id
+#
+# Pocket-ID — self-hosted OIDC provider, used as Tailscale's custom-OIDC identity
+# source (passkey login onto the tailnet itself, not app-level SSO for any other
+# service — Vaultwarden/Immich are explicitly out of scope). Unlike immich, this IS a
+# real Bastille jail (www/pocket-id is a real FreeBSD port), so it follows the
+# floating-alias pattern but does NOT need immich's from-scratch ZFS dataset carve-out
+# — see jails/pocket-id/README.md and the zrepl role below.
+pocket_id_active_host: midgard
+pocket_id_jail_ip: "172.16.3.20"
+# Continues the immich_alias_index/immich_ml_alias_index contiguous slot sequence
+# (0-3 CARP, 4 immich/immich-ml). This is only safe while pocket_id_active_host ==
+# immich_active_host — see the pocket_id role's own comment on this coupling.
+pocket_id_alias_index: 5
+pocket_id_app_url: "https://auth.xs4some.nl"
+pocket_id_encryption_key_file: "/usr/local/etc/pocket-id-encryption.key"
+# pocket_id_encryption_key is vaulted (group_vars/all/vault.yaml).
+
 # ZFS layout. The parent exists so `zfs snapshot -r` is atomic across library+pgdata —
 # a database snapshot that doesn't match the library snapshot means rows pointing at
 # files that never replicated, which Immich renders as broken assets. The ML model cache
@@ -171,12 +189,30 @@ immich_tz: "Europe/Amsterdam"
 # rejected (it would leave the DB seconds behind while the library is minutes behind, so a
 # failover lands on rows pointing at files that never arrived).
 #
-# The zrepl role runs on immich_hosts and derives source/puller from immich_active_host,
-# so a promote stays a single variable flip. No dedicated *_hosts group on purpose — that
-# would also have to be added to alerting_non_bastille_groups.
+# The zrepl role runs on freebsd_hosts and derives, PER JOB below, which side a given
+# host takes from that job's active_host — so a promote stays a single variable flip.
+# Host-identity material (CA, per-host certs) is shared across jobs; only the job
+# block itself (dataset, port) is per-service. immich's entry is unchanged from
+# before this became a list — verified via a no-op rendered-config diff before
+# pocket_id was added as a second job.
 zrepl_config_dir: "/usr/local/etc/zrepl"
-zrepl_port: 8888
 zrepl_sink_dataset: "zroot/zrepl-sink"
+zrepl_jobs:
+  - name: immich
+    active_host: "{{ immich_active_host }}"
+    dataset: "{{ immich_zfs_parent }}"
+    port: 8888
+  - name: pocket_id
+    active_host: "{{ pocket_id_active_host }}"
+    # Bastille keeps a jail's jail.conf fragment in the SAME parent dataset as its
+    # /root (confirmed: `zfs list -r zroot/bastille`), so replicating this whole
+    # parent recursively brings the replica's own jail.conf with it — no separate
+    # `bastille create` needed on the standby. See jails/pocket-id/README.md.
+    dataset: "zroot/bastille/jails/pocket_id"
+    # Distinct from immich's 8888 — each job this host is SOURCE for needs its own
+    # zrepl TLS listener; unverified whether zrepl's TLS `serve` type can share one
+    # listener across job blocks in this version, so treat as required until checked.
+    port: 8889
 
 # Which host holds the CA and signs both certificates. Fixed rather than derived from
 # immich_active_host: the certs must stay stable across a promote, and both hosts get one
@@ -342,6 +378,9 @@ caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
 # ADMIN_TOKEN (vaultwarden_admin_token, from the vault) is rendered through the jail
 # root from the host, same as caldav's htpasswd and redis.conf below.
 vaultwarden_jail_root: "/usr/local/bastille/jails/vaultwarden/root"
+# pocket-id.env and the encryption key file (both rendered through the jail root),
+# same pattern as vaultwarden_jail_root above.
+pocket_id_jail_root: "/usr/local/bastille/jails/pocket_id/root"
 # redis.conf is rendered by the role (needs this host's jail IP + a vaulted password),
 # so the role writes through the jail root from the host — same as caldav's htpasswd.
 redis_jail_root: "/usr/local/bastille/jails/redis/root"
@@ -372,6 +411,15 @@ backup_jobs:
     src: "/usr/local/bastille/jails/zigbee2mqtt/root/var/db/z2m"
     mount: "/mnt/zigbee2mqtt"
     dest: "filen:/backups/zigbee2mqtt"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # Confirmed live: the port's actual data dir is /var/db/pocket-id/data (the db file
+  # itself is pocket-id.db, not db.sqlite3 — jail-backup.sh's sqlite check globs for
+  # either name). Also holds uploads/application-images, backed up alongside the db.
+  - name: pocket_id
+    src: "/usr/local/bastille/jails/pocket_id/root/var/db/pocket-id/data"
+    mount: "/mnt/pocket_id"
+    dest: "filen:/backups/pocket_id"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
 

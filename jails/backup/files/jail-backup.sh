@@ -39,17 +39,22 @@ cp -a "$SRC/." "$SNAP/"
 # Ephemeral/regenerable — never worth backing up.
 rm -rf "$SNAP/tmp" "$SNAP/icon_cache" "$SNAP/.env.template"
 
-# If this service uses SQLite (e.g. Vaultwarden's db.sqlite3), fold the WAL into the
-# db copy and verify integrity so the archive holds one consistent, self-contained db.
-if [ -f "$SNAP/db.sqlite3" ]; then
-  log "checkpointing + verifying sqlite db"
-  sqlite3 "$SNAP/db.sqlite3" 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
-  if ! sqlite3 "$SNAP/db.sqlite3" 'PRAGMA integrity_check;' | grep -q '^ok$'; then
-    log "ERROR: sqlite integrity_check failed — aborting, not uploading a bad backup"
+# If this service uses SQLite, fold the WAL into the db copy and verify integrity so
+# the archive holds one consistent, self-contained db. Filename varies per service
+# (Vaultwarden's is db.sqlite3, Pocket-ID's is pocket-id.db) — glob at the top level
+# of $SRC rather than hardcode one name; each backup_jobs entry's `src` should point
+# directly at the directory containing the db file, same as Vaultwarden's and
+# Pocket-ID's entries do (both point at their service's own "data" subdirectory).
+for db in "$SNAP"/*.sqlite3 "$SNAP"/*.db; do
+  [ -f "$db" ] || continue
+  log "checkpointing + verifying sqlite db: $(basename "$db")"
+  sqlite3 "$db" 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
+  if ! sqlite3 "$db" 'PRAGMA integrity_check;' | grep -q '^ok$'; then
+    log "ERROR: sqlite integrity_check failed on $(basename "$db") — aborting, not uploading a bad backup"
     exit 1
   fi
-  rm -f "$SNAP/db.sqlite3-wal" "$SNAP/db.sqlite3-shm"
-fi
+  rm -f "${db}-wal" "${db}-shm"
+done
 
 TARBALL="$WORK/backup-${TS}.tar.gz"
 log "creating archive"

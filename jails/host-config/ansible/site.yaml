@@ -116,14 +116,26 @@
   roles:
     - immich
 
-# Runs on immich_hosts and works out source vs puller from immich_active_host, so it needs
-# no inventory group of its own. Must come AFTER the immich play: the source can only
-# serve zroot/immich once that play has created it.
-- name: Replicate the Immich library to the standby (zrepl, pull mode — see the
-    Replication section of jails/immich/README.md)
-  hosts: immich_hosts
+# Runs against BOTH hosts but only creates/starts the jail on pocket_id_active_host —
+# same shape as the Immich play above, but a real Bastille jail (see the pocket_id role
+# and jails/pocket-id/README.md for why the standby gets no `bastille create` at all).
+- name: Deploy the pocket-id jail (OIDC provider, active/warm-standby — see
+    jails/pocket-id/README.md)
+  hosts: pocket_id_hosts
   become: true
-  tags: [zrepl, immich]
+  tags: [pocket_id]
+  roles:
+    - pocket_id
+
+# Runs on freebsd_hosts (both real hosts) and works out source vs puller PER JOB in
+# zrepl_jobs from that job's own active_host — one shared CA/cert set, multiple
+# datasets. Must come AFTER the immich AND pocket-id plays: a source can only serve a
+# dataset once its own play has created it.
+- name: Replicate zrepl_jobs datasets to their standbys (pull mode — see the
+    Replication section of jails/immich/README.md and jails/pocket-id/README.md)
+  hosts: freebsd_hosts
+  become: true
+  tags: [zrepl, immich, pocket_id]
   roles:
     - zrepl
 

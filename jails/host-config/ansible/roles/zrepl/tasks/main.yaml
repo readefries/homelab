@@ -1,29 +1,32 @@
 ---
-# zrepl — ZFS replication of the Immich library/database from the active host to the
-# standby. Phase 6 of jails/immich/README.md; read the "Replication" section there for why
-# this is pull-mode and why postgres streaming replication was rejected.
+# zrepl — ZFS replication of each entry in zrepl_jobs (group_vars) from that job's own
+# active_host to the standby. Originally built for just Immich's library/database (Phase
+# 6 of jails/immich/README.md — read its "Replication" section for why this is pull-mode
+# and why postgres streaming replication was rejected); generalized into a job-list so
+# pocket-id could reuse the same host-trust/CA machinery for a second, independent
+# dataset. See jails/pocket-id/README.md for that job's specifics.
 #
-# Runs on immich_hosts (both). Which side a host takes is derived from immich_active_host
-# rather than from a separate inventory group, so a promote is still a single variable
-# flip — and so no new *_hosts group appears for the alerting role to misread as a
-# Bastille jail.
+# Runs on freebsd_hosts (both). This is about which TWO HOSTS trust each other for
+# replication in general — a fact about the hosts, not about any one job — so the CA/cert
+# material below is generated and distributed once, shared by every job. Which SIDE a
+# given host takes for a given JOB is derived per-job from that job's own active_host, so
+# a promote of either service independently is still a single variable flip.
 
-- name: Set replication role facts for this host
+- name: Set replication peer for this host
   ansible.builtin.set_fact:
-    _zrepl_is_source: "{{ inventory_hostname == immich_active_host }}"
+    # Job-independent: both jobs today share the same two hosts, so there is exactly one
+    # peer regardless of which job is being considered.
     _zrepl_peer: >-
-      {{ (groups['immich_hosts'] | difference([inventory_hostname]))[0] }}
-    # Both sides need the ACTIVE host's address: the source binds it, the puller dials it.
-    _zrepl_source_ip: "{{ hostvars[immich_active_host].host_ip0.split('/')[0] }}"
+      {{ (groups['freebsd_hosts'] | difference([inventory_hostname]))[0] }}
 
-- name: Sanity-check that immich_hosts is exactly a pair
+- name: Sanity-check that freebsd_hosts is exactly a pair
   ansible.builtin.assert:
-    that: groups['immich_hosts'] | length == 2
+    that: groups['freebsd_hosts'] | length == 2
     fail_msg: >-
-      The zrepl role assumes exactly two immich_hosts (one source, one puller) and derives
-      the peer by elimination. Found {{ groups['immich_hosts'] | length }}:
-      {{ groups['immich_hosts'] | join(', ') }}. Rework the peer derivation before adding
-      a third host.
+      The zrepl role assumes exactly two freebsd_hosts (one source, one puller per job)
+      and derives the peer by elimination. Found
+      {{ groups['freebsd_hosts'] | length }}: {{ groups['freebsd_hosts'] | join(', ') }}.
+      Rework the peer derivation before adding a third host.
   run_once: true
 
 - name: Install zrepl
@@ -64,7 +67,7 @@
 #
 # SANs matter here even though zrepl matches on CN: Go's TLS stack rejects certificates
 # with no SAN outright, so a CN-only cert fails the handshake before zrepl sees it.
-- name: Generate a host key and CSR for each immich host
+- name: Generate a host key and CSR for each freebsd host
   ansible.builtin.command: >-
     openssl req -newkey rsa:4096 -sha256 -nodes
     -keyout {{ zrepl_config_dir }}/{{ item }}.key
@@ -73,7 +76,7 @@
     -addext "subjectAltName=DNS:{{ item }}"
   args:
     creates: "{{ zrepl_config_dir }}/{{ item }}.csr"
-  loop: "{{ groups['immich_hosts'] | sort }}"
+  loop: "{{ groups['freebsd_hosts'] | sort }}"
   delegate_to: "{{ zrepl_ca_host }}"
   run_once: true
 
@@ -86,7 +89,7 @@
     -out {{ zrepl_config_dir }}/{{ item }}.crt
   args:
     creates: "{{ zrepl_config_dir }}/{{ item }}.crt"
-  loop: "{{ groups['immich_hosts'] | sort }}"
+  loop: "{{ groups['freebsd_hosts'] | sort }}"
   delegate_to: "{{ zrepl_ca_host }}"
   run_once: true
 
@@ -132,10 +135,14 @@
 
 # ------------------------------------------------------------------ the sink dataset
 #
-# Only the puller needs it. Created here rather than left to zrepl so its properties are
-# ours: canmount=off because nothing should ever mount the container itself, and the
-# received children carry readonly=on from the recv override in the config.
-- name: Create the replication sink dataset (puller only)
+# ONE shared parent for every job this host pulls: zrepl mirrors each job's full source
+# path underneath it (e.g. zroot/immich -> zroot/zrepl-sink/zroot/immich,
+# zroot/bastille/jails/pocket_id -> zroot/zrepl-sink/zroot/bastille/jails/pocket_id), so
+# multiple jobs land at different sub-paths without collision — no per-job dataset
+# needed here. Created if this host is puller for AT LEAST ONE job. canmount=off because
+# nothing should ever mount the container itself; the received children carry
+# readonly=on from each pull job's recv override.
+- name: Create the replication sink dataset (if puller for any job)
   ansible.builtin.command: >-
     zfs create -o canmount=off -o mountpoint=none {{ zrepl_sink_dataset }}
   register: _zrepl_sink
@@ -143,42 +150,50 @@
   failed_when:
     - _zrepl_sink.rc != 0
     - "'dataset already exists' not in _zrepl_sink.stderr"
-  when: not _zrepl_is_source
+  when: zrepl_jobs | selectattr('active_host', 'ne', inventory_hostname) | list | length > 0
 
 # ------------------------------------------------------------------ pf
 #
-# zrepl's mutual TLS is the real access control; this narrows who can even reach the
-# listener. Same shape and same reasoning as the immich-ml rules: FILTER rules appended at
-# EOF are fine (pf requires translation before filtering, and these are not translation),
-# pass must be `quick` and must precede the block since filter rules are last-match-wins.
-- name: Restrict the zrepl listener to the peer host (source only)
+# zrepl's mutual TLS is the real access control; this narrows who can even reach each
+# job's listener. One block per job (distinct marker, since each job listens on its own
+# port and this host can be source for some jobs and puller for others simultaneously).
+# Same shape and reasoning as the immich-ml rules: FILTER rules appended at EOF are fine
+# (pf requires translation before filtering, and these are not translation), pass must
+# be `quick` and must precede the block since filter rules are last-match-wins.
+- name: Restrict each job's zrepl listener to the peer host (jobs this host sources)
   ansible.builtin.blockinfile:
     path: /etc/pf.conf
     create: true
-    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS"
+    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS ({{ item.name }})"
     block: |
-      pass in quick on {{ ext_if }} inet proto tcp from {{ hostvars[_zrepl_peer].host_ip0.split('/')[0] }} to {{ _zrepl_source_ip }} port {{ zrepl_port }} keep state
-      block in quick on {{ ext_if }} inet proto tcp to {{ _zrepl_source_ip }} port {{ zrepl_port }}
-  when: _zrepl_is_source
+      pass in quick on {{ ext_if }} inet proto tcp from {{ hostvars[_zrepl_peer].host_ip0.split('/')[0] }} to {{ hostvars[item.active_host].host_ip0.split('/')[0] }} port {{ item.port }} keep state
+      block in quick on {{ ext_if }} inet proto tcp to {{ hostvars[item.active_host].host_ip0.split('/')[0] }} port {{ item.port }}
+  loop: "{{ zrepl_jobs | selectattr('active_host', 'equalto', inventory_hostname) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
   register: _zrepl_pf
 
 # The standby must not keep a stale rule pointing at an address it no longer serves.
-- name: Remove the zrepl pf rules (puller)
+- name: Remove each job's zrepl pf rules (jobs this host does not source)
   ansible.builtin.blockinfile:
     path: /etc/pf.conf
-    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS"
+    marker: "# {mark} ANSIBLE MANAGED ZREPL ACCESS ({{ item.name }})"
     state: absent
-  when: not _zrepl_is_source
+  loop: "{{ zrepl_jobs | rejectattr('active_host', 'equalto', inventory_hostname) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
   register: _zrepl_pf_absent
 
 - name: Validate pf.conf before loading
   ansible.builtin.command: pfctl -n -f /etc/pf.conf
-  when: _zrepl_pf is changed or _zrepl_pf_absent is changed
+  when: (_zrepl_pf.results | selectattr('changed') | list | length > 0)
+    or (_zrepl_pf_absent.results | selectattr('changed') | list | length > 0)
   changed_when: false
 
 - name: Reload pf
   ansible.builtin.command: pfctl -f /etc/pf.conf
-  when: _zrepl_pf is changed or _zrepl_pf_absent is changed
+  when: (_zrepl_pf.results | selectattr('changed') | list | length > 0)
+    or (_zrepl_pf_absent.results | selectattr('changed') | list | length > 0)
   changed_when: true
 
 # ------------------------------------------------------------------ config + service

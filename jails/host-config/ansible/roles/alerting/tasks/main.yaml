@@ -38,19 +38,31 @@
 # cannot exist. Those groups are covered by check-podman.sh below instead. Any future
 # non-Bastille service must be added to that list in the SAME commit as its inventory
 # group.
+#
+# pocket_id_hosts is excluded from this same list for a DIFFERENT reason: it IS a real
+# Bastille jail (unlike immich), but — like immich — only actually runs on
+# pocket_id_active_host, not on every host in the group; the standby never gets a
+# `bastille create` at all (see the pocket_id role). So it's rejected from the generic
+# per-group derivation below and added back explicitly, active-host-only, the same way
+# immich's containers are added to the podman list further down — just still checked via
+# check-jails.sh/`bastille list`, since it genuinely is a Bastille jail once it exists.
 - name: Compute expected jails for this host
   ansible.builtin.set_fact:
     _alerting_expected_jails: >-
       {{
-        groups
-        | dict2items
-        | rejectattr('key', 'equalto', 'freebsd_hosts')
-        | selectattr('key', 'match', '.*_hosts$')
-        | rejectattr('key', 'in', alerting_non_bastille_groups)
-        | selectattr('value', 'contains', inventory_hostname)
-        | map(attribute='key')
-        | map('regex_replace', '_hosts$', '')
-        | list
+        (
+          groups
+          | dict2items
+          | rejectattr('key', 'equalto', 'freebsd_hosts')
+          | selectattr('key', 'match', '.*_hosts$')
+          | rejectattr('key', 'in', alerting_non_bastille_groups + ['pocket_id_hosts'])
+          | selectattr('value', 'contains', inventory_hostname)
+          | map(attribute='key')
+          | map('regex_replace', '_hosts$', '')
+          | list
+        )
+        +
+        (['pocket_id'] if inventory_hostname == pocket_id_active_host else [])
       }}
 
 # The podman-side equivalent of the derivation above: which containers this host should
