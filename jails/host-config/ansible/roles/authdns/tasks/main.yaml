@@ -157,6 +157,10 @@
   changed_when: "'updating ' in _nsd_update.stdout"
   failed_when: _nsd_update.rc != 0
 
+- name: Validate NSD config with the currently installed binary
+  ansible.builtin.command: bastille cmd authdns nsd-checkconf /usr/local/etc/nsd/nsd.conf
+  changed_when: false
+
 - name: Ensure NSD is running
   ansible.builtin.command: bastille cmd authdns service nsd status
   register: _nsd_status

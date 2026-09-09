@@ -49,17 +49,34 @@ latest=$(fetch -qo - "https://codeberg.org/api/v1/packages/${PKG_OWNER}?type=gen
 	| jq -r "[.[] | select(.name==\"${PKG_NAME}\")] | sort_by(.created_at) | last | .version // empty" \
 	2>/dev/null)
 
+# This config intentionally relies on a patched NSD directive
+# (drop-unauthoritative). Validate with nsd-checkconf first so we can detect a
+# drifted/broken binary even when the local version marker still says "latest".
+conf_ok=true
+if ! bastille cmd "$JAIL" nsd-checkconf /usr/local/etc/nsd/nsd.conf >/dev/null 2>&1; then
+	conf_ok=false
+fi
+
 if [ -z "$latest" ]; then
-	echo "could not determine latest ${PKG_NAME} version, skipping"
+	echo "could not determine latest ${PKG_NAME} version"
+	if [ "$conf_ok" = false ]; then
+		echo "and current NSD fails nsd-checkconf; refusing to continue"
+		[ -x "$NTFY" ] && "$NTFY" high "NSD update check failed on $(hostname)" "Could not determine latest ${PKG_NAME} version, and current NSD does not accept nsd.conf (likely unpatched drop-unauthoritative mismatch)."
+		exit 1
+	fi
 	exit 0
 fi
 
 current=""
 [ -f "$VERSION_MARKER" ] && current=$(cat "$VERSION_MARKER")
 
-if [ "$latest" = "$current" ]; then
+if [ "$latest" = "$current" ] && [ "$conf_ok" = true ]; then
 	echo "${PKG_NAME} already on latest (${current})"
 	exit 0
+fi
+
+if [ "$latest" = "$current" ] && [ "$conf_ok" = false ]; then
+	echo "${PKG_NAME} marker is ${current}, but nsd-checkconf fails; forcing reinstall of ${latest}"
 fi
 
 echo "updating ${PKG_NAME}: ${current:-<none>} -> ${latest}"

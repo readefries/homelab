@@ -1,0 +1,67 @@
+#!/bin/sh
+# AuthDNS health check: verifies the authdns jail exists, NSD is running, the
+# config contains the ISP-required drop-unauthoritative setting, and the
+# installed NSD binary accepts that config (patched build present).
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+JAIL=authdns
+CONF=/usr/local/etc/nsd/nsd.conf
+MARKER=/usr/local/etc/nsd/.nsd-freebsd-version
+JAILROOT=/usr/local/bastille/jails/${JAIL}/root
+
+bad=0
+details=""
+
+# Bail out clearly if the jail itself is gone/misnamed on this host.
+if [ ! -d "$JAILROOT" ]; then
+  alert_if_changed authdns bad urgent \
+    "authdns jail missing on $(hostname)" \
+    "Expected Bastille jail '${JAIL}' is not present at ${JAILROOT}."
+  exit 1
+fi
+
+cmd_ok=1
+if ! bastille cmd "$JAIL" true >/dev/null 2>&1; then
+  bad=1
+  cmd_ok=0
+  details="${details}cannot run commands in jail '${JAIL}' (jail may be stopped)\n"
+fi
+
+if [ "$cmd_ok" -eq 1 ] && ! bastille cmd "$JAIL" test -f "$CONF"; then
+  bad=1
+  details="${details}missing ${CONF}\n"
+fi
+
+if [ "$cmd_ok" -eq 1 ] && ! bastille cmd "$JAIL" test -f "$MARKER"; then
+  # Advisory only: older/manual installs may be patched but lack this marker.
+  details="${details}note: missing ${MARKER} (patch tracking marker absent)\n"
+fi
+
+if [ "$cmd_ok" -eq 1 ] && ! bastille cmd "$JAIL" grep -q '^[[:space:]]*drop-unauthoritative:[[:space:]]*yes' "$CONF"; then
+  bad=1
+  details="${details}drop-unauthoritative missing from ${CONF}\n"
+fi
+
+if [ "$cmd_ok" -eq 1 ] && ! checkconf_out=$(bastille cmd "$JAIL" nsd-checkconf "$CONF" 2>&1); then
+  bad=1
+  details="${details}nsd-checkconf failed: $(echo "$checkconf_out" | tail -1)\n"
+  if echo "$checkconf_out" | grep -qi 'drop-unauthoritative'; then
+    details="${details}likely running an unpatched NSD build\n"
+  fi
+fi
+
+if [ "$cmd_ok" -eq 1 ] && ! bastille cmd "$JAIL" service nsd onestatus >/dev/null 2>&1; then
+  bad=1
+  details="${details}service nsd is not running\n"
+fi
+
+if [ "$bad" -eq 1 ]; then
+  printf '%b' "$details"
+  alert_if_changed authdns bad urgent \
+    "authdns unhealthy on $(hostname)" \
+    "$(printf '%b' "$details")"
+  exit 1
+else
+  alert_if_changed authdns ok
+fi

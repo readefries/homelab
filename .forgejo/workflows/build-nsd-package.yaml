@@ -186,6 +186,22 @@ jobs:
             "https://codeberg.org/api/packages/${PKG_OWNER}/generic/${PKG_NAME}/${pkg_version}/${file}"
           echo "Published ${file}"
 
+      - name: Alert on build failure (ntfy)
+        if: ${{ failure() && secrets.NTFY_TOPIC != '' }}
+        run: |
+          set -e
+          msg="Patched NSD build failed in ${GITHUB_REPOSITORY} (${GITHUB_WORKFLOW}) on ${GITHUB_REF_NAME}."
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          curl -fsS \
+            -H "Title: NSD patch build failed" \
+            -H "Priority: urgent" \
+            -d "${msg} Details: ${run_url}" \
+            "https://ntfy.sh/${{ secrets.NTFY_TOPIC }}" >/dev/null
+
+      - name: Warn if ntfy topic is missing
+        if: ${{ failure() && secrets.NTFY_TOPIC == '' }}
+        run: echo "Workflow failed but no NTFY_TOPIC secret is configured; cannot send ntfy alert."
+
       - name: Clean up build directory
         if: always()
         run: rm -rf /tmp/nsd-build
