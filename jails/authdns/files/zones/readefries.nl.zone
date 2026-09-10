@@ -6,7 +6,7 @@ $TTL 300
 ; zone hosted here instead of on ClouDNS, to stay under ClouDNS's per-account record
 ; limit (see authdns_zones's comment in group_vars). Explicit 3600 TTL here, longer
 ; than the file's $TTL 300 default — matches xs4some.nl.zone's own SOA convention.
-@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026090903 7200 1800 1209600 3600
+@                                   3600 IN SOA   ns.xs4some.nl. hostmaster.readefries.nl. 2026091001 7200 1800 1209600 3600
 
 ; NS RECORDS
 ; ns.xs4some.nl listed first (own nameserver as primary/first, per TransIP's own KB
@@ -72,7 +72,7 @@ _imap._tcp 300 IN SRV 10 0 993 imap.soverin.net.
 _smtp._tcp 300 IN SRV 10 0 587 smtp.soverin.net.
 
 _mailshield 300 IN TXT "mailshield-verify=w0enge1ynZOP5gTKxH-eTat0yzTi2nN6"
-_dmarc 300 IN TXT "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@soverin.net,mailto:7aeca8a1@reports.mailshield.app; pct=100; ri=86400; adkim=r; aspf=s; ruf=mailto:7aeca8a1@reports.mailshield.app"
+_dmarc 300 IN TXT "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@soverin.net,mailto:7aeca8a1@reports.mailshield.app; pct=100; ri=86400; adkim=r; aspf=s; ruf=mailto:7aeca8a1@reports.mailshield.app; fo=1"
 _smtp._tls 300 IN TXT "v=TLSRPTv1; rua=mailto:7aeca8a1@reports.mailshield.app"
 _mta-sts 300 IN TXT "v=STSv1; id=h1qRiGkF"
 mta-sts 300 IN CNAME readefries.nl.
