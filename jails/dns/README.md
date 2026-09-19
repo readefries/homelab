@@ -1,8 +1,9 @@
 # DNS (FreeBSD jail)
 
-Bastille jail running on **both** `midgard` and `asgard` (active/passive, like
-[`ingress`](../ingress)). Uses **AdGuard Home** for the filtering frontend — a Go
-binary with official FreeBSD builds covering blocklists, DoH/DoT, and a web UI.
+Bastille jail, single-host on `midgard` since asgard's 2026-09 decommission (used to
+run active/passive on both, like [`ingress`](../ingress)). Uses **AdGuard Home** for
+the filtering frontend — a Go binary with official FreeBSD builds covering
+blocklists, DoH/DoT, and a web UI.
 
 ## Components
 
@@ -29,9 +30,9 @@ binary with official FreeBSD builds covering blocklists, DoH/DoT, and a web UI.
 **Deployed and serving on midgard** (2026-07-19). AdGuard Home answers on the jail
 IP `172.16.3.7:53` (plain DNS) and `:3000` (web UI), forwarding to Unbound on
 `:5335`; the StevenBlack fakenews-gambling blocklist (~89.6k rules) loads and blocks
-(verified: `doubleclick.net` -> `0.0.0.0`, `example.com` resolves recursively). Still
-single-host — not yet running on asgard (doesn't exist yet), and not yet fronted by
-`ingress`/DoT.
+(verified: `doubleclick.net` -> `0.0.0.0`, `example.com` resolves recursively). Now
+fronted by `ingress`/DoT (see Components above) and permanently single-host — asgard,
+which briefly ran a second copy, was decommissioned 2026-09.
 
 Resolved during first deploy:
 
@@ -62,9 +63,10 @@ Resolved during first deploy:
 - [ ] Decide whether AdGuard Home's DNS database (query log, blocklist cache) needs to
   stay in sync between the two hosts' jails, or whether "cold start on failover" is fine
 - [x] Assign a real jail IP — `dns_jail_ip`, now per-host in
-  `../host-config/ansible/host_vars/` (`172.16.3.7` on midgard, `172.16.2.7` on
-  asgard; see the addressing table in `../README.md`). Both are allowed in
-  `files/unbound.conf`'s `access-control`, since that file is a static `CP`.
+  `../host-config/ansible/host_vars/` (`172.16.3.7` on midgard; asgard's `172.16.2.7`
+  counterpart is gone with its 2026-09 decommission — see the addressing table in
+  `../README.md`). Both were allowed in `files/unbound.conf`'s `access-control`
+  while asgard existed, since that file is a static `CP`.
 - [ ] Set the AdGuard admin password via the web UI — the committed config has
   `users: []` on purpose (no password in git), so the UI is currently open on :3000
 - [ ] Point `ingress`'s Caddyfile at this jail's IP once `ingress` itself is built

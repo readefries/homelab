@@ -7,7 +7,8 @@
     - bastille-install
     - carp
 
-- name: Deploy ingress jail (both hosts, active/passive via CARP)
+- name: Deploy ingress jail (active/passive via CARP — single-host since asgard's
+    2026-09 decommission, CARP machinery left in place rather than ripped out)
   hosts: ingress_hosts
   become: true
   tags: [ingress]
@@ -15,7 +16,8 @@
     - ingress
     - ingress-pf-redirect
 
-- name: Deploy DNS jail (both hosts, active/passive via CARP)
+- name: Deploy DNS jail (active/passive via CARP — single-host since asgard's
+    2026-09 decommission)
   hosts: dns_hosts
   become: true
   tags: [dns]
@@ -58,9 +60,8 @@
   roles:
     - zigbee2mqtt
 
-- name: Deploy web jail (both hosts, identical static content — no VIP of its own,
-    just so ingress always has a local copy to proxy to regardless of which host is
-    currently CARP-active)
+- name: Deploy web jail (single host since asgard's 2026-09 decommission; no VIP of
+    its own, ingress proxies to it locally)
   hosts: web_hosts
   become: true
   tags: [web]
@@ -75,9 +76,8 @@
   roles:
     - backup
 
-- name: Deploy redis jail (Immich's job queue — both hosts, one local copy each; see
-    jails/redis/README.md for why this is a Bastille jail and not the fourth container
-    in the Immich stack)
+- name: Deploy redis jail (Immich's job queue; see jails/redis/README.md for why this
+    is a Bastille jail and not the fourth container in the Immich stack)
   hosts: redis_hosts
   become: true
   tags: [redis]
@@ -90,57 +90,63 @@
 # of the three plays below. podman-host must come first (it installs the runtime), and
 # redis above must come before the server stack (the server needs its queue reachable at
 # startup).
-- name: Install the podman/ocijail container runtime (Immich's runtime — both hosts)
+- name: Install the podman/ocijail container runtime (Immich's runtime)
   hosts: immich_hosts:immich_ml_hosts
   become: true
   tags: [podman, immich]
   roles:
     - podman-host
 
-- name: Deploy the Immich machine-learning container (pinned to asgard — stateless and
-    RAM-hungry, and asgard has the memory while midgard has the disk)
+- name: Deploy the Immich machine-learning container (co-located on midgard —
+    stateless and RAM-hungry, formerly split onto asgard before its decommission)
   hosts: immich_ml_hosts
   become: true
   tags: [immich-ml, immich]
   roles:
     - immich-ml
 
-# Runs against BOTH hosts but only starts the stack on immich_active_host; the standby
-# branch actively removes the floating alias, which is what keeps 172.16.3.17 on exactly
-# one host. ML first, above, so the endpoint exists before the server comes up.
-- name: Deploy the Immich server stack (postgres + server, active/warm-standby — see the
-    promote runbook in jails/immich/README.md)
+# Single host (immich_hosts) since asgard's 2026-09 decommission — the active/warm-standby
+# promote story in jails/immich/README.md is now historical, kept there as a runbook in
+# case a second host is ever added again, not a live capability today. immich_active_host
+# still gates which host starts the stack, harmlessly, since it's the only member either
+# way. ML first, above, so the endpoint exists before the server comes up.
+- name: Deploy the Immich server stack (postgres + server — see jails/immich/README.md;
+    the promote runbook there is historical since asgard's decommission)
   hosts: immich_hosts
   become: true
   tags: [immich]
   roles:
     - immich
 
-# Runs against BOTH hosts but only creates/starts the jail on pocket_id_active_host —
-# same shape as the Immich play above, but a real Bastille jail (see the pocket_id role
-# and jails/pocket-id/README.md for why the standby gets no `bastille create` at all).
-- name: Deploy the pocket-id jail (OIDC provider, active/warm-standby — see
-    jails/pocket-id/README.md)
+# Single host (pocket_id_hosts) since asgard's 2026-09 decommission — same shape as the
+# Immich play above, and same caveat: the promote runbook in jails/pocket-id/README.md is
+# now historical.
+- name: Deploy the pocket-id jail (OIDC provider — see jails/pocket-id/README.md;
+    the promote runbook there is historical since asgard's decommission)
   hosts: pocket_id_hosts
   become: true
   tags: [pocket_id]
   roles:
     - pocket_id
 
-# Runs on freebsd_hosts (both real hosts) and works out source vs puller PER JOB in
-# zrepl_jobs from that job's own active_host — one shared CA/cert set, multiple
-# datasets. Must come AFTER the immich AND pocket-id plays: a source can only serve a
-# dataset once its own play has created it.
-- name: Replicate zrepl_jobs datasets to their standbys (pull mode — see the
-    Replication section of jails/immich/README.md and jails/pocket-id/README.md)
-  hosts: freebsd_hosts
-  become: true
-  tags: [zrepl, immich, pocket_id]
-  roles:
-    - zrepl
+# DISABLED since asgard's 2026-09 decommission. The zrepl role hard-asserts exactly two
+# freebsd_hosts (`groups['freebsd_hosts'] | length == 2`) — it was built to replicate to
+# a standby, and with midgard as the only host there is no standby to replicate to.
+# Reworking it to degrade gracefully to zero hosts wasn't worth doing for a role with
+# nothing left to do: Filen backup (see the `backup` play above) is the deliberately
+# accepted remaining data-safety net for Immich/Pocket-ID now, not an oversight — see
+# jails/immich/README.md's Replication section and jails/host-config/ansible/inventory.
+# Re-enable (and fix the assert) if a second host is ever added again.
+# - name: Replicate zrepl_jobs datasets to their standbys (pull mode — see the
+#     Replication section of jails/immich/README.md and jails/pocket-id/README.md)
+#   hosts: freebsd_hosts
+#   become: true
+#   tags: [zrepl, immich, pocket_id]
+#   roles:
+#     - zrepl
 
-- name: Deploy authoritative DNS hidden master (both hosts, active/passive via its
-    own dedicated CARP VIP — see authdns/README.md)
+- name: Deploy authoritative DNS hidden master (single host since asgard's 2026-09
+    decommission — see authdns/README.md; the role itself is separately being retired)
   hosts: authdns_hosts
   become: true
   tags: [authdns]
@@ -148,10 +154,10 @@
     - authdns
     - authdns-pf-redirect
 
-- name: Deploy FreeBSD-native Forgejo Actions runner (both hosts, one runner each —
-    see jails/codeberg-runner/README.md; this is the bare-metal counterpart to the
-    k8s codeberg-runner Helm deployment, for jobs that need a real FreeBSD build
-    environment rather than a Linux container)
+- name: Deploy FreeBSD-native Forgejo Actions runner (single host since asgard's
+    2026-09 decommission — see jails/codeberg-runner/README.md; this is the bare-metal
+    counterpart to the k8s codeberg-runner Helm deployment, for jobs that need a real
+    FreeBSD build environment rather than a Linux container)
   hosts: codeberg_runner_bsd_hosts
   become: true
   tags: [codeberg-runner-bsd]

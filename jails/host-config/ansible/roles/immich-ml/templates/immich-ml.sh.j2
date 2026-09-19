@@ -1,11 +1,13 @@
 #!/bin/sh
 # Immich machine-learning container — rendered by the `immich-ml` Ansible role.
 #
-# Lives on asgard, apart from the rest of the stack, for one concrete reason: it is the
-# only STATELESS piece (the server POSTs images to it over HTTP; the sole local state is
-# a ~1 GB model cache that regenerates itself), it is the RAM hog (2-4 GB), and asgard
-# has the memory while midgard has the disk. Verified working cross-host during the
-# Phase 0 spike: midgard's server produced a 512-dim CLIP embedding via this endpoint.
+# Runs as a separate container from the rest of the stack for one concrete reason: it is
+# the only STATELESS piece (the server POSTs images to it over HTTP; the sole local state
+# is a ~1 GB model cache that regenerates itself), and it is the RAM hog (2-4 GB). Used to
+# be split onto asgard for that reason (asgard had the memory, midgard the disk); now
+# co-located on midgard since asgard is being decommissioned. Verified working cross-host
+# during the Phase 0 spike, back when it was split: midgard's server produced a 512-dim
+# CLIP embedding via this endpoint.
 #
 # CPU-only inference. There is no ROCm in FreeBSD ports at all, so onnxruntime has no
 # AMD execution provider — this is not a packaging gap that might close, and no amount

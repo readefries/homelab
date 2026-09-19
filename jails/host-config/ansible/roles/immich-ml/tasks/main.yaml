@@ -1,11 +1,11 @@
 ---
-# Immich machine-learning container, pinned to asgard. See the stack script's header for
-# why it lives apart from the rest of the stack (stateless + RAM-hungry, and asgard has
-# the RAM while midgard has the disk).
+# Immich machine-learning container. Used to be pinned to asgard (asymmetric RAM/disk
+# split); now co-located on midgard since asgard is being decommissioned. See the stack
+# script's header for why it's a separate container from the rest of the stack
+# (stateless + RAM-hungry, CPU-only inference either way).
 #
-# This does NOT float on failover. It is stateless, so both hosts can reach it wherever
-# it is; if asgard itself is the one that dies, Immich degrades to "no smart search / no
-# face detection" and keeps serving photos, which is an acceptable partial outage.
+# This does NOT float on failover — it's stateless, so wherever it runs, both hosts (while
+# there were two) could reach it over the LAN.
 
 - name: Create the ML model cache dataset
   ansible.builtin.command: zfs create {{ immich_ml_cache_dataset }}
@@ -46,10 +46,10 @@
 #
 # immich_jail_ip gets its own pass on top of the two host_ip0 rules because the server
 # container runs with --network=host and is therefore not bound to any one address: the
-# source it picks for 172.16.2.17 should be the interface's primary address (host_ip0),
+# source it picks for immich_ml_ip should be the interface's primary address (host_ip0),
 # but the floating alias lives on the same interface and the same /22, so allowing it too
 # removes a silent "smart search does nothing" failure mode. Costs no real exposure — it
-# is the same host either way.
+# is the same host either way (more so now that server and ML co-locate on midgard).
 - name: Restrict the ML endpoint to the immich hosts
   ansible.builtin.blockinfile:
     path: /etc/pf.conf

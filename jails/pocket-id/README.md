@@ -60,7 +60,13 @@ a `zrepl_jobs` list in `group_vars/all/vars.yaml` — each job gets its own port
 8888 for immich, 8889 for pocket_id, since they're distinct zrepl TLS listeners on
 the same source host).
 
-### Promote runbook (undrilled — read the caveat above before relying on this)
+### Promote runbook (HISTORICAL — asgard decommissioned 2026-09, zrepl disabled)
+
+This runbook depended on a second host and the `zrepl` role, both gone now (hardware
+sold; `zrepl` hard-asserts exactly two `freebsd_hosts` and its play in `site.yaml` is
+commented out). Kept below for reference in case a second host is ever added again —
+it was undrilled even when asgard existed, so treat it as a starting point, not a
+tested procedure.
 
 ```sh
 # 1. midgard (or whichever is currently active): stop serving.
@@ -176,10 +182,12 @@ uploads to `filen:/backups/pocket_id/`.
 **Deployed and live on midgard** (2026-09-08) at `172.16.3.20:1411`, fronted by
 `ingress` at `https://auth.xs4some.nl` — confirmed serving Pocket-ID's login page
 with its own nonce-based CSP intact. WebFinger confirmed working (`subject` echoes
-the queried `resource`). zrepl replication to asgard confirmed running (both
-`immich_source`/`pocket_id_source` jobs healthy on midgard, both
+the queried `resource`). zrepl replication to asgard confirmed running at the time
+(both `immich_source`/`pocket_id_source` jobs healthy on midgard, both
 `immich_pull`/`pocket_id_pull` completing cleanly on asgard, replica dataset
-confirmed `readonly=on`). Backup job confirmed working end-to-end.
+confirmed `readonly=on`) — **since disabled** along with asgard's 2026-09
+decommission; Filen backup is the remaining data-safety net. Backup job confirmed
+working end-to-end.
 
 Not yet done:
 - [ ] The promote runbook above is undrilled — do a real fail-over-and-back test

@@ -1,9 +1,9 @@
 # Immich
 
 **Status: DEPLOYED and serving (2026-08-08).** Immich **v3.1.0** is live on midgard at
-**`byld.readefries.nl`** ("byld" = Frisian for image), with `immich-ml` on asgard and the
-job queue in the `redis` Bastille jail. The Phase 0 spike (2026-08-07) is in
-`spike/RESULTS.md`.
+**`byld.readefries.nl`** ("byld" = Frisian for image), with `immich-ml` co-located on
+midgard (moved from asgard 2026-09, see below) and the job queue in the `redis`
+Bastille jail. The Phase 0 spike (2026-08-07) is in `spike/RESULTS.md`.
 
 > `photos.xs4some.nl` is a **transitional** second hostname on the same Caddy site block,
 > kept only so clients configured before the 2026-08-09 rename keep syncing. Both hostnames
@@ -23,19 +23,23 @@ job queue in the `redis` Bastille jail. The Phase 0 spike (2026-08-07) is in
 > live in [`jails/ingress/README.md`](../ingress/README.md#adding-a-new-hostname-let-dns-propagate-first);
 > read it before adding any further hostname under `readefries.nl`.
 
-### One thing is NOT done: the ML endpoint is not wired up
+### One thing was NOT done: the ML endpoint was never wired up
 
-`immich-ml` is running on asgard and answers `/ping`, but **Immich has never called it** —
-its model cache is still empty and its log stops at container start. Machine Learning URLs
-live in the database (system config), so no role can set them:
+`immich-ml` ran on asgard and answered `/ping`, but **Immich never called it** — its
+model cache stayed empty and its log never went past container start (confirmed live
+2026-09-19: container `exited`, last activity a restart on 2026-08-15, no inference
+request ever logged). Machine Learning URLs live in the database (system config), so no
+role can set them:
 
 > Administration → Settings → Machine Learning → **Machine Learning URLs** →
-> `http://172.16.2.17:3003`
+> `http://172.16.3.21:3003` (was `http://172.16.2.17:3003` on asgard)
 
 Until that is set, Immich uses its default `http://localhost:3003`, which does not exist on
 midgard — so **smart search and face detection are silently doing nothing**. The setting
 takes a list, so a local fallback can sit alongside it. Re-run Administration → Jobs →
 Smart Search / Face Detection afterwards to backfill anything ingested in the meantime.
+**Don't repeat the miss this time** — the asgard-to-midgard move is a good moment to
+actually set this, since it was never done in the first place.
 
 ### What the first deploy cost — four real bugs
 
@@ -166,7 +170,7 @@ invocations were verified end to end in the spike.
 | `immich-server` | midgard (active) | `172.16.3.17:2283` | floats on failover, see below |
 | `immich-postgres` | with the server | **must be pinned to** `127.0.0.1:5432` | pgvector 0.8.2 + VectorChord 0.5.3 |
 | redis | with the server | **must be pinned to** `127.0.0.1:6379` | job queue; Bastille jail, see below |
-| `immich-ml` | **asgard** | `172.16.2.17:3003` | stateless, see below |
+| `immich-ml` | midgard | `172.16.3.21:3003` | stateless, see below; formerly asgard |
 
 ### Networking: host mode, no pf changes
 
@@ -175,15 +179,18 @@ spike: podman's port publishing on FreeBSD needs `cni-rdr` pf anchors, an outbou
 rule and `net.pf.filter_local=1`, and **none of that is required**. The whole stack was
 verified with `/etc/pf.conf` untouched.
 
-Reachability comes from the rge0 alias instead, and was confirmed from the ingress jail
-on *both* hosts (asgard's Caddy proxying midgard's stack cross-host, which the shared
-`Caddyfile.j2` requires).
+Reachability comes from the rge0 alias instead, and was originally confirmed from the
+ingress jail on *both* hosts (asgard's Caddy proxying midgard's stack cross-host, which
+the shared `Caddyfile.j2` requires) — back when the stack was split across hosts. Now
+that everything co-locates on midgard, that cross-host proxying no longer happens, but
+the shared `Caddyfile.j2` mechanism is unchanged.
 
 The cost is that host networking gives every container the host's addresses, so
 **postgres and redis must be explicitly bound to loopback** — postgres defaults to
 `listen_addresses = '*'` and was observed exposed on the LAN during the spike. Likewise
-`immich-ml` on asgard listens on `0.0.0.0:3003` with no authentication and must be
-restricted to midgard.
+`immich-ml` listens on `0.0.0.0:3003` with no authentication and must be restricted to
+the immich hosts (the `immich-ml` role's pf rules do this dynamically off
+`immich_hosts`, so this held automatically across the asgard-to-midgard move).
 
 If published ports are ever needed anyway, `spike/RESULTS.md` records the pf ordering
 trap: appending podman's block at EOF makes `pfctl -f` **fail outright**, because our
@@ -197,24 +204,26 @@ three-line Bastille jail drops midgard's container count from three to two and k
 piece of the stack in the well-understood runtime. Redis holds only the ephemeral job
 queue, so it needs no failover coordination.
 
-### Why ML lives on asgard
+### Why ML is a separate container
 
 `immich-ml` is the only stateless piece of the stack — the server POSTs images to it
 over HTTP and the only local state is a ~1 GB HuggingFace model cache, which is
 regenerable. It is also the RAM hog (2–4 GB) and is CPU-only on FreeBSD (no GPU
-acceleration exists for this platform).
+acceleration exists for this platform — see [[immich-gpu-passthrough-dead-end]] in
+memory / the GPU investigation further down this file for why).
 
-The hosts are asymmetric in exactly the useful direction: asgard has ~27 G free RAM
-against midgard's ~14 G, while midgard has the disk (1.7 T vs 887 G). So the memory-
-hungry stateless piece goes to the host with memory, and the data stays on the host
-with disk. Face detection and smart search then stop competing with postgres and the
-server for midgard's RAM during import bursts.
+**Formerly split onto asgard** for exactly this RAM-hungriness: asgard had ~27 G free
+RAM against midgard's ~14 G, while midgard had the disk (1.7 T vs 887 G), so the
+memory-hungry stateless piece went to the host with memory. **Now co-located on
+midgard** (2026-09) since asgard is being decommissioned (hardware sold) — midgard's
+RAM is mostly ZFS ARC (elastic, reclaimable under pressure), so the 2-4 G container is
+not expected to cause real contention with postgres/the server during import bursts,
+just a possibly lower ARC hit rate while it runs.
 
 Configured via Immich's admin **Machine Learning URLs** setting, which takes a list —
-so a local fallback entry can stay alongside `http://172.16.2.17:3003`.
-
-The cost: podman ends up on both hosts. ML is the most disposable container in the
-stack, which is why it is the right one to carry that risk.
+so a local fallback entry can stay alongside `http://172.16.3.21:3003`. **This was
+never actually set even when ML ran on asgard** (see "One thing is NOT done" above) —
+set it as part of this move, don't assume it carries over.
 
 ### The floating `.17`
 
@@ -235,9 +244,11 @@ Caddy already render `reverse_proxy {{ immich_jail_ip }}:2283` from the same
 The hard rule that comes with it: **both hosts must never hold the alias at once.**
 `immich_active_host` is the single source of truth for that.
 
-`immich_ml_ip` (`172.16.2.17`) is *not* floating — ML is pinned to asgard, so it is an
-ordinary single-host `group_vars` value. The matching last octet across the pair keeps
-the "`<which host>`.`<which jail>`" reading of addresses intact.
+`immich_ml_ip` (`172.16.3.21`) is *not* floating — it's an ordinary single-host
+`group_vars` value regardless of which host it's pinned to. It no longer mirrors
+`immich_jail_ip`'s last octet (`.17`) the way it did when the two lived on separate
+hosts' `.2`/`.3` slices — `.17` is already taken on midgard's `.3` range, so it took
+the next free slot (`.21`) instead.
 
 ### Immich has no HA story
 

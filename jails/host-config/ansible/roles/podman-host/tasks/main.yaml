@@ -5,8 +5,9 @@
 # FreeBSD OCI containers instead. See jails/immich/README.md for that decision and
 # jails/immich/spike/RESULTS.md for what was actually verified.
 #
-# Applied to both hosts: midgard runs the server stack, asgard runs immich-ml, and
-# either may run the whole stack after a failover.
+# Applied wherever immich_hosts or immich_ml_hosts land it (currently both hosts, via
+# immich_hosts' standby copy on asgard) — the server stack and immich-ml now co-locate on
+# midgard (immich_ml used to be asgard-only; asgard is being decommissioned).
 #
 # Two things to know before touching this:
 #

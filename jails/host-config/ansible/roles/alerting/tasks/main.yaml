@@ -162,9 +162,6 @@
       {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
       */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
       {% endif %}
-      {% if inventory_hostname in groups.get('immich_hosts', []) and inventory_hostname != immich_active_host %}
-      */30 * * * * root /usr/local/sbin/check-zrepl.sh >> /var/log/alerting.log 2>&1
-      {% endif %}
       {% if inventory_hostname in groups['authdns_hosts'] %}
       */30 * * * * root /usr/local/sbin/check-authdns.sh >> /var/log/alerting.log 2>&1
       {% endif %}

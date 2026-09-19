@@ -1,18 +1,24 @@
+# asgard was retired 2026-09 (hardware sold) — see jails/host-config/ansible group_vars'
+# zrepl section and jails/immich/README.md for what that ended (the Immich/Pocket-ID ZFS
+# replica) and what it didn't (Filen backup, which remains the sole data-safety net by
+# deliberate choice, not oversight). midgard is now the only host, permanently — this
+# reverses the earlier "asgard joins as a second CARP/HA leg" plan, it doesn't complete
+# it. CARP/pf-redirect/active-passive machinery is left in place rather than ripped out
+# (still correct with one node — midgard just always holds every VIP), so don't be
+# surprised to see roles that read like they're for two hosts; they degrade to single-host
+# safely except zrepl, which hard-asserts exactly two freebsd_hosts and is therefore no
+# longer invoked from site.yaml at all (see its comment there).
 [freebsd_hosts]
 midgard carp_advskew=0
-asgard carp_advskew=100
 
 [ingress_hosts]
 midgard
-asgard
 
 [dns_hosts]
 midgard
-asgard
 
 # Vaultwarden is stateful and pinned to a single host (no active/passive — it holds the
-# real vault). Deployed on midgard for the k3s->jails migration; revisit placement when
-# asgard exists (could move to asgard per the original design, or stay here).
+# real vault). Stays on midgard permanently now that asgard is retired.
 [vaultwarden_hosts]
 midgard
 
@@ -22,15 +28,12 @@ midgard
 midgard
 
 # Dedicated backup jail — runs where the jails it backs up run (mounts their data
-# read-only). On midgard for now; when asgard exists it needs its own backup jail for
-# that host's jails (jail data is host-local).
+# read-only). Single-host permanently now that asgard is retired.
 # Caldav (Radicale) is stateful and pinned to a single host, same rationale as
 # vaultwarden/syncthing above (it holds the real calendar data — no active/passive
-# failover story here). ZFS itself doesn't span hosts (unlike Longhorn on k3s); once
-# asgard is a real FreeBSD host, revisit resiliency via `zfs send/receive` (e.g.
-# syncoid) for async DR snapshots, or FreeBSD's HAST for synchronous block-level
-# mirroring + CARP active/passive failover — HAST is the closer equivalent to
-# Longhorn's live-failover behavior but adds real complexity/perf overhead.
+# failover story here). ZFS itself doesn't span hosts (unlike Longhorn on k3s); with
+# only one host now, resiliency for this data rests on the `backup` jail's Filen job
+# alone — no send/receive or HAST story to revisit anymore.
 [caldav_hosts]
 midgard
 
@@ -48,57 +51,45 @@ midgard
 
 [web_hosts]
 midgard
-asgard
 
 [authdns_hosts]
 midgard
-asgard
 
 # FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
-# jails/codeberg-runner/README.md. One per host, both register under the same `bsd`
-# label; no failover story needed, it's stateless CI compute.
+# jails/codeberg-runner/README.md. Stateless CI compute, no failover story needed.
 [codeberg_runner_bsd_hosts]
 midgard
-asgard
 
-# Redis is Immich's job queue and nothing else uses it. On both hosts because it is
-# stateless (the queue is entirely re-derivable) — whichever host is running the Immich
-# stack talks to its own local copy, so there is no failover to coordinate and no state
-# to replicate. Same shape as `web`. See jails/redis/README.md.
+# Redis is Immich's job queue and nothing else uses it. See jails/redis/README.md.
 [redis_hosts]
 midgard
-asgard
 
 # ---------------------------------------------------------------------------- immich
 #
-# NOT Bastille jails — these two groups drive podman/ocijail containers (Immich has no
+# NOT a Bastille jail — this group drives podman/ocijail containers (Immich has no
 # FreeBSD port, nor does its required VectorChord extension). See jails/immich/README.md.
 #
-# Both are therefore listed in `alerting_non_bastille_groups` (group_vars); without that
-# the alerting role derives its expected-jail list from every `*_hosts` group and pages
-# every 30 minutes about Bastille jails named `immich`/`immich_ml` that will never exist.
-# check-podman.sh covers them instead.
+# Listed in `alerting_non_bastille_groups` (group_vars); without that the alerting role
+# derives its expected-jail list from every `*_hosts` group and pages every 30 minutes
+# about a Bastille jail named `immich` that will never exist. check-podman.sh covers it
+# instead.
 #
-# immich_hosts holds BOTH hosts even though only one runs the stack: the standby gets the
-# script, rc.d entry and dataset tree so a promote is a variable flip rather than a build.
-# `immich_active_host` in group_vars is the single source of truth for which one is live,
-# and the role actively tears the floating alias down on the other — two hosts holding
-# 172.16.3.17 at once is a duplicate-address conflict AND two servers on one library.
+# Single host now that asgard is retired — no more standby/promote story. The zrepl
+# replica that used to back this up onto asgard is gone with it; Filen backup remains
+# the data-safety net (deliberate tradeoff, see group_vars' zrepl section).
 [immich_hosts]
 midgard
-asgard
 
-# pocket_id_hosts holds BOTH hosts, same reasoning as immich_hosts above: the standby
-# gets nothing pre-provisioned (not even `bastille create` — see the pocket_id role and
-# jails/pocket-id/README.md), so a promote is a variable flip plus a playbook run.
-# `pocket_id_active_host` in group_vars is the single source of truth.
+# Single host now that asgard is retired — no more standby/promote story, same as
+# immich_hosts above. See jails/pocket-id/README.md.
 [pocket_id_hosts]
 midgard
-asgard
 
-# The ML container does not float. It is the only stateless piece of the stack and the
-# RAM hog (2-4 GB), and the hosts are asymmetric in the useful direction — asgard has the
-# memory, midgard has the disk. If asgard dies, Immich degrades to "no smart search / no
-# face detection" and keeps serving photos.
+# The ML container does not float — it's stateless, so pinning is arbitrary either way.
+# Used to live on asgard (asymmetric RAM/disk split); moved to midgard 2026-09 as part
+# of asgard's decommission. It was never actually wired up to Immich's Machine Learning
+# URLs setting on asgard (see jails/immich/README.md), so this move carried no
+# regression — smart search/face detection went from "silently doing nothing" to
+# working, once the admin UI setting was finally set.
 [immich_ml_hosts]
-asgard
+midgard

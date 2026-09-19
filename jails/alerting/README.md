@@ -94,5 +94,6 @@ heartbeat, zigbee2mqtt bridge down, and a manually piped CARP failover line) —
 alerts and "Recovered" notices both arrived on the ntfy topic as expected, with no
 duplicate alerts on repeated `bad` runs.
 
-**Not yet deployed on asgard** — asgard doesn't run FreeBSD/Bastille yet; revisit once
-it's provisioned.
+**Single host permanently** — asgard was decommissioned 2026-09 (hardware sold)
+before this was ever extended there; midgard is the only host now, not a
+still-pending rollout target.

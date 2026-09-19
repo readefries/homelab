@@ -30,8 +30,9 @@ is a Bastille jail here anyway:
 
 ## Placement and addressing
 
-Runs on **both hosts**, like `web` — so `redis_jail_ip` lives in `host_vars`
-(`172.16.2.18` on asgard, `172.16.3.18` on midgard) rather than `group_vars`.
+Used to run on both hosts, like `web` — so `redis_jail_ip` lives in `host_vars`
+(`172.16.3.18` on midgard; asgard's `172.16.2.18` counterpart is gone with its
+2026-09 decommission) rather than `group_vars`.
 
 There is no failover story to coordinate, because there is no state worth failing over:
 whichever host currently runs the Immich stack talks to its own local copy. That is also

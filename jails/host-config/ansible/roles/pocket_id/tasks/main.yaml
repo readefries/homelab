@@ -1,17 +1,20 @@
 ---
-# Pocket-ID — OIDC provider (Tailscale's custom-OIDC identity source), active/warm-standby
-# across pocket_id_hosts (both midgard and asgard), same shape as the immich role: only
-# pocket_id_active_host actually creates and runs the jail. The standby gets NOTHING
-# pre-provisioned here — unlike immich's podman containers, Pocket-ID is a real Bastille
-# jail, and Bastille keeps a jail's jail.conf fragment inside the SAME parent ZFS dataset
-# as its /root (confirmed: `zfs list -r zroot/bastille` shows
-# zroot/bastille/jails/<name> and .../root as sibling datasets under one parent). So the
-# zrepl replica of that whole parent (see the zrepl role) arrives on the standby with its
-# own jail.conf already in place — there is deliberately no `bastille create` on the
-# standby, ever; a promote is "rename the replica into zroot/bastille/jails/pocket_id,
-# then bastille start pocket_id". This exact mechanic has no precedent in this repo
-# (immich isn't a Bastille jail) and is UNVERIFIED — see jails/pocket-id/README.md's
-# promote runbook, and drill it before trusting it in a real failover.
+# Pocket-ID — OIDC provider (Tailscale's custom-OIDC identity source). Single host
+# (pocket_id_hosts is midgard-only since asgard's 2026-09 decommission); only
+# pocket_id_active_host actually creates and runs the jail, which today is also the
+# only member of the group, so that gate is harmless rather than load-bearing.
+#
+# This used to be active/warm-standby (same shape as the immich role) when asgard
+# existed: the standby got NOTHING pre-provisioned — unlike immich's podman containers,
+# Pocket-ID is a real Bastille jail, and Bastille keeps a jail's jail.conf fragment
+# inside the SAME parent ZFS dataset as its /root (confirmed: `zfs list -r
+# zroot/bastille` shows zroot/bastille/jails/<name> and .../root as sibling datasets
+# under one parent). So the zrepl replica of that whole parent used to arrive on the
+# standby with its own jail.conf already in place — there was deliberately no
+# `bastille create` on the standby, ever. zrepl is now disabled entirely (see
+# site.yaml), so this mechanic is historical — see jails/pocket-id/README.md's promote
+# runbook, kept for reference in case a second host is ever added again, but it was
+# never actually drilled/verified even when asgard existed.
 
 - name: Sanity-check that pocket_id_active_host is one of the pocket_id hosts
   ansible.builtin.assert:

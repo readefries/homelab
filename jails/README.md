@@ -1,7 +1,10 @@
 # FreeBSD Jails
 
-Status: **deployed and live** on both **midgard** and **asgard** — see the inventory
-comments for per-service placement notes.
+Status: **deployed and live** on **midgard** — the only host, since **asgard was
+decommissioned 2026-09** (hardware sold). See the inventory comments for per-service
+placement notes, and `jails/host-config/ansible/inventory`'s top comment for what
+retiring asgard changed (and deliberately didn't change — CARP/pf-redirect stay in
+place rather than being ripped out, since they're still correct with one node).
 
 ## Architecture
 
@@ -13,47 +16,54 @@ There's no scheduler that spans hosts — each host owns its own jails. The patt
 - **Placement is static** — you decide up front which host runs which jail
   (`host-config/ansible/inventory`), Ansible just applies it.
 - **CARP** provides shared-VIP failover for the services that need to survive one host
-  going down (`ingress`, `dns`, `authdns`). Everything stateful is pinned to a single
-  host instead.
+  going down (`ingress`, `dns`, `authdns`) — historically, when there were two hosts.
+  With only midgard now, CARP just always holds every VIP there; left running rather
+  than replaced with plain static aliases, since it's still correct behavior for one
+  node and ripping it out would touch pf-redirect/ingress for no operational gain.
+  Everything stateful is pinned to a single host regardless.
 - **A single `ingress` jail is the front door** — one Caddy instance bound to the CARP
   VIP doing hostname routing and TLS termination for everything else. Backend jails
   only ever speak plain HTTP internally.
-- **`dns`/`authdns` are active/passive across both hosts too**, since plain DNS (53)
-  and DoT (853) aren't HTTP and can't ride through `ingress` — each host's `pf`
+- **`dns`/`authdns` used to be active/passive across both hosts too**, since plain DNS
+  (53) and DoT (853) aren't HTTP and can't ride through `ingress` — each host's `pf`
   redirects the CARP VIP straight to its own local jail instead (`*-pf-redirect`
-  roles).
+  roles). `authdns` itself is separately being retired as a service; see its README.
 
 ## Addressing
 
-The LAN is one flat **`172.16.0.0/22`**. Its top two `/24`s are static jail space,
-one per host, with the last octet held identical across the pair so an address reads
-as *"which host . which jail"*:
+The LAN is one flat **`172.16.0.0/22`**. Its top two `/24`s were carved into static
+jail space, one per host (`172.16.2.0/24` for asgard, `172.16.3.0/24` for midgard),
+with the last octet held identical across the pair so an address read as *"which host
+. which jail"* at a glance. asgard's `.2` range is gone with the hardware; everything
+below now lives in midgard's `.3` range:
 
-| | asgard | midgard | defined in |
-|---|---|---|---|
-| `dns` | `172.16.2.7` | `172.16.3.7` | `host_vars/<host>.yaml` |
-| `web` | `172.16.2.8` | `172.16.3.8` | `host_vars/<host>.yaml` |
-| `ingress` | `172.16.2.11` | `172.16.3.11` | `host_vars/<host>.yaml` |
-| `authdns` | `172.16.2.12` | `172.16.3.12` | `host_vars/<host>.yaml` |
-| `vaultwarden` | — | `172.16.3.9` | `group_vars/all/vars.yaml` |
-| `backup` | — | `172.16.3.10` | `group_vars/all/vars.yaml` |
-| `syncthing` | — | `172.16.3.13` | `group_vars/all/vars.yaml` |
-| `caldav` | — | `172.16.3.14` | `group_vars/all/vars.yaml` |
-| `mqtt` | — | `172.16.3.15` | `group_vars/all/vars.yaml` |
-| `zigbee2mqtt` | — | `172.16.3.16` | `group_vars/all/vars.yaml` |
+| | midgard | defined in |
+|---|---|---|
+| `dns` | `172.16.3.7` | `host_vars/midgard.yaml` |
+| `web` | `172.16.3.8` | `host_vars/midgard.yaml` |
+| `ingress` | `172.16.3.11` | `host_vars/midgard.yaml` |
+| `authdns` | `172.16.3.12` | `host_vars/midgard.yaml` |
+| `vaultwarden` | `172.16.3.9` | `group_vars/all/vars.yaml` |
+| `backup` | `172.16.3.10` | `group_vars/all/vars.yaml` |
+| `syncthing` | `172.16.3.13` | `group_vars/all/vars.yaml` |
+| `caldav` | `172.16.3.14` | `group_vars/all/vars.yaml` |
+| `mqtt` | `172.16.3.15` | `group_vars/all/vars.yaml` |
+| `zigbee2mqtt` | `172.16.3.16` | `group_vars/all/vars.yaml` |
 
 DHCP hands out the bottom `/23` (`172.16.0.0`–`172.16.1.255`); `.254` is the gateway;
-`172.16.3.5`/`172.16.3.6` are the two CARP VIPs.
+`172.16.3.5`/`172.16.3.6` are the two CARP VIPs (both permanently held by midgard now).
 
-Two rules follow from this split:
+Two rules followed from this split, both now vestigial with one host but left as-is
+rather than collapsed for cosmetics:
 
-- **Jails that run on both hosts must be addressed per host.** These are shared-IP
+- **Jails that ran on both hosts were addressed per host.** These are shared-IP
   (non-VNET) jails, so the address is a real alias on the host's `rge0` and ARPs on
-  the LAN — one value shared by both hosts is a duplicate-address conflict, not an
-  isolated namespace. Hence `host_vars` for `dns`/`web`/`ingress`/`authdns`.
-- **Single-host jails stay in `group_vars`.** asgard's `ingress` has to reverse-proxy
-  to *midgard's* `vaultwarden`/`syncthing`/`caldav`, so those addresses must be
-  host-independent. They sit in midgard's `.3` range because that's where they run.
+  the LAN — one value shared by both hosts would be a duplicate-address conflict, not
+  an isolated namespace. Hence `host_vars` for `dns`/`web`/`ingress`/`authdns`.
+- **Single-host jails stay in `group_vars`.** `ingress` reverse-proxies to `vaultwarden`
+  /`syncthing`/`caldav` locally now; these addresses being host-independent stopped
+  mattering once there was only one host to be independent of, but nothing needed
+  changing for that to keep working.
 
 The `/24`s above are **allocation ranges, not netmasks** — nothing configures a `/24`
 anywhere. Each jail address is aliased as a `/32` (`bastille create` passes a bare
@@ -116,12 +126,12 @@ jails/
   vaultwarden/             # password manager, single-host
   syncthing/               # file sync, single-host
   caldav/                  # CalDAV/CardDAV (Radicale), single-host
-  web/                     # static content, both hosts (no VIP — ingress proxies locally)
+  web/                     # static content (no VIP — ingress proxies locally)
   backup/                  # rclone -> Filen backups for the other stateful jails
   mqtt/                    # Mosquitto broker for IoT/ESP32 devices + zigbee2mqtt
   zigbee2mqtt/             # bridges the ConBee II Zigbee coordinator to mqtt
-  redis/                   # Immich's job queue, both hosts (stateless, one copy each)
-  codeberg-runner/         # FreeBSD-native Forgejo Actions runner, both hosts (bsd:host label)
+  redis/                   # Immich's job queue (stateless)
+  codeberg-runner/         # FreeBSD-native Forgejo Actions runner (bsd:host label)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail
   alerting/                # host-level ntfy.sh alerting (not a jail — see its README)
   tailscale/               # host-level subnet routers (not a jail — see its README)

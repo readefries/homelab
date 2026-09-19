@@ -1,15 +1,16 @@
 # FreeBSD-native Forgejo Actions runner
 
-Runs the FreeBSD `forgejo-runner` **port** (`act_runner`) directly, one jail per host
-(`midgard`, `asgard`), registered under a `bsd` label — for workflows that need a
-real FreeBSD build environment. First use case: building the patched NSD in
-`../authdns/README.md`'s "Custom NSD build (temporary)" section, which needs
-FreeBSD's own toolchain and `./configure` flags.
+Runs the FreeBSD `forgejo-runner` **port** (`act_runner`) directly, registered under
+a `bsd` label — for workflows that need a real FreeBSD build environment. First use
+case: building the patched NSD in `../authdns/README.md`'s "Custom NSD build
+(temporary)" section, which needs FreeBSD's own toolchain and `./configure` flags.
+Used to run one jail per host (`midgard`, `asgard`) both registering to the same
+Codeberg account under the same `bsd` label; single-host on midgard since asgard's
+2026-09 decommission.
 
-Both jails register to the same Codeberg account, reusing the vaulted
-`codeberg_runner_token` (copied into this tree's `group_vars/all/vault.yaml`; both
-`ansible.cfg`s share the same `vault_password_file`, so the ciphertext is portable
-as-is).
+Reuses the vaulted `codeberg_runner_token` (copied into this tree's
+`group_vars/all/vault.yaml`; both `ansible.cfg`s share the same
+`vault_password_file`, so the ciphertext is portable as-is).
 
 ## Targeting this runner from a workflow
 

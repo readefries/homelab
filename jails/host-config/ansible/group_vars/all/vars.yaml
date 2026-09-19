@@ -1,7 +1,7 @@
 ---
 # Fill in / verify before running anything in jails/host-config/ansible.
 
-zfs_pool: zroot # confirmed on midgard (zpool list) — re-check once asgard exists
+zfs_pool: zroot # confirmed on midgard (zpool list) — single host since asgard's 2026-09 decommission
 freebsd_release: 15.1-RELEASE # release to bootstrap jail templates from
 
 # IPv4 default gateway — last usable address of the 172.16.0.0/22 LAN. Set as a
@@ -75,13 +75,15 @@ pkg_branch_exclude_jails:
   - vaultwarden
 
 # Per-jail IPs. The LAN is one flat 172.16.0.0/22 (see default_gateway above). The
-# top two /24s of it are carved into static jail space, one per host, so the two
-# hosts can never claim the same address:
-#   172.16.2.0/24 -> asgard   (host_vars/asgard.yaml)
+# top two /24s of it were carved into static jail space, one per host, so the two
+# hosts could never claim the same address:
+#   172.16.2.0/24 -> asgard   (retired 2026-09, hardware sold)
 #   172.16.3.0/24 -> midgard  (host_vars/midgard.yaml)
 # DHCP covers the bottom /23 (172.16.0.0-172.16.1.255); .254 is the gateway. Last
-# octets are kept aligned across the two hosts (dns is always .7, ingress always
-# .11, ...) so an address reads as "<which host>.<which jail>" at a glance.
+# octets were kept aligned across the two hosts (dns is always .7, ingress always
+# .11, ...) so an address read as "<which host>.<which jail>" at a glance — now
+# vestigial with one host, but left as-is rather than renumbering live addresses for
+# cosmetics.
 #
 # These /24s are ALLOCATION ranges, not netmasks — nothing here configures a /24.
 # Each jail address is aliased onto the host NIC as a /32: `bastille create` passes
@@ -91,12 +93,10 @@ pkg_branch_exclude_jails:
 # already /22), and giving an in-subnet alias the full prefix only duplicates that
 # route. Do not "fix" these by appending /22.
 #
-# Only jails that run on BOTH hosts need a per-host address, and those live in
-# host_vars instead: dns, web, ingress, authdns, redis. Everything below is pinned to a
-# single host by the inventory, so it keeps one shared address here — asgard's
-# `ingress` reverse-proxies to midgard's copy of these (see the ingress role's
-# Caddyfile.j2), which only works while they stay host-independent. They sit in
-# midgard's .3 range because that's where they actually run.
+# Jails that used to run on BOTH hosts kept a per-host address instead, and still do
+# even now there's only one: dns, web, ingress, authdns, redis. Everything below is
+# pinned to a single host by the inventory, so it keeps one shared address here. They
+# sit in midgard's .3 range because that's where they actually run.
 vaultwarden_jail_ip: "172.16.3.9"
 backup_jail_ip: "172.16.3.10"
 syncthing_jail_ip: "172.16.3.13"
@@ -122,20 +122,25 @@ zigbee2mqtt_jail_ip: "172.16.3.16"
 # failover — both hosts render `reverse_proxy {{ immich_jail_ip }}:2283` from this one
 # value, so a promote touches placement and nothing else.
 #
-# immich_ml_ip does NOT float: the ML container is stateless and pinned to asgard (it
-# has the RAM; midgard has the disk), so it is an ordinary single-host value. The
-# matching last octet across the pair keeps the "<which host>.<which jail>" reading of
-# addresses intact.
+# immich_ml_ip does NOT float: the ML container is stateless, so it is an ordinary
+# single-host value regardless of which host it's pinned to. It USED to live on asgard
+# (asymmetric RAM/disk split — asgard had the memory, midgard the disk), but asgard is
+# being decommissioned (hardware sold), so it now co-locates on midgard alongside the
+# server stack. Picked .21 (next free slot in midgard's .3 range) rather than mirroring
+# asgard's old .17 last octet, since .17 is already immich_jail_ip here.
 immich_active_host: midgard
 immich_jail_ip: "172.16.3.17"
-immich_ml_ip: "172.16.2.17"
+immich_ml_ip: "172.16.3.21"
 
 # rc.conf alias slots. 0-3 are the CARP VIPs (see the carp role) — these continue from
 # there. Numbering must stay contiguous per host, since FreeBSD's netif stops at the
-# first missing aliasN; that holds because no host ever gets both of these (immich runs
-# on immich_active_host, immich-ml only on asgard).
+# first missing aliasN. Historically immich and immich-ml never shared a host (immich
+# runs on immich_active_host, immich-ml was asgard-only) so both could safely reuse
+# index 4 — that assumption no longer holds now that immich-ml has moved onto
+# immich_active_host's own host (midgard), so it takes the next free slot after
+# pocket_id's 5 instead.
 immich_alias_index: 4
-immich_ml_alias_index: 4
+immich_ml_alias_index: 6
 
 # ------------------------------------------------------------------------- pocket-id
 #
@@ -147,9 +152,10 @@ immich_ml_alias_index: 4
 # — see jails/pocket-id/README.md and the zrepl role below.
 pocket_id_active_host: midgard
 pocket_id_jail_ip: "172.16.3.20"
-# Continues the immich_alias_index/immich_ml_alias_index contiguous slot sequence
-# (0-3 CARP, 4 immich/immich-ml). This is only safe while pocket_id_active_host ==
-# immich_active_host — see the pocket_id role's own comment on this coupling.
+# Continues the immich_alias_index contiguous slot sequence (0-3 CARP, 4 immich).
+# This is only safe while pocket_id_active_host == immich_active_host — see the
+# pocket_id role's own comment on this coupling. immich_ml_alias_index (6) continues
+# past this one rather than reusing it, now that immich-ml co-locates on midgard too.
 pocket_id_alias_index: 5
 pocket_id_app_url: "https://auth.xs4some.nl"
 pocket_id_encryption_key_file: "/usr/local/etc/pocket-id-encryption.key"
@@ -181,6 +187,13 @@ immich_db_name: "immich"
 immich_tz: "Europe/Amsterdam"
 
 # ------------------------------------------------------------------- zrepl (Phase 6)
+#
+# DISABLED since asgard's 2026-09 decommission — the play in site.yaml that runs this
+# role is commented out (the role hard-asserts exactly two freebsd_hosts, and midgard is
+# now the only one). Vars below are left in place as reference/history rather than
+# deleted, in case a second host is ever added again; none of them are read by anything
+# right now. Filen backup (see the `backup` role) is the deliberately accepted remaining
+# data-safety net for Immich/Pocket-ID.
 #
 # ZFS replication of zroot/immich from immich_active_host to the standby. PULL mode, from
 # the standby — zrepl's own recommended direction, because the puller initiates and a
@@ -442,9 +455,11 @@ backup_jobs:
 # directory would otherwise empty the backup. See jail-sync.sh for the full reasoning.
 #
 # NOTE the host coupling: the backup jail runs on midgard (backup_hosts) and so does
-# Immich (immich_active_host). Promote Immich to asgard and this mount goes empty — the
-# interlock fires and pages rather than destroying the remote copy, but asgard has no
-# backup jail of its own yet, so backups would stop until one exists. Revisit with Phase 6.
+# Immich (immich_active_host) — both permanently, single-host, since asgard's 2026-09
+# decommission. The promote-elsewhere scenario this originally guarded against no
+# longer applies with one host, but the interlock itself stays: it's still real
+# protection against an unmounted/failed dataset presenting as empty and wiping the
+# remote copy via `rclone sync`.
 backup_sync_jobs:
   - name: immich
     src: "{{ immich_library_mount }}"
@@ -465,10 +480,14 @@ backup_sync_jobs:
     # (the failure that actually matters) without paging over a long upload.
     max_age_hours: 30
 
-# CARP — shared VIP between midgard and asgard, for ingress + the recursive `dns`
-# jail. carp_advskew is set per-host in the inventory (lower = preferred master); the
-# rest is shared. LAN-only — this VIP is never port-forwarded from the router (see
-# ext_if comment below and jails/authdns/README.md for why).
+# CARP — shared VIP, for ingress + the recursive `dns` jail. Used to float between
+# midgard and asgard; single-host since asgard's 2026-09 decommission, so midgard just
+# always holds it (advskew still set per-host in the inventory, harmlessly, since
+# there's no peer to compare against). Left running rather than replaced with a plain
+# static alias — CARP is correct and unsurprising with one node, and ripping it out
+# would touch pf-redirect/ingress for no operational gain. LAN-only — this VIP is never
+# port-forwarded from the router (see ext_if comment below and jails/authdns/README.md
+# for why).
 carp_vip: "172.16.3.5"
 carp_vhid: 10
 carp_prefix: 22

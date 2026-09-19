@@ -3,8 +3,9 @@
 Self-hosted password manager, running as a Bastille jail at `172.16.3.9`. Vaultwarden
 listens on plain HTTP inside the jail — TLS terminates once, centrally, at the
 [`ingress`](../ingress) front-door jail, which reverse-proxies to this jail. Stateful
-and pinned to a single host (holds the real vault); deployed on **midgard** for the
-migration (revisit placement when asgard exists — see the inventory comment).
+and pinned to a single host (holds the real vault); deployed on **midgard**
+permanently — asgard, the other candidate placement the inventory comment once
+mentioned, was decommissioned 2026-09 before this was ever revisited.
 
 ## Components
 

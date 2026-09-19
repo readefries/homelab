@@ -64,9 +64,11 @@ time on restore, never lost data. `backups/` (Immich's own nightly `pg_dump`) is
 excluded and is the most important thing in the set: the photos also exist on the phones
 that took them; the albums, faces and edits do not.
 
-> Host coupling worth knowing: the backup jail runs on midgard and so does Immich. Promote
-> Immich to asgard and this mount goes empty — the interlock fires rather than destroying
-> the remote copy, but asgard has no backup jail yet, so backups stop until it does.
+> Host coupling worth knowing: the backup jail runs on midgard and so does Immich —
+> both permanently, single-host, since asgard's 2026-09 decommission. The
+> promote-elsewhere scenario this originally guarded against no longer applies with
+> one host, but the interlock stays: it's still real protection against an
+> unmounted/failed dataset presenting as empty and wiping the remote copy.
 
 This jail only ever does **one-way, dated** backups (tar + retention). It previously
 also ran a live two-way Filen mirror here (`rclone bisync`, for the Syncthing

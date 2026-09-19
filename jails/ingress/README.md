@@ -14,10 +14,10 @@ reason about, and it's the only thing the router needs to port-forward 80/443 to
 
 ## Components
 
-- **Jail**: `ingress` — runs identically on **both** `midgard` and `asgard`, unlike
-  every other jail here which is pinned to one host. It binds the CARP VIP
-  (`carp_vip` in `group_vars/all.yaml`), so only whichever host currently holds the VIP
-  actually receives traffic — the other copy sits idle until failover.
+- **Jail**: `ingress` — used to run identically on **both** `midgard` and `asgard`,
+  unlike every other jail here which is pinned to one host; single-host since asgard's
+  2026-09 decommission. It binds the CARP VIP (`carp_vip` in `group_vars/all.yaml`),
+  which midgard now always holds.
 - **Networking**: needs to be a classic (non-VNET, `ip4=inherit`-style) jail so it can
   bind an address that already lives on the host (the CARP VIP), rather than getting
   its own isolated VNET address like the other jails
@@ -112,8 +112,9 @@ its remaining routes (static hosts) are re-homed or dropped.
   `bastille-templates` before `bastille template` re-applies it). Verified:
   `https://dns.xs4some.nl/dns-query` → 200.
 - [ ] Set AdGuard's "behind reverse proxy" trust so DoH client IPs aren't all `ingress`.
-- [ ] CARP failover: Caddy on the new master starts cold (certs re-fetched / no shared
-  state) — revisit when asgard exists.
+- [x] OBSOLETE (2026-09): CARP failover cold-start concern — moot with asgard's
+  decommission; there's no second host to fail over to anymore. Revisit if a second
+  host is ever added again.
 - [ ] DoT (853) / plain DNS (53) still bypass this jail — see `dns/README.md`.
 - [ ] **IPv6 added, not yet deployed/verified live**: `ingress_jail_ip6` and a
   matching `carp_vip6` alias are wired into the jail-create command, the `carp`
