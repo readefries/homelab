@@ -110,20 +110,6 @@
     inventory_hostname in groups.get('immich_hosts', []) or
     inventory_hostname in groups.get('immich_ml_hosts', [])
 
-- name: Deploy authdns health check
-  ansible.builtin.template:
-    src: check-authdns.sh.j2
-    dest: /usr/local/sbin/check-authdns.sh
-    owner: root
-    group: wheel
-    mode: "0755"
-  when: inventory_hostname in groups['authdns_hosts']
-
-- name: Run authdns health check now
-  ansible.builtin.command: /usr/local/sbin/check-authdns.sh
-  changed_when: false
-  when: inventory_hostname in groups['authdns_hosts']
-
 # Standby only: the replica lives on whichever immich host is NOT currently active, and
 # that is where "did anything new arrive" can be answered. Deploying it on the source
 # would check a sink dataset that host does not populate.
@@ -161,9 +147,6 @@
       */30 * * * * root /usr/local/sbin/check-jails.sh >> /var/log/alerting.log 2>&1
       {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
       */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
-      {% endif %}
-      {% if inventory_hostname in groups['authdns_hosts'] %}
-      */30 * * * * root /usr/local/sbin/check-authdns.sh >> /var/log/alerting.log 2>&1
       {% endif %}
       {% if inventory_hostname in groups['backup_hosts'] %}
       0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1

@@ -18,12 +18,12 @@
 #     anchors, no outbound NAT, no net.pf.filter_local=1). Every container here runs
 #     with --network=host, which needs none of it. That is the single biggest
 #     simplification the Phase 0 spike bought: podman's pf integration would otherwise
-#     have to interleave with the three Ansible-managed blocks already in /etc/pf.conf,
+#     have to interleave with the other Ansible-managed blocks already in /etc/pf.conf,
 #     and appending it (blockinfile's default) makes `pfctl -f` fail outright, because
-#     our pf.conf ends in the authdns FILTER rules and translation cannot follow
+#     pf.conf's existing tail is all FILTER rules and translation cannot follow
 #     filtering. If published ports are ever genuinely needed, the podman block must be
-#     inserted BEFORE "# BEGIN ANSIBLE MANAGED AUTHDNS TRANSFER" — same anchoring trick
-#     the alerting role uses for syslog.conf.
+#     inserted BEFORE the first FILTER block in pf.conf, not appended — same anchoring
+#     concern the alerting role handles for syslog.conf.
 
 - name: Install podman suite and compose
   ansible.builtin.package:

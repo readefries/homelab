@@ -97,7 +97,7 @@ A custom backup container (`backup/Containerfile`) runs as Kubernetes `CronJob`s
 
 ### DNS
 
-Retired from k8s (2026-07-26). DNS is now served by the `dns` and `authdns` FreeBSD jails (see `jails/dns/`, `jails/authdns/`) — CoreDNS/Unbound/Pi-hole/Technitium's Helm-based k8s stack (`dns/helm/`) was torn down once the jails were confirmed serving live traffic.
+Retired from k8s (2026-07-26). Recursive DNS is served by the `dns` FreeBSD jail (see `jails/dns/`) — CoreDNS/Unbound/Pi-hole/Technitium's Helm-based k8s stack (`dns/helm/`) was torn down once the jail was confirmed serving live traffic. Authoritative DNS ran on a separate `authdns` jail for a while too; that role/service was retired (2026-09) — zone authority moved elsewhere.
 
 ### Monitoring
 
@@ -113,7 +113,7 @@ Roles live in `host-config/ansible/roles/`. Each service typically has its own r
 
 ### FreeBSD Jails
 
-`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails on `asgard`/`midgard`, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `web` (website), `dns`/`authdns` (DNS), `caldav` (Radicale CalDAV/CardDAV). See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
+`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `web` (website), `dns` (recursive DNS), `caldav` (Radicale CalDAV/CardDAV). `asgard`, a brief second host, was decommissioned 2026-09 (hardware sold) — `midgard` is the sole host now. `authdns` (authoritative DNS) was also retired 2026-09; zone authority moved elsewhere. See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
 
 ## Repo Layout
 

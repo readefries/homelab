@@ -30,8 +30,9 @@
   notify: restart ntpd
 
 # Defense-in-depth alongside the ntp.conf change above, same shape as the NSD
-# RRL / pf pairing in authdns-pf-redirect: the protocol-level restrict above
-# is the real fix, pf is the backstop in case ntp.conf ever regresses (a
+# RRL / pf pairing the (now-retired) authdns-pf-redirect role used to have: the
+# protocol-level restrict above is the real fix, pf is the backstop in case
+# ntp.conf ever regresses (a
 # reinstalled base system, a stray manual edit, etc). `keep state` on the
 # outbound pass rule is required — this host's own polls to its configured
 # pool servers also originate from source port 123 (see the many `udp:123`

@@ -63,11 +63,13 @@ Caddy solves the challenge correctly — the log shows `served key authenticatio
 challenge failed ... "During secondary validation: no valid A records found for <host>"
 ```
 
-LE validates from **several network vantage points**. The primary one resolved; a secondary
-hit a nameserver that did not have the record yet. `xs4some.nl` hides this entirely because
-its `*` wildcard means every name resolves immediately — **`readefries.nl` has no address
-wildcard**, so every new host there is exposed to it. TransIP's secondaries do not support
-NOTIFY and pick changes up on their own refresh, so the window is real.
+LE validates from **several network vantage points**, so a record that hasn't finished
+propagating everywhere can fail issuance even though it resolves fine from here. At the
+time this was specifically a secondary nameserver's slow NOTIFY pickup, back when this repo
+ran its own authoritative zones (authdns, retired 2026-09, along with that secondary setup)
+— not applicable anymore now that zone authority lives elsewhere entirely. `xs4some.nl`
+hid this entirely because its `*` wildcard means every name resolves immediately —
+**`readefries.nl` has no address wildcard**, so a new host there is the case to watch for.
 
 **The part that actually bites: `service caddy reload` does not fix it.** The failed-issuance
 backoff is in-memory, and a reload does not clear it — after the initial burst Caddy simply
@@ -77,13 +79,8 @@ first attempt.
 
 So, in order:
 
-1. Add the DNS record and deploy it (`authdns/scripts/update-zone.sh <zone>`).
-2. **Wait for every nameserver to agree** before deploying the Caddy route:
-   ```sh
-   for ns in ns.xs4some.nl ns0.transip.net ns1.transip.nl ns2.transip.eu; do
-     echo "$ns $(dig +short <newhost> @$ns)"
-   done
-   ```
+1. Add the DNS record and deploy it via the current DNS provider.
+2. Verify the record actually resolves before deploying the Caddy route.
 3. Then `--tags ingress`.
 4. If you got the order wrong: `bastille cmd ingress service caddy restart` — not reload.
 

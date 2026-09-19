@@ -94,7 +94,7 @@ pkg_branch_exclude_jails:
 # route. Do not "fix" these by appending /22.
 #
 # Jails that used to run on BOTH hosts kept a per-host address instead, and still do
-# even now there's only one: dns, web, ingress, authdns, redis. Everything below is
+# even now there's only one: dns, web, ingress, redis. Everything below is
 # pinned to a single host by the inventory, so it keeps one shared address here. They
 # sit in midgard's .3 range because that's where they actually run.
 vaultwarden_jail_ip: "172.16.3.9"
@@ -132,15 +132,14 @@ immich_active_host: midgard
 immich_jail_ip: "172.16.3.17"
 immich_ml_ip: "172.16.3.21"
 
-# rc.conf alias slots. 0-3 are the CARP VIPs (see the carp role) — these continue from
+# rc.conf alias slots. 0-1 are the CARP VIPs (see the carp role) — these continue from
 # there. Numbering must stay contiguous per host, since FreeBSD's netif stops at the
-# first missing aliasN. Historically immich and immich-ml never shared a host (immich
-# runs on immich_active_host, immich-ml was asgard-only) so both could safely reuse
-# index 4 — that assumption no longer holds now that immich-ml has moved onto
-# immich_active_host's own host (midgard), so it takes the next free slot after
-# pocket_id's 5 instead.
-immich_alias_index: 4
-immich_ml_alias_index: 6
+# first missing aliasN. Renumbered down from 4/5/6 (immich/pocket_id/immich_ml) to
+# 2/3/4 when authdns's retirement (2026-09) freed CARP slots 1 and 3 (it used to
+# reserve 0-3, one VIP pair for ingress+dns and one for itself) — a gap here would
+# silently stop netif from configuring anything past it at the next reboot.
+immich_alias_index: 2
+immich_ml_alias_index: 4
 
 # ------------------------------------------------------------------------- pocket-id
 #
@@ -152,11 +151,11 @@ immich_ml_alias_index: 6
 # — see jails/pocket-id/README.md and the zrepl role below.
 pocket_id_active_host: midgard
 pocket_id_jail_ip: "172.16.3.20"
-# Continues the immich_alias_index contiguous slot sequence (0-3 CARP, 4 immich).
+# Continues the immich_alias_index contiguous slot sequence (0-1 CARP, 2 immich).
 # This is only safe while pocket_id_active_host == immich_active_host — see the
-# pocket_id role's own comment on this coupling. immich_ml_alias_index (6) continues
+# pocket_id role's own comment on this coupling. immich_ml_alias_index (4) continues
 # past this one rather than reusing it, now that immich-ml co-locates on midgard too.
-pocket_id_alias_index: 5
+pocket_id_alias_index: 3
 pocket_id_app_url: "https://auth.xs4some.nl"
 pocket_id_encryption_key_file: "/usr/local/etc/pocket-id-encryption.key"
 # pocket_id_encryption_key is vaulted (group_vars/all/vault.yaml).
@@ -385,7 +384,6 @@ vaultwarden_smtp_accept_invalid_hostnames: false
 # the repo root, that's the same vault the k3s side already uses.
 backup_jail_root: "/usr/local/bastille/jails/backup/root"
 ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
-authdns_jail_root: "/usr/local/bastille/jails/authdns/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
 # ADMIN_TOKEN (vaultwarden_admin_token, from the vault) is rendered through the jail
@@ -486,8 +484,7 @@ backup_sync_jobs:
 # there's no peer to compare against). Left running rather than replaced with a plain
 # static alias — CARP is correct and unsurprising with one node, and ripping it out
 # would touch pf-redirect/ingress for no operational gain. LAN-only — this VIP is never
-# port-forwarded from the router (see ext_if comment below and jails/authdns/README.md
-# for why).
+# port-forwarded from the router (see ext_if comment below).
 carp_vip: "172.16.3.5"
 carp_vhid: 10
 carp_prefix: 22
@@ -499,144 +496,13 @@ carp_password: "changeme" # move to vault once this is real
 carp_vip6: "{{ ipv6_prefix }}::5"
 carp_prefix6: 64
 
-# Second CARP VIP, dedicated to authdns (see jails/authdns/README.md). Kept separate
-# from carp_vip/carp_vhid above so its AXFR/NOTIFY listener on port 53 never collides
-# with the recursive resolver's port 53 on carp_vip. This is the ONE thing that should
-# actually get the router's WAN:53 (TCP+UDP) port-forward — you only have one public
-# IPv4, and the recursive resolver deliberately isn't internet-facing (open resolvers
-# are a DNS-amplification abuse vector; roam in via DoH-through-ingress or WireGuard
-# instead, not by exposing carp_vip's port 53).
-authdns_carp_vip: "172.16.3.6"
-authdns_carp_vhid: 11
-# IPv6 sibling of authdns_carp_vip, same vhid (see carp_vip6's comment above for why
-# that's safe/supported — one CARP vhid, one inet address and one inet6 address).
-authdns_carp_vip6: "{{ ipv6_prefix }}::6"
+# The dedicated second CARP VIP for authdns (172.16.3.6, vhid 11) is retired along with
+# the authdns role/service (2026-09) — removed rather than left unused, since it freed
+# up rc.conf alias slots 1/3 that immich/pocket_id/immich_ml's own aliases now had to
+# renumber into contiguously (see immich_alias_index's comment below for why gaps in
+# aliasN numbering are a real bug, not cosmetic).
 
-# External-facing interface on each host, for the pf redirect rules that get plain
-# DNS (53) and DoT (853) from the CARP VIP to the local `dns` jail — these can't go
-# through the `ingress` Caddy jail since they aren't HTTP. dns_jail_ip resolves to
-# the LOCAL host's dns jail (it's a host_vars value now), so each host's rdr rule
-# points at its own jail — which is the point: whichever host holds carp_vip has
-# the live rule. This previously claimed the two hosts could share one dns_jail_ip
-# "since jail addressing is host-local" — that was wrong. These are shared-IP jails,
-# so the address is aliased straight onto rge0 and ARPs on the LAN; two hosts with
-# the same jail IP is a duplicate-address conflict, not an isolated namespace.
-# Also used by authdns-pf-redirect for the authdns_carp_vip rules.
+# External-facing interface, for the pf redirect rules that get plain DNS (53) and DoT
+# (853) from the CARP VIP to the local `dns` jail — these can't go through the
+# `ingress` Caddy jail since they aren't HTTP.
 ext_if: "rge0" # was re0 — see jail_interface comment above for why this changed
-
-# Hidden-master authoritative DNS (see jails/authdns/README.md). midgard is the real,
-# hand-edited primary; the other host in authdns_hosts runs NSD as its secondary,
-# pulling zone updates via internal AXFR/IXFR — not a second copy pushed by Ansible.
-# Each zone in authdns_zones carries its OWN secondary_ips/secondary_ips6 (its
-# actual external AXFR/NOTIFY source, e.g. ClouDNS for xs4some.nl or TransIP for
-# readefries.nl) — these must NOT be shared/merged across zones: NSD's
-# provide-xfr/notify ACLs are otherwise happy to hand ClouDNS a transfer of a zone
-# it was never actually delegated (or vice versa for TransIP), which is exactly the
-# kind of silent cross-zone leakage that's easy to miss in review. TSIG key secures
-# both the external exchange and the internal midgard->asgard one; move to vault
-# once this is real, same as carp_password above.
-#
-# authdns_zones: every zone NSD serves on the primary, driving nsd.conf.j2's zone
-# loop and (via jails/authdns/bastille-primary/Bastillefile) which zonefiles get CP'd
-# into the jail. Every zone here is DNSSEC-signed (`dnssec: true`, served from
-# `<name>.zone.signed` — see README's "DNSSEC" section for the ldns-signzone
-# workflow) — deliberately signed *before* handing zone transfers to a real
-# secondary/registrar, not bolted on afterwards, so there's never an unsigned window
-# once a zone is actually live. readefries.nl is the first zone hosted this way
-# instead of on ClouDNS, to stay under ClouDNS's per-account record limit — see its
-# own NS records in files/zones/readefries.nl.zone (ns.xs4some.nl first, TransIP's
-# ns0.transip.net as secondary/fallback, per TransIP's "own nameservers as
-# secondary" KB article). Unlike xs4some.nl, it's NOT (yet) also delegated at
-# ClouDNS — TransIP is its only other authoritative NS. Its KSK/ZSK are separate key
-# material from xs4some.nl's own (never shared across zone apexes — see each
-# entry's own ksk_basename/zsk_basename below, and their private halves under
-# authdns_dnssec_private_keys in vault.yaml, keyed by zone name to match).
-#
-# ksk_basename/zsk_basename follow ldns's own naming convention:
-# K<zone>.+<algorithm>+<keytag>. ksk_key/zsk_key are the public DNSKEY records
-# (not sensitive, hence plaintext here); private halves are vault-encrypted, see
-# above. Generated once via `ldns-keygen`, then backed up here so a jail rebuild
-# doesn't lose the key pair (losing a KSK would mean re-publishing a new DS record
-# and a validation outage until the old one expires from caches/the registry).
-# xs4some.nl's DS record is already published at its registrar (not reproduced
-# here). readefries.nl's DS record — generated alongside its KSK below, still
-# needs publishing at TransIP once cutover is confirmed (see jails/authdns/README.md):
-#   readefries.nl. IN DS 49313 13 2 1616f68d65b8b9a1cb12726996583905283061615dd563dd8bb3beb5b9ffe01d
-authdns_zones:
-  - name: xs4some.nl
-    dnssec: true
-    ksk_basename: "Kxs4some.nl.+013+60810"
-    ksk_key: "xs4some.nl.\tIN\tDNSKEY\t257 3 13 rGz4+tVYeQpOB+iNFH6aCuEZ7CVAxuIvhM8G5Tl5wX1XzDU0kcjW0+BUtIeLQZ+BTbWcdAK235hU6fh1xoIEGw== ;{id = 60810 (ksk), size = 256b}"
-    zsk_basename: "Kxs4some.nl.+013+40690"
-    zsk_key: "xs4some.nl.\tIN\tDNSKEY\t256 3 13 I0v9AULpQWz02jDJR2TqVhNGjqgj2VNPVFvRvcZYAE/cmtQVeAKTKh8hKz2UVjUDHl7/tksiMkkkKhxgLaq/wA== ;{id = 40690 (zsk), size = 256b}"
-    # TransIP's published AXFR-only IPv4 ranges (per their "own nameservers as
-    # secondary" KB article) — replaces ClouDNS as of 2026-07-24 (see NS records
-    # in files/zones/xs4some.nl.zone). Same ranges as readefries.nl/
-    # frieschestaartklok.com/friesestaartklok.com below.
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    # TransIP hasn't published a separate IPv6 AXFR source for this feature (their
-    # KB article only lists the two IPv4 ranges above) — empty until/unless they do.
-    secondary_ips6: []
-  - name: readefries.nl
-    dnssec: true
-    ksk_basename: "Kreadefries.nl.+013+49313"
-    ksk_key: "readefries.nl.\tIN\tDNSKEY\t257 3 13 Osoappi8m2SbZ+KOsYCC2Z0CTx6B0soy1/yQ5bBi7NjO4BQtTUGbSbNcdEVQnrKxlYp9/EjE+VF2/PUUqSThDg== ;{id = 49313 (ksk), size = 256b}"
-    zsk_basename: "Kreadefries.nl.+013+54471"
-    zsk_key: "readefries.nl.\tIN\tDNSKEY\t256 3 13 WOtHD97keGnmsqjJaLEs4T2Wi6GSyWYkenadswFiFV4+o3ZaJI6LT9E0JUEUodvW3nMrZOvpWmw9dur6W/Wi9A== ;{id = 54471 (zsk), size = 256b}"
-    # TransIP's published AXFR-only IPv4 ranges (per their "own nameservers as
-    # secondary" KB article) — NOT ClouDNS's IPs, since TransIP is readefries.nl's
-    # only other authoritative NS.
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    # TransIP hasn't published a separate IPv6 AXFR source for this feature (their
-    # KB article only lists the two IPv4 ranges above) — empty until/unless they do.
-    secondary_ips6: []
-  - name: frieschestaartklok.com
-    dnssec: true
-    ksk_basename: "Kfrieschestaartklok.com.+013+27426"
-    ksk_key: "frieschestaartklok.com.\tIN\tDNSKEY\t257 3 13 lz48AHkh6DWrVpkSrU1Sn3iN8L4amHfhOgB35x7vSJvOcY7r47dhvRffI2rsda/6JWuid2XZL85evAmHclgmPQ== ;{id = 27426 (ksk), size = 256b}"
-    zsk_basename: "Kfrieschestaartklok.com.+013+56655"
-    zsk_key: "frieschestaartklok.com.\tIN\tDNSKEY\t256 3 13 0DCVoELp7AQdCNnLlJippHEgwUkXnBLDdd+NJg92XoqUqRvloswgthDci7WJSBEhbIAmTIQj9TpSIW/4W29s4Q== ;{id = 56655 (zsk), size = 256b}"
-    # Same TransIP AXFR ranges as readefries.nl — this domain is also TransIP-hosted
-    # (see the transip-*._domainkey/_dkim CNAMEs in the zonefile itself).
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    secondary_ips6: []
-  - name: friesestaartklok.com
-    dnssec: true
-    ksk_basename: "Kfriesestaartklok.com.+013+29445"
-    ksk_key: "friesestaartklok.com.\tIN\tDNSKEY\t257 3 13 6+nSATnaQUKy5gGtQ3YIggoH8m0EYDBtguw6qlslNCjHRw+OA+/Nu2EyQmFIgHuVGWdmTl8GR7sBjVPXG4UPsg== ;{id = 29445 (ksk), size = 256b}"
-    zsk_basename: "Kfriesestaartklok.com.+013+53292"
-    zsk_key: "friesestaartklok.com.\tIN\tDNSKEY\t256 3 13 P8t6+83vywj9Cik2tsQlQsHGLpHkVRmALocf1FR9CIcvAa4Lr441kfjit1Vay1bj8OKpwNG5WP4LLSr1Vs9mKQ== ;{id = 53292 (zsk), size = 256b}"
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    secondary_ips6: []
-  - name: klokreparatiejoure.nl
-    dnssec: true
-    ksk_basename: "Kklokreparatiejoure.nl.+013+44193"
-    ksk_key: "klokreparatiejoure.nl.\tIN\tDNSKEY\t257 3 13 +XGl4fk2nZ/BOkfoGurQIGMTr0soCwgb9oVIcYVSJAyDGv2mCFYLNRz8zY4rDP5yzunwtTMTqXn9bafcFkNTTw== ;{id = 44193 (ksk), size = 256b}"
-    zsk_basename: "Kklokreparatiejoure.nl.+013+56838"
-    zsk_key: "klokreparatiejoure.nl.\tIN\tDNSKEY\t256 3 13 kHNbMNGL/CxPqm5SydMkl3W0yK71YWgcYQd+icRK0lUb/gk7XSfdXGhl0kVtYAol9wt2l0K5svBOkK3jfJNz3w== ;{id = 56838 (zsk), size = 256b}"
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    secondary_ips6: []
-  - name: borgergroep.nl
-    dnssec: true
-    ksk_basename: "Kborgergroep.nl.+013+23380"
-    ksk_key: "borgergroep.nl.\tIN\tDNSKEY\t257 3 13 eRoB52JjWMGBcoP559z7qmhkFjP7NNjDRBRj+U1W4Lu4MNDuPLc995KaFgq/rBW/3hgSnWBbgn6nX/dFoEh7Hw== ;{id = 23380 (ksk), size = 256b}"
-    zsk_basename: "Kborgergroep.nl.+013+61918"
-    zsk_key: "borgergroep.nl.\tIN\tDNSKEY\t256 3 13 OfbEwPYNH8elRaXmTQ3+ooHEn9bBxff4+JnGfN3lLL4MeVrPxWAqQRfAampT6ExJmDakU9FI+gcDv7WVnR/Fvg== ;{id = 61918 (zsk), size = 256b}"
-    # Same TransIP AXFR ranges as the other TransIP-delegated zones.
-    secondary_ips:
-      - "87.253.155.96/27" # TransIP
-      - "157.97.168.160/27" # TransIP
-    secondary_ips6: []
-authdns_primary_host: midgard
-authdns_tsig_key: "whbYNrcSA9NMAwQMs30S+tfsLgy/uaP4JsGXbnlIh8Y="
-

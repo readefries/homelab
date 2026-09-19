@@ -12,12 +12,13 @@ Bastille jail. The Phase 0 spike (2026-08-07) is in `spike/RESULTS.md`.
 > migrating it. Drop it from the block once every client is re-pointed.
 >
 > Unlike `xs4some.nl`, **`readefries.nl` has no address wildcard**, so `byld` needed a real
-> record (a CNAME to `mnemonic`, added to `authdns/files/zones/readefries.nl.zone` via
-> `update-zone.sh`). That zone is DNSSEC-signed — never hand-edit it on the primary.
+> record (a CNAME to `mnemonic`). At the time that meant hand-editing the zone on
+> authdns's primary (retired 2026-09, along with DNSSEC-signing it there) — now it means
+> whatever the current DNS provider's update flow is.
 >
 > **Deploying the Caddy route before that record had propagated cost an afternoon.** Let's
 > Encrypt validates from several vantage points and its *secondary* validation hit a
-> TransIP nameserver that did not have the record yet, so issuance failed even though Caddy
+> nameserver that did not have the record yet, so issuance failed even though Caddy
 > served the challenge correctly — and Caddy's in-memory backoff meant a `reload` never
 > retried. A `restart` fixed it in one attempt. The full write-up and the correct ordering
 > live in [`jails/ingress/README.md`](../ingress/README.md#adding-a-new-hostname-let-dns-propagate-first);
@@ -234,8 +235,9 @@ This looks like it violates the "jails on both hosts need per-host addresses" ru
 `group_vars/all/vars.yaml`, and it doesn't: that rule exists because two hosts
 simultaneously aliasing one address is a duplicate-address conflict on the LAN. Here
 only ever *one* host holds it. The precedent is already in the repo — `carp_vip`
-(`172.16.3.5`) and `authdns_carp_vip` (`.6`) are both floating addresses parked in
-midgard's `.3` range. Same idea, moved by Ansible instead of by CARP.
+(`172.16.3.5`) is a floating address parked in midgard's `.3` range (authdns used to
+have its own second one, `.6`, retired along with that role). Same idea, moved by
+Ansible instead of by CARP.
 
 The payoff is that **the ingress Caddyfile never changes on failover**. Both hosts'
 Caddy already render `reverse_proxy {{ immich_jail_ip }}:2283` from the same

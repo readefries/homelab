@@ -11,7 +11,7 @@
 
 # `bastille create` above is a no-op once the jail exists (its `creates:` guard), so it
 # never renumbers a jail whose redis_jail_ip changed in host_vars. The jail-address role
-# does that — same as ingress/dns/web/authdns.
+# does that — same as ingress/dns/web.
 - name: Reconcile redis jail address with host_vars
   ansible.builtin.include_role:
     name: jail-address

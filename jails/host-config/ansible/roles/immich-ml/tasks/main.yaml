@@ -38,7 +38,7 @@
 #
 # Appended at EOF, unlike the podman translation rules discussed in jails/immich/README:
 # these are FILTER rules, and pf's required ordering is translation-before-filtering, so
-# filter rules after the existing authdns filter block are fine. (Translation rules
+# filter rules after pf.conf's existing (all-filter) tail are fine. (Translation rules
 # appended here would make `pfctl -f` fail outright.)
 #
 # `quick` + pass-before-block: pf filter rules are last-match-wins without `quick`, so

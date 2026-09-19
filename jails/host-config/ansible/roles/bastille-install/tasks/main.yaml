@@ -367,22 +367,16 @@
     # host's own jail IP and a vaulted password, so the `redis` role renders it directly
     # into the jail rather than CPing it from a template dir. Same shape as zigbee2mqtt.
     - { src: "redis/bastille", dest: "redis" }
-    - { src: "authdns/bastille-primary", dest: "authdns-primary" }
-    - { src: "authdns/bastille-secondary", dest: "authdns-secondary" }
     - { src: "codeberg-runner/bastille", dest: "codeberg_runner_bsd" }
     - { src: "pocket-id/bastille", dest: "pocket-id" }
-  # Same reason as the "Sync per-jail files directories" task's tag below: authdns/
-  # scripts/add-zone.sh and update-zone.sh only run `ansible-playbook --tags authdns`,
-  # never `--tags bootstrap`. Without this tag, editing bastille-primary/Bastillefile
-  # or bastille-secondary/Bastillefile and running one of those scripts (or any
-  # `--tags authdns` run) silently re-templates the jail from whatever stale
-  # Bastillefile is already on the host — confirmed live: a Bastillefile edit sat
-  # uncommitted-to-host through a full `--tags authdns` run with no error anywhere.
-  # codeberg-runner-bsd gets the same tag preemptively, for the same reason: it's the
-  # one other jail whose Bastillefile is expected to change on its own (new PKG lines
-  # as future workflows need new build toolchains) independent of a `--tags bootstrap`
-  # run.
-  tags: [authdns, codeberg-runner-bsd]
+  # authdns used to have two entries here (primary/secondary Bastillefiles) with the
+  # same tag-coverage rationale as codeberg-runner-bsd below — removed along with the
+  # role (2026-09). codeberg-runner-bsd gets its own tag preemptively: it's the one
+  # jail left whose Bastillefile is expected to change on its own (new PKG lines as
+  # future workflows need new build toolchains) independent of a `--tags bootstrap`
+  # run — without this tag, an edit here would silently sit uncommitted-to-host
+  # through a `--tags codeberg-runner-bsd` run, the same gotcha authdns hit.
+  tags: [codeberg-runner-bsd]
 
 # Bastille resolves a Bastillefile's relative `CP` source paths against the
 # Bastillefile's own directory (confirmed against bastille 1.4.4's template.sh),
@@ -390,14 +384,9 @@
 # alongside the Bastillefile itself, not just next to it in this repo. Add an
 # entry here whenever a jail's Bastillefile grows a real (uncommented) CP line.
 #
-# This whole play is tagged `bootstrap` (see site.yaml), but authdns/scripts/
-# add-zone.sh and update-zone.sh only run `ansible-playbook --tags authdns` -
-# without the extra `authdns` tag below, a zonefile edit/serial bump here never
-# reaches /usr/local/etc/bastille-templates/authdns-primary/files/zones/, so
-# `bastille template authdns` (in the authdns role, tagged authdns) re-CPs the
-# stale copy into the jail and the change silently never takes effect. Found
-# this the hard way: a bumped serial sat uncommitted in the repo while
-# ns.xs4some.nl kept serving the old one, with no error anywhere in the run.
+# This whole play is tagged `bootstrap` (see site.yaml). authdns used to have an
+# entry here too, with its own extra `authdns` tag for the same reason
+# codeberg-runner-bsd needs one below — removed along with the role (2026-09).
 - name: Sync per-jail files directories referenced by CP in Bastillefiles
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../{{ item.src }}/"
@@ -409,7 +398,6 @@
     - { src: "backup/files", dest: "backup" }
     - { src: "syncthing/files", dest: "syncthing" }
     - { src: "caldav/files", dest: "caldav" }
-    - { src: "authdns/files", dest: "authdns-primary" }
     - { src: "mqtt/files", dest: "mqtt" }
     - { src: "codeberg-runner/files", dest: "codeberg_runner_bsd" }
   # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
@@ -420,4 +408,11 @@
   # a CP line (files/ was removed) — vaultwarden.env is now rendered by the
   # vaultwarden role from templates/vaultwarden.env.j2, since it carries the vaulted
   # ADMIN_TOKEN. See jails/vaultwarden/README.md.
-  tags: [authdns, codeberg-runner-bsd]
+  #
+  # codeberg-runner-bsd gets its own tag preemptively: it's the one jail here whose
+  # Bastillefile is expected to change on its own (new PKG lines as future workflows
+  # need new build toolchains) independent of a `--tags bootstrap` run — without this
+  # tag, an edit would silently sit uncommitted-to-host, the same gotcha authdns hit
+  # (a bumped zone serial sat uncommitted while ns.xs4some.nl kept serving the old one,
+  # with no error anywhere in the run — the reason this tagging pattern exists at all).
+  tags: [codeberg-runner-bsd]

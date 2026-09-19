@@ -145,15 +145,6 @@
 #   roles:
 #     - zrepl
 
-- name: Deploy authoritative DNS hidden master (single host since asgard's 2026-09
-    decommission — see authdns/README.md; the role itself is separately being retired)
-  hosts: authdns_hosts
-  become: true
-  tags: [authdns]
-  roles:
-    - authdns
-    - authdns-pf-redirect
-
 - name: Deploy FreeBSD-native Forgejo Actions runner (single host since asgard's
     2026-09 decommission — see jails/codeberg-runner/README.md; this is the bare-metal
     counterpart to the k8s codeberg-runner Helm deployment, for jobs that need a real

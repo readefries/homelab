@@ -28,7 +28,6 @@ host_ip1: "172.16.0.244/22" # rge1
 dns_jail_ip: "172.16.3.7"
 web_jail_ip: "172.16.3.8"
 ingress_jail_ip: "172.16.3.11"
-authdns_jail_ip: "172.16.3.12"
 # redis (Immich's job queue) runs on both hosts for the same reason `web` does: it's
 # stateless, so each host talks to its own local copy and there's no failover to
 # coordinate. See jails/redis/README.md.
@@ -42,4 +41,3 @@ codeberg_runner_bsd_jail_ip: "172.16.3.19"
 # IPv4 slice.
 dns_jail_ip6: "{{ ipv6_prefix }}::7"
 ingress_jail_ip6: "{{ ipv6_prefix }}::11"
-authdns_jail_ip6: "{{ ipv6_prefix }}::12"

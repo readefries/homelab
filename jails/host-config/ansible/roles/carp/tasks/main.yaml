@@ -1,11 +1,11 @@
 ---
-# Two shared VIPs between the two hosts — does the job MetalLB does for free on the
-# k3s side. carp_vip/carp_vhid is ingress+dns (recursive); authdns_carp_vip/vhid is
-# authdns (its own VIP so its AXFR/NOTIFY listener on port 53 never collides with the
-# recursive resolver's port 53 on carp_vip — see authdns/README.md). carp_advskew is
-# set per-host in the inventory and applies to both VIPs, so whichever host has the
-# lower skew is preferred master for everything; split into per-VIP advskew later if
-# you want different hosts preferred for different services.
+# One shared VIP — does the job MetalLB does for free on the k3s side. carp_vip/
+# carp_vhid is ingress+dns (recursive). Used to be two VIPs (a dedicated second one for
+# authdns, so its AXFR/NOTIFY listener on port 53 never collided with the recursive
+# resolver's port 53 on carp_vip) until authdns's retirement (2026-09) removed it.
+# carp_advskew is set per-host in the inventory and applies to the VIP, so whichever
+# host has the lower skew is preferred master; split into per-VIP advskew later if you
+# want different hosts preferred for different services (moot with one host today).
 #
 # Found the hard way: this FreeBSD release has no separate carpN pseudo-interface at
 # all — "carp" doesn't appear in `ifconfig -C`'s list of cloneable interfaces, even
@@ -16,8 +16,8 @@
 # standard ifconfig_IF_aliasN rc.conf convention for multiple addresses on one
 # interface.
 #
-# Each VIP now has an IPv6 sibling (carp_vip6/authdns_carp_vip6) sharing the SAME
-# vhid as its IPv4 counterpart — confirmed both in ifconfig(8)'s own docs ("If the
+# carp_vip has an IPv6 sibling (carp_vip6) sharing the SAME vhid as its IPv4
+# counterpart — confirmed both in ifconfig(8)'s own docs ("If the
 # vhid keyword is supplied along with an 'inet6' or 'inet' address, then this address
 # is configured to be run under control of the specified vhid") and empirically
 # tested live on midgard (`ifconfig rge0 inet6 vhid 10 ... <addr>/64` attached
@@ -45,9 +45,7 @@
     marker: "# {mark} ANSIBLE MANAGED CARP VIP"
     block: |
       ifconfig_{{ ext_if }}_alias0="vhid {{ carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ carp_vip }}/{{ carp_prefix }}"
-      ifconfig_{{ ext_if }}_alias1="vhid {{ authdns_carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ authdns_carp_vip }}/{{ carp_prefix }}"
-      ifconfig_{{ ext_if }}_alias2="inet6 vhid {{ carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ carp_vip6 }} prefixlen {{ carp_prefix6 }}"
-      ifconfig_{{ ext_if }}_alias3="inet6 vhid {{ authdns_carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ authdns_carp_vip6 }} prefixlen {{ carp_prefix6 }}"
+      ifconfig_{{ ext_if }}_alias1="inet6 vhid {{ carp_vhid }} advskew {{ carp_advskew }} pass \"{{ carp_password }}\" {{ carp_vip6 }} prefixlen {{ carp_prefix6 }}"
 
 # Applied directly as targeted ifconfig alias commands (not `service netif restart`)
 # so this takes effect immediately without bouncing ext_if's base config/existing
@@ -70,7 +68,6 @@
     pass "{{ carp_password }}" {{ item.vip }}/{{ carp_prefix }}
   loop:
     - { vhid: "{{ carp_vhid }}", vip: "{{ carp_vip }}" }
-    - { vhid: "{{ authdns_carp_vhid }}", vip: "{{ authdns_carp_vip }}" }
   when: item.vip not in carp_ifconfig.stdout
   changed_when: true
 
@@ -80,6 +77,5 @@
     pass "{{ carp_password }}" {{ item.vip }}/{{ carp_prefix6 }}
   loop:
     - { vhid: "{{ carp_vhid }}", vip: "{{ carp_vip6 }}" }
-    - { vhid: "{{ authdns_carp_vhid }}", vip: "{{ authdns_carp_vip6 }}" }
   when: item.vip not in carp_ifconfig.stdout
   changed_when: true

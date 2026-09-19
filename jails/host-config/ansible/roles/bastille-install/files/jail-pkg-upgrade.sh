@@ -5,7 +5,7 @@
 # This replaces a plain `bastille pkg ALL upgrade -y` in root's crontab. That was fine
 # while the jails tracked the quarterly branch — near-noise most nights. They now track
 # `latest` (see pkg_branch in group_vars), which makes this an unattended rolling
-# upgrade of NSD, AdGuard, Caddy and Vaultwarden.
+# upgrade of AdGuard, Caddy and Vaultwarden.
 #
 # The specific hazard is not version churn, it's that FreeBSD ports have no maintainer
 # scripts. Nothing migrates a changed config format, nothing handles the service across

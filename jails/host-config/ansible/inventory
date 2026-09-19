@@ -52,9 +52,6 @@ midgard
 [web_hosts]
 midgard
 
-[authdns_hosts]
-midgard
-
 # FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
 # jails/codeberg-runner/README.md. Stateless CI compute, no failover story needed.
 [codeberg_runner_bsd_hosts]

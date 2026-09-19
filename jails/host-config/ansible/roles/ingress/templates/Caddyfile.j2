@@ -139,8 +139,8 @@ auth.xs4some.nl {
 
 # Marketing/redirect-only domains: both "staartklok" spellings just 301 to the real
 # site, klokreparatiejoure.nl (itself hosted externally on GitHub Pages, not on this
-# jail — see authdns/files/zones/klokreparatiejoure.nl.zone). No backend jail
-# involved, Caddy handles the redirect directly.
+# jail — DNS authority for this zone moved off authdns along with its retirement).
+# No backend jail involved, Caddy handles the redirect directly.
 frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.friesestaartklok.com {
 	redir https://klokreparatiejoure.nl{uri} permanent
 }
@@ -203,8 +203,9 @@ syncthing.xs4some.nl {
 # by this same guard — working DNS, forbidden page. See jails/tailscale/README.md's "The
 # DNS half" section for the exact rewrite-scope rule.
 # byld.readefries.nl is the canonical name ("byld" = Frisian for image). Unlike
-# xs4some.nl, readefries.nl has no address wildcard, so this one needed a real record in
-# authdns/files/zones/readefries.nl.zone — a CNAME to mnemonic, same as `de`.
+# xs4some.nl, readefries.nl has no address wildcard, so this one needed a real record
+# (a CNAME to mnemonic, same as `de`) wherever readefries.nl's zone is now authoritative
+# (moved off authdns along with its retirement).
 #
 # photos.xs4some.nl is TRANSITIONAL and kept only so already-configured clients (the
 # Immich mobile app, which was set up against it) keep syncing through the rename. Serving
