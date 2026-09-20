@@ -1,48 +1,43 @@
 {
-  "name": "Kubernetes Development",
-  "image": "mcr.microsoft.com/vscode/devcontainers/base",
-
+  "name": "homelab",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
-    "ghcr.io/devcontainers/features/common-utils:2": {
-      "configureZshAsDefaultShell": false,
-      "installOhMyZsh": false,
-      "upgradePackages": true,
-      "username": "vscode",
-      "userUid": "1000",
-      "userGid": "1000"
-    },
-    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
-      "version": "latest",
-      "helm": "latest",
-      "minikube": "none"
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
     }
   },
-
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/jails/host-config/ansible/ansible.cfg"
+  },
+  "runArgs": [
+    "--volume",
+    "${localEnv:HOME}/.gitconfig:/home/vscode/.gitconfig:z",
+    "--volume",
+    "${localEnv:HOME}/.ssh:/home/vscode/.ssh:z",
+    "--volume",
+    "${localEnv:XDG_RUNTIME_DIR}/gnupg/S.gpg-agent:/home/vscode/.gnupg/S.gpg-agent:z",
+    "--volume",
+    "${localEnv:XDG_RUNTIME_DIR}/gnupg/S.keyboxd:/home/vscode/.gnupg/S.keyboxd:z",
+    "--volume",
+    "${localEnv:HOME}/.ansible_vault_pass:/home/vscode/.ansible_vault_pass:ro,z"
+  ],
   "customizations": {
     "vscode": {
       "extensions": [
-        "ms-kubernetes-tools.vscode-kubernetes-tools",
+        "anthropic.claude-code",
+        "redhat.ansible",
         "redhat.vscode-yaml",
-        "GitHub.copilot",
-        "GitHub.copilot-chat"
+        "ms-vscode-remote.remote-containers"
       ],
       "settings": {
-        "terminal.integrated.defaultProfile.linux": "bash"
+        "ansible.ansible.path": "/usr/local/bin/ansible",
+        "ansible.python.interpreterPath": "/usr/local/bin/python"
       }
     }
   },
-
-  "mounts": [
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.bashrc,target=/home/vscode/.bashrc,type=bind,consistency=cached",
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.gitconfig,target=/home/vscode/.gitconfig,type=bind,consistency=cached",
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.kube,target=/home/vscode/.kube,type=bind,consistency=cached",
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/home/vscode/.ssh,type=bind,consistency=cached",
-    "source=/run/user/1000/podman/podman.sock,target=/run/podman/podman.sock,type=bind"
-  ],
-
-
   "postCreateCommand": "bash .devcontainer/postcreate.sh",
-
-  "remoteUser": "vscode",
-  "containerUser": "vscode"
+  "postAttachCommand": "claude --version || true"
 }
