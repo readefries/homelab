@@ -1,0 +1,152 @@
+# Router: MikroTik RB5009UPr+S+
+
+The RB5009 replaces the **UCG Fiber** as the router: KPN PPPoE, NAT, DHCP, the IPv4
+and IPv6 firewalls, and IPv6 RA for the LAN. **Live since 2026-10-02**: all three
+scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on midgard
+(`jails/unifi/`).
+
+| File | When |
+|---|---|
+| [`rb5009-prestage.rsc`](rb5009-prestage.rsc) | Any time while the UCG still routes. Changes nothing on the LAN. |
+| [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
+| [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
+
+Written against RouterOS **7.24.4**. Both files are **run-once** (`add` lines aren't
+idempotent). To re-apply after changes, edit the live config, or reset and re-import
+both.
+
+## Design
+
+**WAN**: KPN FTTH at 1G. A KPN fibre box connects by copper to a MikroTik **S-RJ01**
+(RJ45 SFP) in `sfp-sfpplus1`, which stays on autonegotiation: forced `1G-baseX`
+shows link-ok but receives nothing. PPPoE on VLAN 6 with baby jumbo
+frames: port MTU 1512, VLAN 1508, PPPoE 1500, so there's no 1492 MSS penalty. MSS
+clamping is there only as a fallback. Fixed IPv4 `86.83.157.220`. IPv6 `/48`
+(`2a02:a457:f2c0::/48`) via DHCPv6 prefix delegation. This is the only DHCPv6 in the
+setup, and it's WAN-side.
+
+**LAN**: one flat untagged `172.16.0.0/22` on the bridge, no VLANs.
+
+- **Gateway**: `172.16.3.254`. midgard has it as a static `defaultrouter`, so it has to
+  stay this.
+- **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and midgard's static `.0.8`/`.0.244`.
+  DNS `172.16.3.7`, option 43 → UniFi controller `172.16.3.22`.
+- **IPv6**: `2a02:a457:f2c0::/64` (subnet 0 of the /48), router at `::1`.
+  - **RA only**: SLAAC, managed and other flags off, RDNSS `2a02:a457:f2c0::7`. No
+    DHCPv6 server.
+  - The /64 must stay subnet 0. Jail addresses `::5`/`::7`/`::11` and the public AAAA
+    records live in it.
+
+**DNS for clients**: the `dns` jail directly (`.7` / `::7`), not the CARP VIP (`.5` /
+`::5`). With one host the VIP only adds a pf redirect hop. It would matter again only if
+a second host comes back.
+
+**Inbound, IPv4** (port forwards, hairpin NAT included):
+
+| Port | To |
+|---|---|
+| 80/tcp, 443/tcp, 443/udp (HTTP/3) | `172.16.3.11` ingress |
+| 22/tcp | `172.16.0.8` midgard |
+| 853/tcp (DoT) | `172.16.3.5` → pf → dns jail |
+
+Plus **UPnP** (IPv4 only), for gaming consoles and Syncthing: LAN devices open their own
+forwards, and the forward chain accepts them through the same
+`connection-nat-state=dstnat` rule. Check what's currently open with
+`/ip firewall nat print where dynamic`.
+
+**Inbound, IPv6** (no NAT, so the firewall *is* the exposure; default-deny):
+
+| Port | To |
+|---|---|
+| 80/tcp, 443/tcp, 443/udp | `::11` ingress — every public AAAA points here |
+| 853/tcp | `::5` → pf → dns jail (see open items) |
+| 22/tcp | midgard's SLAAC address `2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` |
+| ICMPv6 | everything |
+| 53/udp + 53/tcp | **explicitly dropped** ahead of every allow rule |
+
+The DNS drop is redundant with the final drop rule on purpose. KPN abuse reports came
+from IPv6 hosts answering NTP/DNS from the internet, and this rule must survive someone
+later adding a broader accept rule.
+
+**Router hardening**:
+
+- The router's own resolver is not open (`allow-remote-requests=no`).
+- L2TP/IPsec server off (no users were configured).
+- telnet/ftp/api off.
+- Input chain drops everything from the WAN except ICMP and the DHCPv6-PD replies.
+  This is also what keeps ssh/winbox/www LAN-only: 7.24 deprecated the per-service
+  `address=` filter and refuses to set it.
+- Back To Home VPN users stay on the LAN list, so `allow-lan` keeps working.
+
+## Cutover runbook
+
+**Before** (UCG still routing):
+
+1. Copy any **DHCP reservations** from the UCG into the RB5009: `/ip dhcp-server lease
+   add address=… mac-address=… server=lan`. Reservations don't come along on their own.
+2. Upload both `.rsc` files (Winbox → Files, or `scp` to `172.16.0.1`).
+3. Run `/import file=rb5009-prestage.rsc verbose=yes`. Check you can still reach the
+   RB5009 and that the LAN still works (it should: nothing has changed for it).
+
+**Swap** (expect ~10 minutes without internet):
+
+4. Power off the UCG.
+5. Move the KPN SFP from the UCG into the RB5009's SFP+ port, replacing the copper SFP
+   that linked the two. Move anything that was plugged into the UCG's LAN ports onto
+   the RB5009.
+6. Connect over **MAC-Winbox** (it works without any IP), or on `172.16.0.1`.
+7. Run `/import file=rb5009-cutover.rsc verbose=yes`, then reconnect on `172.16.3.254`.
+
+**Verify**:
+
+```
+/interface pppoe-client monitor pppoe-kpn once   # status=connected, actual-mtu 1500
+/ipv6 dhcp-client print detail                   # status=bound, prefix 2a02:a457:f2c0::/48
+/ping 9.9.9.9 count=3
+/ping 2620:fe::fe count=3
+```
+
+From midgard, check `netstat -rn -f inet6 | grep default`. The default route should
+now point at the RB5009's link-local address. If it still shows the UCG's
+(`fe80::1e0b:8bff:fe16:fb9d`), it ages out on its own; `rtsol rge0` forces it now.
+
+From **outside** (phone on mobile data, IPv6 on):
+
+- `https://xs4some.nl` loads, over both IPv4 and IPv6.
+- `dig @86.83.157.220 example.com` and `dig @2a02:a457:f2c0::7 example.com` both
+  **time out**. That's the abuse-call check.
+- `ssh -6 readefries@2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` connects, if you want IPv6
+  SSH at all.
+
+**If the PPPoE link doesn't come up**:
+
+- Check `/interface print stats where name~"sfp|vlan6"`. **0 rx bytes** means nothing
+  arrives from KPN at all: check `auto-negotiation=yes` on the copper SFP.
+- `/interface pppoe-client scan vlan6-kpn` empty while rx > 0: KPN may be holding the
+  line for the UCG's MAC. Set `mac-address=` on `sfp-sfpplus` to the UCG's WAN MAC.
+- `/tool sniffer quick interface=vlan6-kpn` shows PPPoE discovery in both
+  directions when it's healthy.
+- Beyond discovery, check `/log print where topics~"pppoe"`.
+
+**Rollback**: power the UCG back on, move the SFP back, and in the RB5009:
+
+```
+/interface pppoe-client disable pppoe-kpn
+/ip dhcp-server disable lan
+/ipv6 nd disable [find interface=bridge]
+/ip address remove [find address="172.16.3.254/22"]
+/ip address add address=172.16.0.1/22 interface=bridge
+/interface bridge port add bridge=bridge interface=sfp-sfpplus
+```
+
+## Open items
+
+- **DoT over IPv6 doesn't work yet.** `dns.xs4some.nl` CNAMEs to `mnemonic` → AAAA
+  `::11` (ingress), but DoT is served via `::5`, and nothing on `::11` listens on 853.
+  The firewall already allows `::5:853`. Fixing it is either a separate
+  `dns.xs4some.nl` AAAA → `::5`, which would break DoH on that name (DoH is served by
+  ingress), or a pf rdr of `::11:853` on midgard.
+- `/system package update` is on the **testing** channel. Consider `stable` now that
+  this box is the router.
+- The bridge has `vlan-filtering=yes` with only disabled VLAN rows. That's harmless,
+  but turn it off or delete the rows if VLANs stay unused.

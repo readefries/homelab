@@ -1,0 +1,49 @@
+# RB5009 cutover: turns the switch into the router. Run only AFTER the UCG Fiber is
+# powered off and the KPN SFP has moved into the RB5009's SFP+ cage — see the runbook
+# in router/README.md. Requires rb5009-prestage.rsc to have been imported first.
+#
+# Import it from a file, not by pasting over ssh/winbox: it removes the old
+# 172.16.0.1 management address as its last step, and a pasted session would be cut
+# off halfway through. An /import keeps running on the router regardless.
+#   /import file=rb5009-cutover.rsc verbose=yes
+# Then reconnect on 172.16.3.254.
+
+# ----------------------------------------------------------------- WAN port
+# The SFP+ port holds a MikroTik S-RJ01 (copper RJ45 SFP), cabled to KPN's fibre box.
+# Take it out of the bridge and keep it on autonegotiation: 1000BASE-T REQUIRES autoneg,
+# and forcing 1G-baseX on this copper module still shows link-ok while receiving
+# nothing at all (0 rx bytes; PPPoE discovery never gets a PADO back). Learned the hard
+# way on the first cutover.
+/interface bridge port remove [find interface=sfp-sfpplus]
+/interface ethernet set [find default-name=sfp-sfpplus1] auto-negotiation=yes advertise=1G-baseT-full comment="KPN (S-RJ01 copper to fibre box; VLAN 6 PPPoE)"
+
+# --------------------------------------------------------------------- IPv4
+# Take over the gateway address everything on the LAN already uses (midgard's static
+# defaultrouter, the DHCP network's gateway).
+/ip address add address=172.16.3.254/22 interface=bridge comment="LAN gateway"
+/ip route remove [find dst-address=0.0.0.0/0 gateway=172.16.3.254]
+/ip dhcp-relay remove [find name=relay1]
+/ip dhcp-server remove [find name=private]
+/ip settings set ip-forward=yes
+/interface pppoe-client enable pppoe-kpn
+/ip dhcp-server enable lan
+
+# --------------------------------------------------------------------- IPv6
+# The LAN /64 has to be subnet 0 of the /48 (2a02:a457:f2c0::/64): the jails' static
+# addresses (::5, ::7, ::11) and the published AAAA records all live in it. KPN's /48 is
+# fixed, so this is a static address rather than from-pool (which only *usually*
+# picks subnet 0).
+#
+# RA only, no DHCPv6: SLAAC for addresses (managed=no), RDNSS for DNS (other=no — no
+# DHCPv6 server to ask for "other" config either). DNS is the dns jail directly (::7);
+# ::5 (the CARP VIP) would just add a pf hop now that there's one host.
+/ipv6 settings set accept-router-advertisements=no
+/ipv6 dhcp-client enable [find comment="KPN /48 prefix delegation"]
+/ipv6 address add address=2a02:a457:f2c0::1/64 interface=bridge advertise=yes comment="LAN /64 (subnet 0 of the KPN /48)"
+/ipv6 nd add interface=bridge managed-address-configuration=no other-configuration=no \
+    advertise-dns=yes dns=2a02:a457:f2c0::7 advertise-mac-address=yes hop-limit=64
+
+# ------------------------------------------------------------------ last
+# Drop the switch-era management address. Done last because this is what ends the
+# session if you were connected on it.
+/ip address remove [find address="172.16.0.1/22"]
