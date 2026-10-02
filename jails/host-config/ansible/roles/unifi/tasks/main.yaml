@@ -1,0 +1,47 @@
+---
+# UniFi Network Application jail (AP controller). Stateful (device adoption keys, site
+# config), single host — same rationale as caldav/vaultwarden, no CARP/active-passive
+# story. See jails/unifi/README.md.
+
+- name: Create unifi jail
+  ansible.builtin.command: >
+    bastille create unifi {{ freebsd_release }} {{ unifi_jail_ip }} {{ jail_interface }}
+  args:
+    creates: /usr/local/bastille/jails/unifi
+
+- name: Apply unifi Bastille template
+  ansible.builtin.command: >
+    bastille template unifi {{ bastille_template_source }}/unifi
+  changed_when: true
+
+- name: Start unifi jail
+  ansible.builtin.command: bastille start unifi
+  changed_when: true
+
+# UniFi's embedded mongod binds 127.0.0.1:27117, unauthenticated. In a shared-IP jail
+# there is no private loopback: jail(8) rewrites a 127.0.0.1 bind to the jail's own
+# address, so without this the whole controller database is open to the LAN on
+# unifi_jail_ip:27117. The app's own connection to it is jail-to-self and goes over the
+# host's lo0, not ext_if, so blocking inbound on ext_if doesn't touch it.
+#
+# Appended at EOF like the immich-ml block: FILTER rules, so after pf.conf's existing
+# (all-filter) tail is fine.
+- name: Block LAN access to UniFi's embedded MongoDB
+  ansible.builtin.blockinfile:
+    path: /etc/pf.conf
+    create: true
+    marker: "# {mark} ANSIBLE MANAGED UNIFI MONGODB"
+    block: |
+      block in quick on {{ ext_if }} inet proto tcp to {{ unifi_jail_ip }} port 27117
+  register: _unifi_pf
+
+# Validate before loading. A bad pf.conf on this host takes DNS and ingress with it.
+- name: Validate pf.conf before loading
+  ansible.builtin.command: pfctl -n -f /etc/pf.conf
+  when: _unifi_pf is changed
+  changed_when: false
+
+- name: Reload pf
+  ansible.builtin.command: pfctl -f /etc/pf.conf
+  when: _unifi_pf is changed
+  changed_when: true

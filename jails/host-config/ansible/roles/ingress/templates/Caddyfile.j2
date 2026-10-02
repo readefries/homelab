@@ -245,6 +245,34 @@ MTASTSPOLICY 200
 	}
 }
 
+# UniFi Network Application UI. LAN-only: it's the admin plane for the Wi-Fi. Unlike
+# every other backend here it only speaks HTTPS (self-signed, on 8443), hence the
+# https:// upstream + skip-verify — the hop is jail-to-jail on the same host. The APs'
+# own inform/STUN/discovery traffic does NOT come through here; they talk to
+# unifi_jail_ip directly. See jails/unifi/README.md.
+#
+# `header_up Host {host}` is load-bearing. The note at the top of this file (Caddy
+# preserves Host) holds for plain-HTTP upstreams only: for an https:// upstream, Caddy
+# (2.11) rewrites Host to the upstream's own address, 172.16.3.22:8443. UniFi then rejects
+# every POST whose Origin (https://unifi.xs4some.nl) doesn't match that Host — a bare 403
+# on /api/cmd/cloudaccess, which the setup wizard shows as "There was a problem logging
+# into your account". Confirmed with curl through this proxy: Origin
+# https://172.16.3.22:8443 -> 200, https://unifi.xs4some.nl -> 403.
+unifi.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy https://{{ unifi_jail_ip }}:8443 {
+			header_up Host {host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 # Expose zigbee2mqtt over lan
 zigbee.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48

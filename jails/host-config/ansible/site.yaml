@@ -68,6 +68,15 @@
   roles:
     - web
 
+# Before backup: its unifi backup_jobs entry nullfs-mounts a directory this creates.
+- name: Deploy unifi jail (UniFi Network Application — AP controller, see
+    jails/unifi/README.md)
+  hosts: unifi_hosts
+  become: true
+  tags: [unifi]
+  roles:
+    - unifi
+
 - name: Deploy backup jail (backs up other jails' data to Filen via rclone — see
     backup_jobs in group_vars)
   hosts: backup_hosts

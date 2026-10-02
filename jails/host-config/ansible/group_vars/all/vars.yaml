@@ -103,6 +103,9 @@ syncthing_jail_ip: "172.16.3.13"
 caldav_jail_ip: "172.16.3.14"
 mqtt_jail_ip: "172.16.3.15"
 zigbee2mqtt_jail_ip: "172.16.3.16"
+# .22, not authdns's freed .12: APs cache their inform address, and reusing a recently
+# retired address invites stale-ARP confusion for no gain — the range has room.
+unifi_jail_ip: "172.16.3.22"
 
 # ---------------------------------------------------------------------------- immich
 #
@@ -439,6 +442,16 @@ backup_jobs:
     src: "/usr/local/bastille/jails/pocket_id/root/var/db/pocket-id/data"
     mount: "/mnt/pocket_id"
     dest: "filen:/backups/pocket_id"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # UniFi's OWN autobackups (.unf), not the live MongoDB under data/db — copying a running
+  # mongod's files gives an inconsistent snapshot, while a .unf restores directly through
+  # the setup wizard. Set the autobackup schedule to daily in the UI (Settings -> System
+  # -> Backups) so this picks up something fresh each night.
+  - name: unifi
+    src: "/usr/local/bastille/jails/unifi/root/usr/local/share/java/unifi/data/backup/autobackup"
+    mount: "/mnt/unifi"
+    dest: "filen:/backups/unifi"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
 
