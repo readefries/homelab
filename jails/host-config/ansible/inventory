@@ -52,6 +52,11 @@ midgard
 [web_hosts]
 midgard
 
+# MQTT home automations — stateless, reaches devices only via mqtt/zigbee2mqtt.
+# See jails/automations/README.md.
+[automations_hosts]
+midgard
+
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.
 [unifi_hosts]

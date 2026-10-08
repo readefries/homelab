@@ -50,6 +50,7 @@ below now lives in midgard's `.3` range:
 | `mqtt` | `172.16.3.15` | `group_vars/all/vars.yaml` |
 | `zigbee2mqtt` | `172.16.3.16` | `group_vars/all/vars.yaml` |
 | `unifi` | `172.16.3.22` | `group_vars/all/vars.yaml` |
+| `automations` | `172.16.3.23` | `group_vars/all/vars.yaml` |
 
 DHCP hands out the bottom `/23` (`172.16.0.0`–`172.16.1.255`); `.254` is the gateway;
 `172.16.3.5` is the CARP VIP (permanently held by midgard now) — there used to be a
@@ -133,6 +134,7 @@ jails/
   mqtt/                    # Mosquitto broker for IoT/ESP32 devices + zigbee2mqtt
   zigbee2mqtt/             # bridges the ConBee II Zigbee coordinator to mqtt
   unifi/                   # UniFi Network Application (AP controller), single-host
+  automations/             # MQTT home automations (hallway + outside light), stateless
   redis/                   # Immich's job queue (stateless)
   codeberg-runner/         # FreeBSD-native Forgejo Actions runner (bsd:host label)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail

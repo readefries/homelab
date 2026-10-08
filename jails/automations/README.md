@@ -1,0 +1,52 @@
+# Automations (FreeBSD jail)
+
+The few Home Assistant automations that mattered, as one small Python daemon talking to
+Mosquitto. zigbee2mqtt does the Zigbee side. Bastille jail at `172.16.3.23`,
+stateless, on **midgard**.
+
+| Rule | Trigger | Action |
+|---|---|---|
+| Hallway | `hallway_sensor` (Hue SML001) changes to occupied | `hallway` (Aqara WS-EUK04) **left** on, off 15 s later; new motion restarts the timer |
+| Outside | Sunset / sunrise | `hallway` **right** on / off |
+
+- **Hallway triggers on the change to occupied, not on every message.** z2m
+  republishes the sensor's full state on every temperature or illuminance report, and
+  reacting to each of those would keep the light on. This matches the HA state trigger
+  it replaces, including that someone standing still gets 15 s of light.
+- **Outside acts only on the day/night transition,** plus once at startup to apply the
+  current state. If you flip the outside light by hand, that holds until the next
+  sunrise or sunset rather than being reverted.
+- **The doorbell's quiet hours are not here** but on the doorbell itself
+  ([`doorbell.yaml`](../../doorbell.yaml)), so they keep working with this jail or
+  the network down.
+- **Zigbee binding was tried first** (sensor → relay, no daemon) and failed: the Hue
+  sensor's binding table is full with its coordinator reporting bindings. It also
+  couldn't do anything sun-based.
+
+## Components
+
+- [`files/automations.py`](files/automations.py): the daemon (`py312-paho-mqtt`,
+  `py312-astral`). Runs as the jail-local `automations` user under `daemon -r`
+  (restarted if it crashes); logs go to the jail's syslog with the `automations` tag.
+- [`files/automations.rc`](files/automations.rc): rc.d script. Unprivileged via
+  rc.subr's `automations_user`, not `daemon -u`, which breaks restarts (see comment).
+- `/usr/local/etc/automations.json`: rendered by the `automations` role from group_vars
+  (`automations_*`: coordinates, timezone, hallway seconds).
+- **Coordinates are a central-Netherlands placeholder** (sunset is within about 15
+  minutes anywhere in NL). Set `automations_latitude`/`_longitude` for exact times.
+
+## Deploy
+
+```bash
+ansible-playbook -i ../host-config/ansible/inventory \
+  ../host-config/ansible/site.yaml --limit midgard --tags bootstrap,automations
+```
+
+Changing a rule means editing `automations.py` and re-running this. The role restarts
+the service every run.
+
+## Status
+
+**Deployed on midgard** (2026-10-02). Connected to Mosquitto; at startup after sunset
+it switched the outside light on (`state_right: ON` confirmed on the switch). The
+hallway rule hasn't been verified with real motion yet.

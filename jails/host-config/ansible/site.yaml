@@ -60,6 +60,14 @@
   roles:
     - zigbee2mqtt
 
+- name: Deploy automations jail (MQTT home automations — hallway motion light, outside
+    light at sunset/sunrise; see jails/automations/README.md)
+  hosts: automations_hosts
+  become: true
+  tags: [automations]
+  roles:
+    - automations
+
 - name: Deploy web jail (single host since asgard's 2026-09 decommission; no VIP of
     its own, ingress proxies to it locally)
   hosts: web_hosts

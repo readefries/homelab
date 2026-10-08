@@ -106,6 +106,15 @@ zigbee2mqtt_jail_ip: "172.16.3.16"
 # .22, not authdns's freed .12: APs cache their inform address, and reusing a recently
 # retired address invites stale-ARP confusion for no gain — the range has room.
 unifi_jail_ip: "172.16.3.22"
+automations_jail_ip: "172.16.3.23"
+
+# automations (jails/automations): sunset/sunrise for the outside light. The
+# coordinates are a central-Netherlands placeholder (sunset is within ~15 minutes
+# anywhere in NL); set them to home for exact times.
+automations_latitude: 52.13
+automations_longitude: 5.29
+automations_timezone: "Europe/Amsterdam"
+automations_hallway_on_seconds: 15
 
 # ---------------------------------------------------------------------------- immich
 #
@@ -397,6 +406,7 @@ backup_jail_root: "/usr/local/bastille/jails/backup/root"
 ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"
 caldav_jail_root: "/usr/local/bastille/jails/caldav/root"
+automations_jail_root: "/usr/local/bastille/jails/automations/root"
 # ADMIN_TOKEN (vaultwarden_admin_token, from the vault) is rendered through the jail
 # root from the host, same as caldav's htpasswd and redis.conf below.
 vaultwarden_jail_root: "/usr/local/bastille/jails/vaultwarden/root"

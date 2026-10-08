@@ -365,6 +365,7 @@
     - { src: "zigbee2mqtt/bastille", dest: "zigbee2mqtt" }
     # No files/ entry below: the Bastillefile CPs nothing in.
     - { src: "unifi/bastille", dest: "unifi" }
+    - { src: "automations/bastille", dest: "automations" }
     # No matching entry in the files/ loop below, deliberately: redis.conf needs this
     # host's own jail IP and a vaulted password, so the `redis` role renders it directly
     # into the jail rather than CPing it from a template dir. Same shape as zigbee2mqtt.
@@ -401,6 +402,7 @@
     - { src: "syncthing/files", dest: "syncthing" }
     - { src: "caldav/files", dest: "caldav" }
     - { src: "mqtt/files", dest: "mqtt" }
+    - { src: "automations/files", dest: "automations" }
     - { src: "codeberg-runner/files", dest: "codeberg_runner_bsd" }
   # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
   # (configuration.yaml) is rendered by the zigbee2mqtt role from a Jinja template,
