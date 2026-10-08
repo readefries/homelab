@@ -10,6 +10,7 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-prestage.rsc`](rb5009-prestage.rsc) | Any time while the UCG still routes. Changes nothing on the LAN. |
 | [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
+| [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 
 Written against RouterOS **7.24.4**. Both files are **run-once** (`add` lines aren't
 idempotent). To re-apply after changes, edit the live config, or reset and re-import
@@ -139,6 +140,41 @@ From **outside** (phone on mobile data, IPv6 on):
 /interface bridge port add bridge=bridge interface=sfp-sfpplus
 ```
 
+## Guest WiFi
+
+[`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) adds an isolated guest network:
+tagged VLAN 20, `172.16.20.0/24`, trunked on `ether2`/`ether3` — the two UniFi AP
+uplinks (`gongkast`/`ether2`, `wurkplak`/`ether3`, identified via DHCP hostname +
+`/interface bridge host print`). Guests get internet only:
+
+- **No LAN reachability at all**, including no internal DNS — DHCP hands out Quad9
+  (`9.9.9.9`/`149.112.112.112`) directly, so guests never touch the `dns` jail or
+  anything else internal. The existing DNS-redirect hijack
+  ([`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc)) doesn't apply either: it
+  matches `in-interface=bridge`, and guest traffic's in-interface is `vlan-guest`,
+  not `bridge`.
+- **IPv4 only.** No IPv6 address or RA on `vlan-guest` — LAN IPv6 has no NAT (the
+  firewall is the only thing standing between a host and the internet, see the
+  Design section above), so skipping it here avoids a second exposure surface for a
+  network that only needs to do basic browsing.
+- **Capped at 50Mbit/50Mbit, shared across all guest devices at once** (one
+  `/queue simple` on the whole `/24`, not 50M per device).
+- A new `GUEST` interface list keeps this fully separate from `LAN`: router
+  admin (ssh/winbox/www/api) stays unreachable from guest by omission, the same way
+  it's already unreachable from WAN.
+
+**After importing**, create the guest WiFi network in the UniFi controller: VLAN ID
+20, SSID `xs4some.guest`, WPA2/3 personal, **Client Device Isolation on** (blocks
+guest-to-guest traffic at the AP, which the VLAN/firewall isolation above doesn't
+cover since that's all guests on one subnet). Apply it to both APs — no per-AP
+port-profile change needed beyond the network's VLAN ID.
+
+**Applied live 2026-10-08**: bridge VLAN 20, `vlan-guest` (`172.16.20.254/24`), the
+`guest` DHCP server/pool/network, the `GUEST` interface list, all four firewall rules,
+the masquerade rule, and the `guest-cap` simple queue are all confirmed present and
+correctly ordered on the router. Still outstanding: the UniFi-side SSID/network
+creation above — nothing broadcasts VLAN 20 over the air yet.
+
 ## Open items
 
 - **DoT over IPv6 doesn't work yet.** `dns.xs4some.nl` CNAMEs to `mnemonic` → AAAA
@@ -148,5 +184,7 @@ From **outside** (phone on mobile data, IPv6 on):
   ingress), or a pf rdr of `::11:853` on midgard.
 - `/system package update` is on the **testing** channel. Consider `stable` now that
   this box is the router.
-- The bridge has `vlan-filtering=yes` with only disabled VLAN rows. That's harmless,
-  but turn it off or delete the rows if VLANs stay unused.
+- The bridge's `vlan-filtering=yes` is no longer unused once the guest VLAN rsc is
+  applied — see "Guest WiFi" above. (Its one bridge-vlan row before that was just the
+  dynamic, pvid-driven VLAN 1 entry covering untagged traffic; there were no other
+  static rows despite what an earlier version of this note said.)
