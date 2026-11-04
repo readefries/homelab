@@ -1,2 +1,4 @@
 transmission
 .env.secret
+.env.secrets
+__pycache__/

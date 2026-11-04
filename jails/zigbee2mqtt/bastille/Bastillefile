@@ -14,7 +14,9 @@
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG zigbee2mqtt
 SYSRC z2m_enable=YES
-SYSRC z2m_restart=YES
+# No z2m_restart: daemon(8) -r restarts skip rc, so they'd reuse a stale serial port.
+# The role installs a once-a-minute watchdog cron instead — see
+# roles/zigbee2mqtt/files/z2m.rc.conf.
 # files/configuration.yaml ships with an MQTT_JAIL_IP placeholder for the
 # mqtt.server value, since that's the one thing in it that depends on
 # group_vars (the mqtt jail's IP) rather than being static content — bound by
