@@ -18,8 +18,9 @@ real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deploye
   generated non-interactively once by the `syncthing` Ansible role via
   `syncthing generate` (GUI user/password from the vault), then patched to bind the
   GUI to this jail's IP instead of the default `127.0.0.1:8384`.
-- **Data**: `/usr/local/syncthing-data` — `Documents` (and any other folders added via
-  the GUI) plus `.filen-cli-state` (the Filen mirror's persistent sync-state dir, kept
+- **Data**: `/usr/local/syncthing-data` — `Documents` (Syncthing folder `docs`) and
+  `Music` (Syncthing folder `music`), each mirrored with the same-named Filen folder
+  via `files/syncPairs.json`, plus `.filen-cli-state` (the Filen mirror's persistent sync-state dir, kept
   alongside but excluded from what actually gets synced). Folders are added under here
   via the GUI after first deploy — started fresh (no prior device pairings carried
   over).

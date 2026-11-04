@@ -2,12 +2,12 @@
 # Wrapper exec'd by the filen-sync rc.d service (runs as the unprivileged `syncthing`
 # user, alongside the Syncthing daemon itself — see Bastillefile). Sources the
 # vault-rendered credentials env file (written by the `syncthing` Ansible role) and
-# execs `filen sync --continuous`, which keeps this jail's Documents folder mirrored
+# execs `filen sync --continuous`, which keeps this jail's synced folders (Documents, Music) mirrored
 # bidirectionally with Filen (Filen is the permanent archive; this jail's Syncthing
 # folder is just how phone/laptop reach it live — see README.md).
 #
 # FILEN_CLI_DATA_DIR points at a directory that lives alongside the synced data
-# itself (not under Documents, so it never gets synced as content) and persists
+# itself (not under a synced folder, so it never gets synced as content) and persists
 # across jail restarts — unlike the old k8s CronJob, whose equivalent state dir was
 # an ephemeral emptyDir wiped every run, forcing a "cold" resync every 15 minutes.
 set -eu

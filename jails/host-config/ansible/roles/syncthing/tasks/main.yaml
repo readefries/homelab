@@ -53,7 +53,7 @@
 # Filen is the permanent archive for all these files; this jail's Syncthing folder is
 # just how phone/laptop reach it live. `filen sync --continuous` (rendered as a
 # persistent rc.d service, not a periodic cron job — see the syncthing/files/filen-sync
-# rc.d script + README.md) keeps this jail's Documents folder mirrored bidirectionally
+# rc.d script + README.md) keeps this jail's synced folders (Documents, Music) mirrored bidirectionally
 # with Filen. Credentials come from the vault, same as the backup role's rclone.conf.
 - name: Render Filen credentials env file for filen-sync
   ansible.builtin.template:
