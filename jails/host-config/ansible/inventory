@@ -57,6 +57,11 @@ midgard
 [automations_hosts]
 midgard
 
+# Smart meter P1 reader — pinned to the host the USB P1 cable is plugged into, same
+# rationale as zigbee2mqtt_hosts. Stateless. See jails/p1meter/README.md.
+[p1meter_hosts]
+midgard
+
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.
 [unifi_hosts]

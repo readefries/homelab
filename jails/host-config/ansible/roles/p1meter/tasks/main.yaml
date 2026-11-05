@@ -1,0 +1,107 @@
+---
+# p1meter jail — smart meter P1 port (DSMR 5, USB FTDI cable on midgard) -> mqtt.
+# Stateless, single host, pinned to wherever the cable is plugged in. See
+# jails/p1meter/README.md.
+#
+# USB passthrough works exactly like the zigbee2mqtt jail's (see that role's header):
+# a custom devfs ruleset unhides /dev/cuaU*, and the jail's service user gets access
+# through the `dialer` group bit (the Bastillefile adds it). The ruleset exposes every
+# cuaU node, the ConBee's included; the daemon picks the right one itself by FTDI
+# serial number, so there is no port to detect or render here.
+
+- name: Ensure custom devfs ruleset for the P1 cable exists
+  ansible.builtin.blockinfile:
+    path: /etc/devfs.rules
+    create: true
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - p1meter devfs ruleset"
+    block: |
+      [devfsrules_jail_p1meter={{ p1meter_devfs_ruleset }}]
+      add include $devfsrules_jail
+      add path 'cuaU*' unhide
+  register: _p1_devfs_rules
+
+- name: Load custom devfs rulesets at boot
+  community.general.sysrc:
+    name: devfs_load_rulesets
+    value: "YES"
+
+- name: Apply devfs ruleset changes now
+  ansible.builtin.command: service devfs restart
+  when: _p1_devfs_rules is changed
+  changed_when: true
+
+- name: Create p1meter jail
+  ansible.builtin.command: >
+    bastille create p1meter {{ freebsd_release }} {{ p1meter_jail_ip }} {{ jail_interface }}
+  args:
+    creates: "{{ p1meter_jail_dir }}"
+
+- name: Bind p1meter jail to the custom devfs ruleset
+  ansible.builtin.replace:
+    path: "{{ p1meter_jail_dir }}/jail.conf"
+    regexp: '^  devfs_ruleset = \d+;$'
+    replace: "  devfs_ruleset = {{ p1meter_devfs_ruleset }};"
+  register: _p1_jail_devfs_ruleset
+
+- name: Start p1meter jail
+  ansible.builtin.command: bastille start p1meter
+  changed_when: true
+
+- name: Restart p1meter jail to apply devfs ruleset change
+  ansible.builtin.command: bastille restart p1meter
+  when: _p1_jail_devfs_ruleset is changed
+  changed_when: true
+
+- name: Apply p1meter Bastille template
+  ansible.builtin.command: >
+    bastille template p1meter {{ bastille_template_source }}/p1meter
+  changed_when: true
+
+- name: Check the P1 cable is attached
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    sysctl dev.uftdi 2>/dev/null | grep '%pnpinfo' | grep -q 'sernum="{{ p1meter_cable_serial }}"'
+  args:
+    executable: /bin/sh
+  changed_when: false
+  register: _p1_cable
+  failed_when: false
+
+- name: Warn if the P1 cable is missing (the daemon will keep retrying)
+  ansible.builtin.debug:
+    msg: >-
+      No FTDI device with serial {{ p1meter_cable_serial }} in `sysctl dev.uftdi` on
+      {{ inventory_hostname }}. p1meter will start and retry every 10s, but publishes
+      nothing until the cable is plugged in. Check `usbconfig` — and if the cable was
+      replaced, update p1meter_cable_serial in group_vars.
+  when: _p1_cable.rc != 0
+
+# Carries the vaulted MQTT password (p1meter_mqtt_password), so it's 0600 and owned by
+# the jail's p1meter user — via jexec below, since that user only exists inside the
+# jail (same constraint as z2m's config, see the zigbee2mqtt role).
+- name: Render p1meter config
+  ansible.builtin.copy:
+    dest: "{{ p1meter_jail_root }}/usr/local/etc/p1meter.json"
+    content: "{{ p1meter_config | to_nice_json }}\n"
+    mode: "0600"
+  vars:
+    p1meter_config:
+      mqtt_host: "{{ mqtt_jail_ip }}"
+      mqtt_username: p1meter
+      mqtt_password: "{{ p1meter_mqtt_password }}"
+      base_topic: p1meter
+      discovery_prefix: homeassistant
+      cable_serial: "{{ p1meter_cable_serial }}"
+      live_interval: "{{ p1meter_live_interval }}"
+  no_log: true
+
+- name: Own the p1meter config as the jail's p1meter user
+  ansible.builtin.command: jexec p1meter chown p1meter /usr/local/etc/p1meter.json
+  changed_when: false
+
+# Always restart: the template above re-CPs the script on every run, and a restart is
+# cheap (stateless; the next telegram arrives within a second).
+- name: Restart p1meter
+  ansible.builtin.command: bastille service p1meter p1meter restart
+  changed_when: true

@@ -68,6 +68,13 @@
   roles:
     - automations
 
+- name: Deploy p1meter jail (smart meter P1 port -> mqtt; see jails/p1meter/README.md)
+  hosts: p1meter_hosts
+  become: true
+  tags: [p1meter]
+  roles:
+    - p1meter
+
 - name: Deploy web jail (single host since asgard's 2026-09 decommission; no VIP of
     its own, ingress proxies to it locally)
   hosts: web_hosts

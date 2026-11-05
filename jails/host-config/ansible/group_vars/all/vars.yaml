@@ -104,6 +104,7 @@ zigbee2mqtt_jail_ip: "172.16.3.16"
 # retired address invites stale-ARP confusion for no gain — the range has room.
 unifi_jail_ip: "172.16.3.22"
 automations_jail_ip: "172.16.3.23"
+p1meter_jail_ip: "172.16.3.24"
 
 # automations (jails/automations): sunset/sunrise for the outside light. The
 # coordinates are a central-Netherlands placeholder (sunset is within ~15 minutes
@@ -423,6 +424,16 @@ zigbee2mqtt_jail_root: "{{ zigbee2mqtt_jail_dir }}/root"
 # is devfsrules_jail_vnet in /etc/defaults/devfs.rules, not used by any jail
 # here (none use VNET), but skipped anyway to avoid ever colliding with it.
 zigbee2mqtt_devfs_ruleset: 20
+
+# p1meter (jails/p1meter): smart meter P1 port -> mqtt. The cable is found by its FTDI
+# serial number (`sysctl dev.uftdi` -> sernum), never by a /dev/cuaUN unit — those
+# drift on this host. Update p1meter_cable_serial if the cable is ever replaced.
+p1meter_jail_dir: "/usr/local/bastille/jails/p1meter"
+p1meter_jail_root: "{{ p1meter_jail_dir }}/root"
+p1meter_devfs_ruleset: 21
+p1meter_cable_serial: "AB40NBU1"
+# Seconds between live-value publishes (the meter sends a telegram every second).
+p1meter_live_interval: 10
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
