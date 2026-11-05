@@ -1,0 +1,92 @@
+---
+# metrics jail — Telegraf (MQTT) -> VictoriaMetrics -> Grafana. Single host, stateful
+# (time series + Grafana's db, both backed up by the backup jail). Grafana is reached
+# LAN-only through the ingress jail at metrics_grafana_host. See jails/metrics/README.md.
+
+- name: Create metrics jail
+  ansible.builtin.command: >
+    bastille create metrics {{ freebsd_release }} {{ metrics_jail_ip }} {{ jail_interface }}
+  args:
+    creates: "{{ metrics_jail_dir }}"
+
+- name: Start metrics jail
+  ansible.builtin.command: bastille start metrics
+  changed_when: true
+
+- name: Apply metrics Bastille template
+  ansible.builtin.command: >
+    bastille template metrics {{ bastille_template_source }}/metrics
+  changed_when: true
+
+# All three configs carry vaulted secrets (or will, for telegraf once the broker has a
+# metrics user), so they're not world-readable. The service users only exist inside the
+# jail, hence the jexec chown — same constraint as the zigbee2mqtt/p1meter roles.
+- name: Render Grafana config
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ metrics_jail_root }}/usr/local/etc/grafana/grafana.ini"
+    mode: "0640"
+  no_log: true
+  register: _metrics_grafana_ini
+
+- name: Render Telegraf config
+  ansible.builtin.template:
+    src: telegraf.conf.j2
+    dest: "{{ metrics_jail_root }}/usr/local/etc/telegraf.conf"
+    mode: "0640"
+  no_log: true
+  register: _metrics_telegraf_conf
+
+- name: Own the Grafana and Telegraf configs by their service groups
+  ansible.builtin.shell: >-
+    jexec metrics chown root:grafana /usr/local/etc/grafana/grafana.ini &&
+    jexec metrics chown root:telegraf /usr/local/etc/telegraf.conf
+  changed_when: false
+
+- name: Ensure the jail has rc.conf.d and cron.d directories
+  ansible.builtin.file:
+    path: "{{ metrics_jail_root }}/etc/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [rc.conf.d, cron.d]
+
+- name: Render VictoriaMetrics flags (retention + auth key)
+  ansible.builtin.template:
+    src: victoria_metrics.rc.conf.j2
+    dest: "{{ metrics_jail_root }}/etc/rc.conf.d/victoria_metrics"
+    mode: "0600"
+  no_log: true
+  register: _metrics_vm_flags
+
+- name: Install the nightly VictoriaMetrics snapshot cron (feeds the backup job)
+  ansible.builtin.template:
+    src: vm-snapshot.cron.j2
+    dest: "{{ metrics_jail_root }}/etc/cron.d/vm-snapshot"
+    mode: "0600"
+  no_log: true
+
+# Restart rather than start: the template above re-CPs the provisioning files and
+# dashboards on every run, and Grafana only reads provisioning at startup. VM first,
+# since the other two talk to it.
+- name: Restart VictoriaMetrics, Telegraf and Grafana
+  ansible.builtin.command: bastille service metrics {{ item }} restart
+  loop: [victoria-metrics, telegraf, grafana]  # rc.d script names (VM's rc *name* is victoria_metrics)
+  changed_when: true
+
+# The backup jail nullfs-mounts .../victoria-metrics/snapshots, which VM only creates
+# with its first snapshot — so take one now if there is none yet, rather than leave the
+# backup role mounting a path that doesn't exist until the 02:40 cron first runs.
+- name: Wait for VictoriaMetrics to answer
+  ansible.builtin.uri:
+    url: "http://{{ metrics_jail_ip }}:8428/health"
+  register: _metrics_vm_health
+  until: _metrics_vm_health.status == 200
+  retries: 15
+  delay: 2
+
+- name: Take an initial VictoriaMetrics snapshot (creates the backup job's source dir)
+  ansible.builtin.uri:
+    url: "http://{{ metrics_jail_ip }}:8428/snapshot/create?authKey={{ metrics_vm_auth_key }}"
+  args:
+    creates: "{{ metrics_jail_root }}/var/db/victoria-metrics/snapshots"
+  no_log: true

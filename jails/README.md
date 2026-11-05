@@ -136,6 +136,7 @@ jails/
   unifi/                   # UniFi Network Application (AP controller), single-host
   automations/             # MQTT home automations (hallway + outside light), stateless
   p1meter/                 # smart meter P1 port (USB) -> mqtt, stateless
+  metrics/                 # Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl)
   redis/                   # Immich's job queue (stateless)
   codeberg-runner/         # FreeBSD-native Forgejo Actions runner (bsd:host label)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail

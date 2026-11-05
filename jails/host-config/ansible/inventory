@@ -62,6 +62,11 @@ midgard
 [p1meter_hosts]
 midgard
 
+# Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl, LAN-only). Stateful, single
+# host, backed up by the backup jail. See jails/metrics/README.md.
+[metrics_hosts]
+midgard
+
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.
 [unifi_hosts]

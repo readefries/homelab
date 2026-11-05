@@ -1,0 +1,14 @@
+# Provisioned by the metrics jail (jails/metrics/files/) — changes in the UI are lost.
+# VictoriaMetrics speaks the Prometheus query API (MetricsQL is a superset of PromQL),
+# so the stock Prometheus datasource works without a plugin.
+apiVersion: 1
+datasources:
+  - name: VictoriaMetrics
+    uid: victoriametrics
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:8428
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 10s

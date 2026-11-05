@@ -1,0 +1,27 @@
+# Managed by Ansible (metrics role).
+# p1meter/state (retained JSON, ~every 10 s) -> VictoriaMetrics via its InfluxDB line
+# protocol endpoint. Each numeric field becomes a series named p1meter_<field>
+# (e.g. p1meter_power_delivered); string fields (gas_timestamp) are dropped.
+[agent]
+  interval = "10s"
+  flush_interval = "10s"
+  omit_hostname = true
+
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://{{ mqtt_jail_ip }}:1883"]
+  topics = ["p1meter/state"]
+  client_id = "telegraf-metrics"
+  topic_tag = ""
+  name_override = "p1meter"
+  data_format = "json"
+  # Use the meter's own timestamp, not arrival time.
+  json_time_key = "timestamp"
+  json_time_format = "2006-01-02T15:04:05Z07:00"
+{% if metrics_mqtt_password is defined %}
+  username = "{{ metrics_mqtt_username }}"
+  password = "{{ metrics_mqtt_password }}"
+{% endif %}
+
+[[outputs.influxdb]]
+  urls = ["http://127.0.0.1:8428"]
+  skip_database_creation = true

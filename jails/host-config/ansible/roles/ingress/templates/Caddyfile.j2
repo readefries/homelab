@@ -273,6 +273,17 @@ unifi.xs4some.nl {
 	}
 }
 
+# Grafana (metrics jail) — LAN-only, login via Pocket-ID. See jails/metrics/README.md.
+{{ metrics_grafana_host }} {
+	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy {{ metrics_jail_ip }}:3000
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 # Expose zigbee2mqtt over lan
 zigbee.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48

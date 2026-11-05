@@ -105,6 +105,7 @@ zigbee2mqtt_jail_ip: "172.16.3.16"
 unifi_jail_ip: "172.16.3.22"
 automations_jail_ip: "172.16.3.23"
 p1meter_jail_ip: "172.16.3.24"
+metrics_jail_ip: "172.16.3.25"
 
 # automations (jails/automations): sunset/sunrise for the outside light. The
 # coordinates are a central-Netherlands placeholder (sunset is within ~15 minutes
@@ -434,6 +435,19 @@ p1meter_devfs_ruleset: 21
 p1meter_cable_serial: "AB40NBU1"
 # Seconds between live-value publishes (the meter sends a telegram every second).
 p1meter_live_interval: 10
+
+# metrics (jails/metrics): Telegraf -> VictoriaMetrics -> Grafana. Secrets in the vault:
+# metrics_grafana_admin_password, metrics_vm_auth_key, and — once the Pocket-ID client
+# exists — metrics_grafana_oidc_client_id / metrics_grafana_oidc_client_secret (SSO
+# stays off until both are defined). metrics_mqtt_password is optional too: the broker
+# still allows anonymous clients, so Telegraf connects anonymously until it's set.
+metrics_jail_dir: "/usr/local/bastille/jails/metrics"
+metrics_jail_root: "{{ metrics_jail_dir }}/root"
+metrics_grafana_host: "grafana.xs4some.nl"
+metrics_pocket_id_host: "auth.xs4some.nl"
+metrics_grafana_admin_group: "grafana_admins"
+metrics_mqtt_username: "metrics"
+metrics_vm_retention: "5y"
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
@@ -453,6 +467,23 @@ backup_jobs:
     dest: "filen:/backups/zigbee2mqtt"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # Grafana's own db (users, prefs). Dashboards themselves are provisioned from the repo.
+  - name: metrics_grafana
+    src: "/usr/local/bastille/jails/metrics/root/var/db/grafana"
+    mount: "/mnt/metrics_grafana"
+    dest: "filen:/backups/metrics_grafana"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # VictoriaMetrics' SNAPSHOTS dir, not its live data: a copy of a running VM's data dir
+  # isn't consistent. The metrics jail's vm-snapshot cron (02:40) leaves exactly one
+  # fresh snapshot here before this runs. Restore: stop VM, replace
+  # /var/db/victoria-metrics/data with the snapshot's contents... see jails/metrics/README.md.
+  - name: metrics_vm
+    src: "/usr/local/bastille/jails/metrics/root/var/db/victoria-metrics/snapshots"
+    mount: "/mnt/metrics_vm"
+    dest: "filen:/backups/metrics_vm"
+    retention_days: 30
+    schedule: "0 3 * * *" # daily 03:00, after the 02:40 snapshot
   # Confirmed live: the port's actual data dir is /var/db/pocket-id/data (the db file
   # itself is pocket-id.db, not db.sqlite3 — jail-backup.sh's sqlite check globs for
   # either name). Also holds uploads/application-images, backed up alongside the db.

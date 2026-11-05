@@ -1,0 +1,25 @@
+# metrics jail — Telegraf (MQTT) -> VictoriaMetrics -> Grafana, for the P1 meter's
+# energy stats (and, later, the monitoring that was retired from k8s). All three are
+# plain FreeBSD packages. Grafana is served LAN-only at grafana.xs4some.nl through the
+# ingress jail; login is Pocket-ID OIDC. See jails/metrics/README.md.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
+# fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+PKG grafana victoria-metrics telegraf
+
+SYSRC victoria_metrics_enable=YES
+SYSRC telegraf_enable=YES
+SYSRC grafana_enable=YES
+
+# Static Grafana provisioning: the VictoriaMetrics datasource and the dashboards, which
+# live in this repo (files/dashboards/*.json) — edit them here, not in the UI.
+CMD mkdir -p /usr/local/etc/grafana/provisioning/datasources /usr/local/etc/grafana/provisioning/dashboards /usr/local/etc/grafana/dashboards
+CP files/grafana-datasources.yaml /usr/local/etc/grafana/provisioning/datasources/victoriametrics.yaml
+CP files/grafana-dashboards.yaml /usr/local/etc/grafana/provisioning/dashboards/repo.yaml
+CP files/dashboards/ /usr/local/etc/grafana/dashboards/
+CMD chmod -R a+rX /usr/local/etc/grafana/provisioning /usr/local/etc/grafana/dashboards
+
+# No SERVICE lines: grafana.ini (vaulted admin password + OIDC secret), telegraf.conf
+# (mqtt jail IP) and VictoriaMetrics' flags (vaulted auth key, retention) all need
+# group_vars, so the `metrics` role renders them and starts the services afterwards.

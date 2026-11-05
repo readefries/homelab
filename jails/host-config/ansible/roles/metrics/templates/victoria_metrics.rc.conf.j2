@@ -1,0 +1,4 @@
+# Managed by Ansible (metrics role) — /etc/rc.conf.d/victoria_metrics, 0600 (auth key).
+# Retention {{ metrics_vm_retention }}. The auth key guards the delete and snapshot APIs;
+# writes and queries stay open to the LAN, same trust model as the mqtt broker.
+victoria_metrics_args="--storageDataPath=/var/db/victoria-metrics --retentionPeriod={{ metrics_vm_retention }} --httpListenAddr=:8428 --deleteAuthKey={{ metrics_vm_auth_key }} --snapshotAuthKey={{ metrics_vm_auth_key }}"

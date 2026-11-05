@@ -2,9 +2,10 @@
 
 Self-hosted OIDC provider, running as a Bastille jail. Used as **Tailscale's own
 custom-OIDC identity provider** — family members (including kids) authenticate onto
-the tailnet with a passkey instead of a GitHub/Google account. This is explicitly
-scoped to *that one job*: it is **not** wired up as app-level SSO for Vaultwarden or
-Immich, by deliberate decision — those stay exactly as they are.
+the tailnet with a passkey instead of a GitHub/Google account. It is **not** wired up
+as app-level SSO for Vaultwarden or Immich, by deliberate decision — those stay exactly
+as they are. The one app-level exception (2026-11) is **Grafana** in the
+[`metrics`](../metrics) jail, which logs in through a Pocket-ID OIDC client.
 
 ## Components
 

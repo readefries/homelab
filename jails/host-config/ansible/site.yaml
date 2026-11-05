@@ -75,6 +75,13 @@
   roles:
     - p1meter
 
+- name: Deploy metrics jail (Telegraf -> VictoriaMetrics -> Grafana; see jails/metrics/README.md)
+  hosts: metrics_hosts
+  become: true
+  tags: [metrics]
+  roles:
+    - metrics
+
 - name: Deploy web jail (single host since asgard's 2026-09 decommission; no VIP of
     its own, ingress proxies to it locally)
   hosts: web_hosts
