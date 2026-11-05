@@ -47,6 +47,13 @@ rm -rf "$SNAP/tmp" "$SNAP/icon_cache" "$SNAP/.env.template"
 # Pocket-ID's entries do (both point at their service's own "data" subdirectory).
 for db in "$SNAP"/*.sqlite3 "$SNAP"/*.db; do
   [ -f "$db" ] || continue
+  # Not every *.db is SQLite: zigbee2mqtt's database.db is zigbee-herdsman's
+  # newline-delimited JSON. Checking it as SQLite failed every night (Sep-Nov 2026)
+  # and silently stopped the z2m backup. SQLite files start with "SQLite format 3".
+  if [ "$(head -c 15 "$db")" != "SQLite format 3" ]; then
+    log "$(basename "$db") is not SQLite — archiving as-is"
+    continue
+  fi
   log "checkpointing + verifying sqlite db: $(basename "$db")"
   sqlite3 "$db" 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
   if ! sqlite3 "$db" 'PRAGMA integrity_check;' | grep -q '^ok$'; then
