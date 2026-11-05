@@ -448,6 +448,15 @@ metrics_pocket_id_host: "auth.xs4some.nl"
 metrics_grafana_admin_group: "grafana_admins"
 metrics_mqtt_username: "metrics"
 metrics_vm_retention: "5y"
+# Outside weather (Open-Meteo, no API key) — same location the automations jail uses
+# for sunset/sunrise.
+metrics_weather_latitude: "{{ automations_latitude }}"
+metrics_weather_longitude: "{{ automations_longitude }}"
+# host-metrics role: NICs to graph.
+host_metrics_interfaces: [rge0, rge1]
+# RB5009 SNMPv3 (router/rb5009-snmp.rsc); passphrases are vaulted.
+metrics_router_host: "172.16.3.254"
+metrics_router_snmp_user: "metrics"
 backup_jobs:
   - name: vaultwarden
     src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"

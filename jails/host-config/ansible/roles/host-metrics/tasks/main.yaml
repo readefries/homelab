@@ -1,0 +1,48 @@
+---
+# Host metrics for the FreeBSD jail hosts: a Telegraf on the host itself, feeding the
+# metrics jail's VictoriaMetrics (see jails/metrics/README.md). Complements, doesn't
+# replace, the alerting role's shell checks.
+
+- name: Install Telegraf and smartmontools on the host
+  community.general.pkgng:
+    name: [telegraf, smartmontools]
+    state: present
+
+# CPU temperature sensors. Not loaded by default on FreeBSD; without it the cpu-temp
+# exec input simply emits nothing.
+- name: Load amdtemp at boot
+  community.general.sysrc:
+    name: amdtemp_load
+    value: "YES"
+    path: /boot/loader.conf
+
+- name: Load amdtemp now
+  ansible.builtin.command: kldload -n amdtemp
+  changed_when: false
+
+- name: Install Telegraf exec helpers
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/libexec/host-metrics/"
+    mode: "0755"
+  loop: [cpu-temp.sh, alert-states.sh]
+
+- name: Render host Telegraf config
+  ansible.builtin.template:
+    src: telegraf.conf.j2
+    dest: /usr/local/etc/telegraf.conf
+    mode: "0640"
+
+- name: Enable Telegraf, running as root
+  community.general.sysrc:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+  loop:
+    - { name: telegraf_enable, value: "YES" }
+    - { name: telegraf_user, value: root }
+    - { name: telegraf_group, value: wheel }
+
+- name: Restart host Telegraf
+  ansible.builtin.service:
+    name: telegraf
+    state: restarted

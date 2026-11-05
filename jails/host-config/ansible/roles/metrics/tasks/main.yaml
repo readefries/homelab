@@ -37,11 +37,46 @@
   no_log: true
   register: _metrics_telegraf_conf
 
+# Alert rules + the ntfy contact point. The topic (ntfy_topic, vaulted) is a secret:
+# anyone who knows it can read and post to it.
+- name: Render Grafana alerting (rules + ntfy contact point)
+  ansible.builtin.template:
+    src: grafana-alerting.yaml.j2
+    dest: "{{ metrics_jail_root }}/usr/local/etc/grafana/provisioning/alerting/homelab.yaml"
+    mode: "0640"
+  no_log: true
+
 - name: Own the Grafana and Telegraf configs by their service groups
   ansible.builtin.shell: >-
-    jexec metrics chown root:grafana /usr/local/etc/grafana/grafana.ini &&
+    jexec metrics chown root:grafana /usr/local/etc/grafana/grafana.ini
+    /usr/local/etc/grafana/provisioning/alerting/homelab.yaml &&
     jexec metrics chown root:telegraf /usr/local/etc/telegraf.conf
   changed_when: false
+
+# Telegraf keeps password-type settings (the SNMP passphrases) in mlock'ed memory via
+# memguard. A jail isn't allowed mlock by default, and Telegraf then hangs forever at
+# config load — before any plugin runs, with no error at all. That includes the rc
+# script's own `telegraf config check`, so `service telegraf start` hangs too (and
+# telegraf's --unprotected flag doesn't help: the check doesn't pass telegraf_flags).
+# jail -m applies it to the running jail, so no restart is needed.
+- name: Allow mlock in the metrics jail (Telegraf's secret store needs it)
+  ansible.builtin.lineinfile:
+    path: "{{ metrics_jail_dir }}/jail.conf"
+    regexp: '^\s*allow\.mlock;'
+    line: "  allow.mlock;"
+    insertafter: '^\s*devfs_ruleset'
+  register: _metrics_mlock
+
+- name: Apply allow.mlock to the running jail
+  ansible.builtin.command: jail -m name=metrics allow.mlock=1
+  when: _metrics_mlock is changed
+  changed_when: true
+
+- name: Drop the earlier --unprotected workaround
+  community.general.sysrc:
+    name: telegraf_flags
+    state: absent
+    jail: metrics
 
 - name: Ensure the jail has rc.conf.d and cron.d directories
   ansible.builtin.file:
@@ -73,9 +108,17 @@
   loop: [victoria-metrics, telegraf, grafana]  # rc.d script names (VM's rc *name* is victoria_metrics)
   changed_when: true
 
-# The backup jail nullfs-mounts .../victoria-metrics/snapshots, which VM only creates
-# with its first snapshot — so take one now if there is none yet, rather than leave the
-# backup role mounting a path that doesn't exist until the 02:40 cron first runs.
+# The backup jail nullfs-mounts .../victoria-metrics/snapshots. If the backup role runs
+# first, it creates that mount point itself — owned by root, which VM (running as
+# victoria-metrics) then can't write snapshots into: /snapshot/create fails and the
+# metrics_vm backup has nothing to archive. So own it explicitly, and make sure a
+# snapshot exists now rather than waiting for the 02:40 cron.
+- name: Own VictoriaMetrics' snapshots dir by the VM user
+  ansible.builtin.command: >-
+    jexec metrics sh -c 'mkdir -p /var/db/victoria-metrics/snapshots &&
+    chown victoria-metrics:victoria-metrics /var/db/victoria-metrics/snapshots'
+  changed_when: false
+
 - name: Wait for VictoriaMetrics to answer
   ansible.builtin.uri:
     url: "http://{{ metrics_jail_ip }}:8428/health"
@@ -84,9 +127,18 @@
   retries: 15
   delay: 2
 
-- name: Take an initial VictoriaMetrics snapshot (creates the backup job's source dir)
+- name: List VictoriaMetrics snapshots
+  ansible.builtin.uri:
+    url: "http://{{ metrics_jail_ip }}:8428/snapshot/list?authKey={{ metrics_vm_auth_key }}"
+    return_content: true
+  register: _metrics_vm_snapshots
+  no_log: true
+
+- name: Take a VictoriaMetrics snapshot if there is none (the backup job's source)
   ansible.builtin.uri:
     url: "http://{{ metrics_jail_ip }}:8428/snapshot/create?authKey={{ metrics_vm_auth_key }}"
-  args:
-    creates: "{{ metrics_jail_root }}/var/db/victoria-metrics/snapshots"
+    return_content: true
+  register: _metrics_vm_snapshot_create
+  failed_when: _metrics_vm_snapshot_create.json.status | default('') != 'ok'
+  when: _metrics_vm_snapshots.json.snapshots | length == 0
   no_log: true

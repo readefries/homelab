@@ -14,7 +14,7 @@ SYSRC grafana_enable=YES
 
 # Static Grafana provisioning: the VictoriaMetrics datasource and the dashboards, which
 # live in this repo (files/dashboards/*.json) — edit them here, not in the UI.
-CMD mkdir -p /usr/local/etc/grafana/provisioning/datasources /usr/local/etc/grafana/provisioning/dashboards /usr/local/etc/grafana/dashboards
+CMD mkdir -p /usr/local/etc/grafana/provisioning/datasources /usr/local/etc/grafana/provisioning/dashboards /usr/local/etc/grafana/provisioning/alerting /usr/local/etc/grafana/dashboards
 CP files/grafana-datasources.yaml /usr/local/etc/grafana/provisioning/datasources/victoriametrics.yaml
 CP files/grafana-dashboards.yaml /usr/local/etc/grafana/provisioning/dashboards/repo.yaml
 CP files/dashboards/ /usr/local/etc/grafana/dashboards/

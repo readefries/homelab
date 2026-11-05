@@ -22,6 +22,125 @@
   password = "{{ metrics_mqtt_password }}"
 {% endif %}
 
+# zigbee2mqtt device states -> zigbee_<field>{device="<friendly_name>"}. Only the fields
+# worth keeping: temperatures, the hallway switch's power/energy, on/off states (mapped to
+# 1/0 below), and battery (for the low-battery alert). No retained messages here — z2m
+# doesn't retain device state — so a series starts at the device's first report.
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://{{ mqtt_jail_ip }}:1883"]
+  topics = ["zigbee2mqtt/+"]
+  client_id = "telegraf-metrics-z2m"
+  topic_tag = ""
+  name_override = "zigbee"
+  data_format = "json"
+  json_string_fields = ["state", "state_left", "state_right"]
+  fieldinclude = ["temperature", "device_temperature", "power", "energy", "battery", "state", "state_left", "state_right"]
+{% if metrics_mqtt_password is defined %}
+  username = "{{ metrics_mqtt_username }}"
+  password = "{{ metrics_mqtt_password }}"
+{% endif %}
+  [[inputs.mqtt_consumer.topic_parsing]]
+    topic = "zigbee2mqtt/+"
+    tags = "_/device"
+
+[[processors.enum]]
+  namepass = ["zigbee"]
+  [[processors.enum.mapping]]
+    fields = ["state", "state_left", "state_right"]
+    [processors.enum.mapping.value_mappings]
+      ON = 1
+      OFF = 0
+
+# Outside weather from Open-Meteo (free, no key) -> weather_<field>. "current" values
+# update every 15 minutes, so polling more often only repeats them.
+[[inputs.http]]
+  interval = "15m"
+  urls = ["https://api.open-meteo.com/v1/forecast?latitude={{ metrics_weather_latitude }}&longitude={{ metrics_weather_longitude }}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m"]
+  data_format = "json_v2"
+  tagexclude = ["url"]
+  [[inputs.http.json_v2]]
+    measurement_name = "weather"
+    [[inputs.http.json_v2.object]]
+      path = "current"
+      excluded_keys = ["time", "interval"]
+
+# RB5009 over SNMPv3 (authPriv) — see router/rb5009-snmp.rsc. No MIB files are
+# installed, so every OID is numeric and named here explicitly:
+#   IF-MIB (ifXTable/ifTable), HOST-RESOURCES-MIB (hrProcessorLoad, hrStorage), and
+#   MIKROTIK-MIB (mtxrGaugeTable = temperatures etc., mtxrDHCPLeaseCount).
+[[inputs.snmp]]
+  interval = "30s"
+  agents = ["udp://{{ metrics_router_host }}:161"]
+  version = 3
+  sec_name = "{{ metrics_router_snmp_user }}"
+  sec_level = "authPriv"
+  auth_protocol = "SHA"
+  auth_password = "{{ metrics_router_snmp_auth_password }}"
+  priv_protocol = "AES"
+  priv_password = "{{ metrics_router_snmp_priv_password }}"
+  timeout = "5s"
+  retries = 2
+  name = "router"
+  tagexclude = ["agent_host"]
+
+  [[inputs.snmp.field]]
+    name = "uptime"
+    oid = "1.3.6.1.2.1.1.3.0"
+    conversion = "float(2)"
+  [[inputs.snmp.field]]
+    name = "dhcp_leases"
+    oid = "1.3.6.1.4.1.14988.1.1.6.1.0"
+  # hrStorage index 65536 is RouterOS's main memory, in 1 KiB allocation units.
+  [[inputs.snmp.field]]
+    name = "memory_total_kib"
+    oid = "1.3.6.1.2.1.25.2.3.1.5.65536"
+  [[inputs.snmp.field]]
+    name = "memory_used_kib"
+    oid = "1.3.6.1.2.1.25.2.3.1.6.65536"
+
+  [[inputs.snmp.table]]
+    name = "router_interface"
+    [[inputs.snmp.table.field]]
+      name = "name"
+      oid = "1.3.6.1.2.1.31.1.1.1.1"
+      is_tag = true
+    [[inputs.snmp.table.field]]
+      name = "in_octets"
+      oid = "1.3.6.1.2.1.31.1.1.1.6"
+    [[inputs.snmp.table.field]]
+      name = "out_octets"
+      oid = "1.3.6.1.2.1.31.1.1.1.10"
+    [[inputs.snmp.table.field]]
+      name = "speed_mbps"
+      oid = "1.3.6.1.2.1.31.1.1.1.15"
+    [[inputs.snmp.table.field]]
+      name = "oper_up"
+      oid = "1.3.6.1.2.1.2.2.1.8"
+    [[inputs.snmp.table.field]]
+      name = "in_errors"
+      oid = "1.3.6.1.2.1.2.2.1.14"
+    [[inputs.snmp.table.field]]
+      name = "out_errors"
+      oid = "1.3.6.1.2.1.2.2.1.20"
+
+  [[inputs.snmp.table]]
+    name = "router_cpu"
+    index_as_tag = true
+    [[inputs.snmp.table.field]]
+      name = "load"
+      oid = "1.3.6.1.2.1.25.3.3.1.2"
+
+  # Gauge values are integers: temperatures in °C, voltages in 0.1 V, power in 0.1 W.
+  [[inputs.snmp.table]]
+    name = "router_gauge"
+    [[inputs.snmp.table.field]]
+      name = "sensor"
+      oid = "1.3.6.1.4.1.14988.1.1.3.100.1.2"
+      is_tag = true
+    [[inputs.snmp.table.field]]
+      name = "value"
+      oid = "1.3.6.1.4.1.14988.1.1.3.100.1.3"
+
 [[outputs.influxdb]]
   urls = ["http://127.0.0.1:8428"]
   skip_database_creation = true

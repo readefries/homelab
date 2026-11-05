@@ -1,0 +1,297 @@
+# Managed by Ansible (metrics role) — Grafana alerting, provisioned from the repo.
+# Carries the ntfy topic (a secret), hence rendered 0640 root:grafana.
+#
+# These alerts cover what the alerting role's shell checks on the host can't see. The
+# shell checks (jails down, backups stale, ZFS health, z2m bridge, podman) stay where
+# they are on purpose: they keep working when this jail is down, which no alert in here
+# can. Both send to the same ntfy topic.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ntfy
+    receivers:
+      - uid: ntfy
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          # ntfy.sh's built-in "grafana" template turns Grafana's webhook JSON into a
+          # readable title/message.
+          url: "https://ntfy.sh/{{ ntfy_topic }}?template=grafana"
+          httpMethod: POST
+
+policies:
+  - orgId: 1
+    receiver: ntfy
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 24h
+
+groups:
+  - orgId: 1
+    name: homelab
+    folder: Alerts
+    interval: 1m
+    rules:
+{% raw %}      - uid: p1meter-silent
+        title: "P1 meter silent"
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "No P1 meter readings for 15 minutes. Check the p1meter jail (service p1meter status) and the USB cable."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "absent_over_time(p1meter_power_delivered[10m])"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: host-metrics-silent
+        title: "Host metrics silent"
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "No host metrics from midgard for 15 minutes. Is Telegraf running on the host (service telegraf status)?"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "absent_over_time(cpu_usage_idle{host=\"midgard\"}[10m])"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: pool-capacity
+        title: "ZFS pool filling up"
+        condition: B
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pool {{ $labels.pool }} is {{ $values.A.Value }}% full."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "max by (pool) (zfs_pool_capacity)"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [80] }
+      - uid: smart-health
+        title: "Disk SMART health failing"
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "SMART reports {{ $labels.device }} ({{ $labels.model }}) as unhealthy. Check `smartctl -a /dev/{{ $labels.device }}` and the latest backups."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "min by (device, model) (smart_device_health_ok)"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+      - uid: nvme-temperature
+        title: "NVMe running hot"
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }} is at {{ $values.A.Value }} °C."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "max by (device) (smart_device_temp_c)"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [70] }
+      - uid: cpu-temperature
+        title: "CPU running hot"
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "midgard's CPU is at {{ $values.A.Value }} °C."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "max(amdtemp_celsius)"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [85] }
+      - uid: swap-usage
+        title: "Host swapping"
+        condition: B
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "midgard has {{ $values.A.Value }}% of swap in use — something is short on memory."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "max(swap_used_percent{host=\"midgard\"})"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [50] }
+      - uid: zigbee-battery
+        title: "Zigbee battery low"
+        condition: B
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }} battery is at {{ $values.A.Value }}%."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "min by (device) (last_over_time(zigbee_battery[1d]))"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [15] }
+      - uid: router-silent
+        title: "Router not answering SNMP"
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "No SNMP data from the RB5009 for 15 minutes. If the internet is fine, check /snmp on the router (see router/rb5009-snmp.rsc)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "absent_over_time(router_uptime[10m])"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: router-temperature
+        title: "Router running hot"
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "The RB5009's CPU is at {{ $values.A.Value }} °C."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              expr: "max(router_gauge_value{sensor=\"cpu-temperature\"})"
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [75] }
+{% endraw %}

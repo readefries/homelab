@@ -1,0 +1,42 @@
+# Managed by Ansible (host-metrics role) — Telegraf on the FreeBSD host itself, writing
+# to VictoriaMetrics in the metrics jail. Runs as root (telegraf_user in rc.conf): the
+# zfs, smart and sysctl inputs need it.
+[agent]
+  interval = "30s"
+  flush_interval = "30s"
+  hostname = "{{ inventory_hostname }}"
+
+[[inputs.cpu]]
+  percpu = false
+  totalcpu = true
+  collect_cpu_time = false
+
+[[inputs.mem]]
+[[inputs.swap]]
+[[inputs.system]]
+
+[[inputs.net]]
+  interfaces = {{ host_metrics_interfaces | to_json }}
+
+[[inputs.diskio]]
+
+# Pool capacity/health and per-dataset usage. On a ZFS-only host this replaces the disk
+# input, which would report one "filesystem" per jail mount.
+[[inputs.zfs]]
+  poolMetrics = true
+  datasetMetrics = true
+
+[[inputs.smart]]
+  attributes = true
+
+[[inputs.exec]]
+  commands = ["/usr/local/libexec/host-metrics/cpu-temp.sh"]
+  data_format = "influx"
+
+[[inputs.exec]]
+  commands = ["/usr/local/libexec/host-metrics/alert-states.sh"]
+  data_format = "influx"
+
+[[outputs.influxdb]]
+  urls = ["http://{{ metrics_jail_ip }}:8428"]
+  skip_database_creation = true
