@@ -65,14 +65,11 @@ jail_pkg_branch: "{{ pkg_branch }}"
 # Jails held back from the branch switch AND skipped by the nightly upgrade. They keep
 # whatever pkg branch they already had (quarterly, from the base /etc/pkg/FreeBSD.conf).
 #
-# vaultwarden is here because its binary is currently hand-built on the host, not the
-# packaged one the Bastillefile declares — so a `pkg upgrade` would quietly replace a
-# newer hand-built vaultwarden with an older packaged one, on the jail holding every
-# password. Remove it from this list once that jail is reverted to `PKG vaultwarden`;
-# at that point `latest` is strictly better than the hand-build, since it actually has
-# a security update path.
-pkg_branch_exclude_jails:
-  - vaultwarden
+# Empty since 2026-11-04: vaultwarden used to be listed while it ran a hand-built
+# binary (a `pkg upgrade` would have swapped in an older packaged one). The jail is
+# back on the packaged vaultwarden (verified with `pkg check -s`), so it now takes the
+# same snapshotted nightly upgrade as everything else.
+pkg_branch_exclude_jails: []
 
 # Per-jail IPs. The LAN is one flat 172.16.0.0/22 (see default_gateway above). The
 # top two /24s of it were carved into static jail space, one per host, so the two
