@@ -37,6 +37,12 @@
 # start stays solely with our own rc.d script, where the guard lives. It still restarts
 # containers that crash, which is the part we actually want.
 set -eu
+# rc.d (and `service`) run with PATH=/sbin:/bin:/usr/sbin:/usr/bin — no /usr/local/bin,
+# where podman lives. Without this, `service immich_ml start|status` fails with
+# "podman: not found" and nothing could bring a stopped container back (immich-ml sat
+# exited from 2026-09-26 until 2026-11-05 because of exactly that).
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
+export PATH
 
 SERVER_IMAGE="{{ immich_server_image }}"
 PG_IMAGE="{{ immich_postgres_image }}"

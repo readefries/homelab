@@ -18,6 +18,12 @@
 # /usr/local/etc/rc.d/podman starts `--filter restart-policy=always` containers at boot
 # with no user-stopped check, and we want boot start to belong to our own rc.d script.
 set -eu
+# rc.d (and `service`) run with PATH=/sbin:/bin:/usr/sbin:/usr/bin — no /usr/local/bin,
+# where podman lives. Without this, `service immich_ml start|status` fails with
+# "podman: not found" and nothing could bring a stopped container back (immich-ml sat
+# exited from 2026-09-26 until 2026-11-05 because of exactly that).
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
+export PATH
 
 ML_IMAGE="{{ immich_ml_image }}"
 CACHE="{{ immich_ml_cache_mount }}"
