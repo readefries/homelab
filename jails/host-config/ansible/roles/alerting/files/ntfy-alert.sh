@@ -26,4 +26,4 @@ curl -fsS \
   -H "Priority: ${PRIORITY}" \
   -d "${MESSAGE}" \
   "https://ntfy.sh/${TOPIC}" >/dev/null \
-  || logger -t ntfy-alert "failed to send: $TITLE: $MESSAGE"
+  || { logger -t ntfy-alert "failed to send: $TITLE: $MESSAGE"; exit 1; }

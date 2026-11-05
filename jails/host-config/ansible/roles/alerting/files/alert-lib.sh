@@ -26,16 +26,20 @@ alert_if_changed() {
   if [ "$status" = "$previous" ]; then
     return 0
   fi
-  echo "$status" >"$state_file"
-
+  # The state is only recorded once the notification has actually gone out. Writing it
+  # first meant a single failed send (ntfy.sh unreachable, a link drop) lost that alert
+  # for good: the next run saw "no change" and stayed silent. Now a failed send leaves
+  # the old state in place, so the next cron run retries. (`|| return 0`: the callers
+  # run under set -e, and a failed send must not abort the rest of their check.)
   if [ "$status" = "bad" ]; then
     priority=${3:?priority required when status=bad}
     title=${4:?title required when status=bad}
     message=${5:?message required when status=bad}
-    /usr/local/sbin/ntfy-alert.sh "$priority" "$title" "$message"
+    /usr/local/sbin/ntfy-alert.sh "$priority" "$title" "$message" || return 0
   elif [ "$previous" != "none" ]; then
     # Only announce recovery if we'd previously alerted on a real problem —
     # not on the very first run of a check.
-    /usr/local/sbin/ntfy-alert.sh default "Recovered: $name" "$name is back to normal on $(hostname)."
+    /usr/local/sbin/ntfy-alert.sh default "Recovered: $name" "$name is back to normal on $(hostname)." || return 0
   fi
+  echo "$status" >"$state_file"
 }
