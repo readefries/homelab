@@ -64,7 +64,7 @@ time on restore, never lost data. `backups/` (Immich's own nightly `pg_dump`) is
 excluded and is the most important thing in the set: the photos also exist on the phones
 that took them; the albums, faces and edits do not.
 
-> Host coupling worth knowing: the backup jail runs on midgard and so does Immich —
+> Host coupling worth knowing: the backup jail runs on mnemonic and so does Immich —
 > both permanently, single-host, since asgard's 2026-09 decommission. The
 > promote-elsewhere scenario this originally guarded against no longer applies with
 > one host, but the interlock stays: it's still real protection against an
@@ -88,7 +88,7 @@ vault the k3s side already uses.
 
 ## Status
 
-**Deployed and running on midgard** (2026-07-19) at `172.16.3.10`. Backs up the
+**Deployed and running on mnemonic** (2026-07-19) at `172.16.3.10`. Backs up the
 `vaultwarden` jail daily at 03:00 to `filen:/backups/vaultwarden/`, 30-day retention.
 Verified: a real run uploaded an archive that downloads back, extracts, passes
 `PRAGMA integrity_check`, and contains the live cipher count. Existing k3s-era backups

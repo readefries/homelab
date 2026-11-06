@@ -18,7 +18,7 @@
 /interface ethernet set [find default-name=sfp-sfpplus1] auto-negotiation=yes advertise=1G-baseT-full comment="KPN (S-RJ01 copper to fibre box; VLAN 6 PPPoE)"
 
 # --------------------------------------------------------------------- IPv4
-# Take over the gateway address everything on the LAN already uses (midgard's static
+# Take over the gateway address everything on the LAN already uses (mnemonic's static
 # defaultrouter, the DHCP network's gateway).
 /ip address add address=172.16.3.254/22 interface=bridge comment="LAN gateway"
 /ip route remove [find dst-address=0.0.0.0/0 gateway=172.16.3.254]

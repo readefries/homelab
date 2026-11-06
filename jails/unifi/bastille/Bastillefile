@@ -1,7 +1,7 @@
 # UniFi Network Application jail — the controller for the UniFi access points, replacing
 # the one built into the UCG Fiber (being sold; the RB5009 takes over routing/DHCP).
 # FreeBSD packages it directly (net-mgmt/unifi10), pulling in mongodb70 + openjdk25 as
-# dependencies — no build-from-source. MongoDB 5+ needs AVX on x86; midgard has it
+# dependencies — no build-from-source. MongoDB 5+ needs AVX on x86; mnemonic has it
 # (confirmed via dmesg.boot).
 #
 # The port's rc script runs the app as its own `unifi` user (uid/gid 975, created by the

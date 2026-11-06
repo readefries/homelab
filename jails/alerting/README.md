@@ -88,12 +88,12 @@ ansible-playbook -i ../host-config/ansible/inventory \
 
 ## Status
 
-**Deployed and verified on midgard** (2026-07-26). All checks run clean; verified
+**Deployed and verified on mnemonic** (2026-07-26). All checks run clean; verified
 end-to-end by forcing each into a `bad` state and back (missing jail, stale backup
 heartbeat, zigbee2mqtt bridge down, and a manually piped CARP failover line) —
 alerts and "Recovered" notices both arrived on the ntfy topic as expected, with no
 duplicate alerts on repeated `bad` runs.
 
 **Single host permanently** — asgard was decommissioned 2026-09 (hardware sold)
-before this was ever extended there; midgard is the only host now, not a
+before this was ever extended there; mnemonic is the only host now, not a
 still-pending rollout target.

@@ -4,7 +4,7 @@ Bastille jail at `172.16.3.13`. Syncthing listens on plain HTTP inside the jail 
 terminates once, centrally, at the [`ingress`](../ingress) front-door jail, which
 reverse-proxies to this jail's GUI. Stateful and pinned to a single host (holds the
 real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deployed on
-**midgard**.
+**mnemonic**.
 
 ## Components
 
@@ -112,7 +112,7 @@ ideally get the fix merged upstream so this workaround can be dropped.
 
 ## Status
 
-Jail deployed and running on midgard (2026-07-21) at `172.16.3.13`, GUI reachable at
+Jail deployed and running on mnemonic (2026-07-21) at `172.16.3.13`, GUI reachable at
 `https://syncthing.xs4some.nl` (LAN-only + GUI login). `Documents` restored from the
 existing Filen copy (297 MiB / 277 files) after the one-way-sync incidents above;
 Filen-side duplicate objects from those incidents cleaned up via `rclone dedupe`.

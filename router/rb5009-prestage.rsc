@@ -56,7 +56,7 @@
     add-default-route=yes use-peer-dns=no disabled=yes comment="KPN /48 prefix delegation"
 
 # -------------------------------------------------------------------- IPv4 DHCP (off)
-# DHCP covers the bottom /23. Skips .1-.19 and .244: midgard pins 172.16.0.8 (rge0) and
+# DHCP covers the bottom /23. Skips .1-.19 and .244: mnemonic pins 172.16.0.8 (rge0) and
 # 172.16.0.244 (rge1) statically, inside what used to be the UCG's pool. conflict
 # detection (on by default in v7) ARP-pings before offering, as a second line.
 /ip pool add name=lan ranges=172.16.0.20-172.16.0.243,172.16.0.245-172.16.1.250
@@ -91,7 +91,7 @@ add chain=srcnat action=masquerade src-address=172.16.0.0/22 dst-address=172.16.
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=80 to-addresses=172.16.3.11 comment="http -> ingress"
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=443 to-addresses=172.16.3.11 comment="https -> ingress"
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=udp dst-port=443 to-addresses=172.16.3.11 comment="http/3 -> ingress"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> midgard"
+add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> mnemonic"
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=853 to-addresses=172.16.3.5 comment="DoT -> dns (via CARP VIP pf rdr)"
 
 # UPnP IGD, for gaming consoles and Syncthing (its jail, 172.16.3.13, maps 22000 itself).
@@ -136,8 +136,8 @@ add chain=forward action=drop in-interface-list=WAN protocol=tcp dst-port=53 com
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=tcp dst-port=80,443 comment="fwd: http/https -> ingress"
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=udp dst-port=443 comment="fwd: http/3 -> ingress"
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::5 protocol=tcp dst-port=853 comment="fwd: DoT -> dns (via CARP VIP pf rdr)"
-# midgard's SLAAC (EUI-64, stable) address — the IPv6 twin of the IPv4 ssh forward.
-add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0:0:8647:9ff:fe4c:2e25 protocol=tcp dst-port=22 comment="fwd: ssh -> midgard"
+# mnemonic's SLAAC (EUI-64, stable) address — the IPv6 twin of the IPv4 ssh forward.
+add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0:0:8647:9ff:fe4c:2e25 protocol=tcp dst-port=22 comment="fwd: ssh -> mnemonic"
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"
 add chain=forward action=drop comment="fwd: drop everything else"
 

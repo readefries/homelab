@@ -14,10 +14,10 @@ reason about, and it's the only thing the router needs to port-forward 80/443 to
 
 ## Components
 
-- **Jail**: `ingress` — used to run identically on **both** `midgard` and `asgard`,
+- **Jail**: `ingress` — used to run identically on **both** `mnemonic` and `asgard`,
   unlike every other jail here which is pinned to one host; single-host since asgard's
   2026-09 decommission. It binds the CARP VIP (`carp_vip` in `group_vars/all.yaml`),
-  which midgard now always holds.
+  which mnemonic now always holds.
 - **Networking**: needs to be a classic (non-VNET, `ip4=inherit`-style) jail so it can
   bind an address that already lives on the host (the CARP VIP), rather than getting
   its own isolated VNET address like the other jails
@@ -86,7 +86,7 @@ So, in order:
 
 ## Status
 
-**Live on midgard** (2026-07-19). The router forwards WAN 80/443 to `carp_vip`
+**Live on mnemonic** (2026-07-19). The router forwards WAN 80/443 to `carp_vip`
 (`172.16.3.5`), pf redirects that to the ingress jail (`172.16.3.11`), and Caddy holds
 valid Let's Encrypt certs (HTTP-01) for all fronted hosts. Verified end to end over
 public HTTPS: `xs4some.nl` + `www.` and `readefries.nl` / `www.` / `de.` → web jail
@@ -119,7 +119,7 @@ its remaining routes (static hosts) are re-homed or dropped.
   full combined ruleset, same approach as the original IPv4 rules). Caddy itself
   needs no config change (it already listens on all addresses inside the jail) —
   this is purely the jail/CARP/pf plumbing to let IPv6 traffic reach it. Needs an
-  actual Ansible re-run against midgard plus a public IPv6 HTTPS test before this
+  actual Ansible re-run against mnemonic plus a public IPv6 HTTPS test before this
   is considered done; also needs the router's IPv6 firewall/forwarding checked (the
   IPv4 forward is WAN 80/443 -> `carp_vip`; the IPv6 side of that hasn't been
-  confirmed at all yet since midgard's IPv6 today is only outbound-tested).
+  confirmed at all yet since mnemonic's IPv6 today is only outbound-tested).

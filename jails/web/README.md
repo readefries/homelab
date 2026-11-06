@@ -29,7 +29,7 @@ refreshes the jail from the newest published tarball and logs to
 
 ## Status
 
-**Deployed and serving on midgard** (2026-07-19) at `172.16.3.8:80`. Verified the
+**Deployed and serving on mnemonic** (2026-07-19) at `172.16.3.8:80`. Verified the
 Host-based language routing end to end: `xs4some.nl` / `www.xs4some.nl` →
 `<html lang=en-us>`, `readefries.nl` / `de.readefries.nl` → `<html lang=fy>`,
 `www.readefries.nl` → en-us (faithful to the source `nginx.conf` regex, which excludes
@@ -39,7 +39,7 @@ reproducible. Fronted by `ingress`, permanently single-host now (briefly ran on
 asgard too, decommissioned 2026-09).
 
 Config knobs: `web_jail_ip` — per-host in `../host-config/ansible/host_vars/`
-(`172.16.3.8` on midgard; asgard's `172.16.2.8` counterpart is gone with its
+(`172.16.3.8` on mnemonic; asgard's `172.16.2.8` counterpart is gone with its
 decommission — see the addressing table in `../README.md`) — plus `web_site_git_repo`
 and `web_site_git_tag`
 (the git ref — branch, tag, or commit — to build; `main` by default) in

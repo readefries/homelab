@@ -39,7 +39,7 @@
 # --labels bsd:host: "host" execution — job steps run directly in this jail via
 # sh/bash, no per-job container (there's nothing to containerize with on a FreeBSD
 # jail host). A workflow targets this runner with `runs-on: bsd`. Name includes the
-# hostname so midgard's and asgard's runners are distinguishable in the Codeberg UI —
+# hostname so mnemonic's and asgard's runners are distinguishable in the Codeberg UI —
 # both register under the same `bsd` label since either can build the same things.
 #
 # Reuses the same codeberg_runner_token as the k8s codeberg-runner (vault.yaml) —

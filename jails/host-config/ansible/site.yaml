@@ -135,7 +135,7 @@
   roles:
     - podman-host
 
-- name: Deploy the Immich machine-learning container (co-located on midgard —
+- name: Deploy the Immich machine-learning container (co-located on mnemonic —
     stateless and RAM-hungry, formerly split onto asgard before its decommission)
   hosts: immich_ml_hosts
   become: true
@@ -169,7 +169,7 @@
 
 # DISABLED since asgard's 2026-09 decommission. The zrepl role hard-asserts exactly two
 # freebsd_hosts (`groups['freebsd_hosts'] | length == 2`) — it was built to replicate to
-# a standby, and with midgard as the only host there is no standby to replicate to.
+# a standby, and with mnemonic as the only host there is no standby to replicate to.
 # Reworking it to degrade gracefully to zero hosts wasn't worth doing for a role with
 # nothing left to do: Filen backup (see the `backup` play above) is the deliberately
 # accepted remaining data-safety net for Immich/Pocket-ID now, not an oversight — see

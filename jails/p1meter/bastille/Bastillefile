@@ -1,5 +1,5 @@
 # p1meter jail — reads the smart meter's P1 port (DSMR 5) over a USB FTDI cable
-# plugged into midgard and publishes to the mqtt jail. Stateless: the meter is the
+# plugged into mnemonic and publishes to the mqtt jail. Stateless: the meter is the
 # source of truth, so no backup and no data dir. The cable is passed through by a
 # dedicated devfs ruleset — see the `p1meter` Ansible role.
 #

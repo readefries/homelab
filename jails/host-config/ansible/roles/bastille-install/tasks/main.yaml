@@ -1,7 +1,7 @@
 ---
 # Static NIC addresses instead of DHCP, opt-in per host via host_vars
-# (host_ip0/host_ip1 — see host_vars/midgard.yaml for the full rationale: a
-# router reboot left midgard's interfaces without an address at all and it
+# (host_ip0/host_ip1 — see host_vars/mnemonic.yaml for the full rationale: a
+# router reboot left mnemonic's interfaces without an address at all and it
 # needed a manual power-cycle to rejoin. Root cause not fully confirmed — not
 # claiming DHCP itself is unreliable here, see that file's comment — but going
 # static removes DHCP lease renewal/timing from the boot path entirely).

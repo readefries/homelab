@@ -5,7 +5,7 @@
 # npm/node-gyp build-from-source needed, unlike most other platforms.
 #
 # Single host, pinned to whichever host the USB dongle is physically plugged
-# into (midgard) — same rationale as vaultwarden/syncthing/caldav: this jail
+# into (mnemonic) — same rationale as vaultwarden/syncthing/caldav: this jail
 # holds/depends on real hardware state, no active/passive failover story.
 #
 # Disable the FreeBSD-ports-kmods repo first (useless in a jail; its

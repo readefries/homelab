@@ -3,7 +3,7 @@
 Self-hosted password manager, running as a Bastille jail at `172.16.3.9`. Vaultwarden
 listens on plain HTTP inside the jail — TLS terminates once, centrally, at the
 [`ingress`](../ingress) front-door jail, which reverse-proxies to this jail. Stateful
-and pinned to a single host (holds the real vault); deployed on **midgard**
+and pinned to a single host (holds the real vault); deployed on **mnemonic**
 permanently — asgard, the other candidate placement the inventory comment once
 mentioned, was decommissioned 2026-09 before this was ever revisited.
 
@@ -37,7 +37,7 @@ mentioned, was decommissioned 2026-09 before this was ever revisited.
 
 ## Status
 
-**Live and migrated on midgard** (2026-07-19) at `172.16.3.9:8080`, fronted by the
+**Live and migrated on mnemonic** (2026-07-19) at `172.16.3.9:8080`, fronted by the
 `ingress` jail at `https://vaultwarden.xs4some.nl` — **user tested login, works**. The
 real vault data (3 users, 1170 ciphers, `rsa_key.pem`) was copied from the k3s vault
 (live read-only `kubectl exec -- tar` of `/data`), extracted into

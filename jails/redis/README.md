@@ -21,7 +21,7 @@ is a Bastille jail here anyway:
 - FreeBSD ports has redis natively (`redis-8.8.1`), and the daemonless image is
   literally that same package in a container — its tags are `*-pkg-latest`. Identical
   software, so there is nothing to lose.
-- It drops midgard's container count from three to two, which is a real reduction in
+- It drops mnemonic's container count from three to two, which is a real reduction in
   exposure to a runtime whose own pkg-message says "evaluation and testing purposes
   only".
 - It costs a three-line Bastillefile, which is the pattern every other service in this
@@ -31,7 +31,7 @@ is a Bastille jail here anyway:
 ## Placement and addressing
 
 Used to run on both hosts, like `web` — so `redis_jail_ip` lives in `host_vars`
-(`172.16.3.18` on midgard; asgard's `172.16.2.18` counterpart is gone with its
+(`172.16.3.18` on mnemonic; asgard's `172.16.2.18` counterpart is gone with its
 2026-09 decommission) rather than `group_vars`.
 
 There is no failover story to coordinate, because there is no state worth failing over:

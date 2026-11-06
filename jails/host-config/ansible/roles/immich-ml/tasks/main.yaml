@@ -1,6 +1,6 @@
 ---
 # Immich machine-learning container. Used to be pinned to asgard (asymmetric RAM/disk
-# split); now co-located on midgard since asgard is being decommissioned. See the stack
+# split); now co-located on mnemonic since asgard is being decommissioned. See the stack
 # script's header for why it's a separate container from the rest of the stack
 # (stateless + RAM-hungry, CPU-only inference either way).
 #
@@ -49,7 +49,7 @@
 # source it picks for immich_ml_ip should be the interface's primary address (host_ip0),
 # but the floating alias lives on the same interface and the same /22, so allowing it too
 # removes a silent "smart search does nothing" failure mode. Costs no real exposure — it
-# is the same host either way (more so now that server and ML co-locate on midgard).
+# is the same host either way (more so now that server and ML co-locate on mnemonic).
 - name: Restrict the ML endpoint to the immich hosts
   ansible.builtin.blockinfile:
     path: /etc/pf.conf

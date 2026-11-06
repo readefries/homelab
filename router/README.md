@@ -2,7 +2,7 @@
 
 The RB5009 replaces the **UCG Fiber** as the router: KPN PPPoE, NAT, DHCP, the IPv4
 and IPv6 firewalls, and IPv6 RA for the LAN. **Live since 2026-10-02**: all three
-scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on midgard
+scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on mnemonic
 (`jails/unifi/`).
 
 | File | When |
@@ -28,9 +28,9 @@ setup, and it's WAN-side.
 
 **LAN**: one flat untagged `172.16.0.0/22` on the bridge, no VLANs.
 
-- **Gateway**: `172.16.3.254`. midgard has it as a static `defaultrouter`, so it has to
+- **Gateway**: `172.16.3.254`. mnemonic has it as a static `defaultrouter`, so it has to
   stay this.
-- **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and midgard's static `.0.8`/`.0.244`.
+- **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and mnemonic's static `.0.8`/`.0.244`.
   DNS `172.16.3.7`, option 43 → UniFi controller `172.16.3.22`.
 - **IPv6**: `2a02:a457:f2c0::/64` (subnet 0 of the /48), router at `::1`.
   - **RA only**: SLAAC, managed and other flags off, RDNSS `2a02:a457:f2c0::7`. No
@@ -47,7 +47,7 @@ a second host comes back.
 | Port | To |
 |---|---|
 | 80/tcp, 443/tcp, 443/udp (HTTP/3) | `172.16.3.11` ingress |
-| 22/tcp | `172.16.0.8` midgard |
+| 22/tcp | `172.16.0.8` mnemonic |
 | 853/tcp (DoT) | `172.16.3.5` → pf → dns jail |
 
 Plus **UPnP** (IPv4 only), for gaming consoles and Syncthing: LAN devices open their own
@@ -61,7 +61,7 @@ forwards, and the forward chain accepts them through the same
 |---|---|
 | 80/tcp, 443/tcp, 443/udp | `::11` ingress — every public AAAA points here |
 | 853/tcp | `::5` → pf → dns jail (see open items) |
-| 22/tcp | midgard's SLAAC address `2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` |
+| 22/tcp | mnemonic's SLAAC address `2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` |
 | ICMPv6 | everything |
 | 53/udp + 53/tcp | **explicitly dropped** ahead of every allow rule |
 
@@ -107,7 +107,7 @@ later adding a broader accept rule.
 /ping 2620:fe::fe count=3
 ```
 
-From midgard, check `netstat -rn -f inet6 | grep default`. The default route should
+From mnemonic, check `netstat -rn -f inet6 | grep default`. The default route should
 now point at the RB5009's link-local address. If it still shows the UCG's
 (`fe80::1e0b:8bff:fe16:fb9d`), it ages out on its own; `rtsol rge0` forces it now.
 
@@ -181,7 +181,7 @@ creation above — nothing broadcasts VLAN 20 over the air yet.
   `::11` (ingress), but DoT is served via `::5`, and nothing on `::11` listens on 853.
   The firewall already allows `::5:853`. Fixing it is either a separate
   `dns.xs4some.nl` AAAA → `::5`, which would break DoH on that name (DoH is served by
-  ingress), or a pf rdr of `::11:853` on midgard.
+  ingress), or a pf rdr of `::11:853` on mnemonic.
 - `/system package update` is on the **testing** channel. Consider `stable` now that
   this box is the router.
 - The bridge's `vlan-filtering=yes` is no longer unused once the guest VLAN rsc is

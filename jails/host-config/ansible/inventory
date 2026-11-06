@@ -1,31 +1,31 @@
 # asgard was retired 2026-09 (hardware sold) — see jails/host-config/ansible group_vars'
 # zrepl section and jails/immich/README.md for what that ended (the Immich/Pocket-ID ZFS
 # replica) and what it didn't (Filen backup, which remains the sole data-safety net by
-# deliberate choice, not oversight). midgard is now the only host, permanently — this
+# deliberate choice, not oversight). mnemonic is now the only host, permanently — this
 # reverses the earlier "asgard joins as a second CARP/HA leg" plan, it doesn't complete
 # it. CARP/pf-redirect/active-passive machinery is left in place rather than ripped out
-# (still correct with one node — midgard just always holds every VIP), so don't be
+# (still correct with one node — mnemonic just always holds every VIP), so don't be
 # surprised to see roles that read like they're for two hosts; they degrade to single-host
 # safely except zrepl, which hard-asserts exactly two freebsd_hosts and is therefore no
 # longer invoked from site.yaml at all (see its comment there).
 [freebsd_hosts]
-midgard carp_advskew=0
+mnemonic carp_advskew=0
 
 [ingress_hosts]
-midgard
+mnemonic
 
 [dns_hosts]
-midgard
+mnemonic
 
 # Vaultwarden is stateful and pinned to a single host (no active/passive — it holds the
-# real vault). Stays on midgard permanently now that asgard is retired.
+# real vault). Stays on mnemonic permanently now that asgard is retired.
 [vaultwarden_hosts]
-midgard
+mnemonic
 
 # Syncthing is stateful and pinned to a single host, same rationale as vaultwarden
 # above (it holds the real synced data — no active/passive failover story here).
 [syncthing_hosts]
-midgard
+mnemonic
 
 # Dedicated backup jail — runs where the jails it backs up run (mounts their data
 # read-only). Single-host permanently now that asgard is retired.
@@ -35,51 +35,51 @@ midgard
 # only one host now, resiliency for this data rests on the `backup` jail's Filen job
 # alone — no send/receive or HAST story to revisit anymore.
 [caldav_hosts]
-midgard
+mnemonic
 
 [backup_hosts]
-midgard
+mnemonic
 
 [mqtt_hosts]
-midgard
+mnemonic
 
 # zigbee2mqtt is pinned to whichever host the ConBee II USB dongle is
 # physically plugged into (see the zigbee2mqtt role/README) — no
 # active/passive story, same rationale as vaultwarden/syncthing/caldav.
 [zigbee2mqtt_hosts]
-midgard
+mnemonic
 
 [web_hosts]
-midgard
+mnemonic
 
 # MQTT home automations — stateless, reaches devices only via mqtt/zigbee2mqtt.
 # See jails/automations/README.md.
 [automations_hosts]
-midgard
+mnemonic
 
 # Smart meter P1 reader — pinned to the host the USB P1 cable is plugged into, same
 # rationale as zigbee2mqtt_hosts. Stateless. See jails/p1meter/README.md.
 [p1meter_hosts]
-midgard
+mnemonic
 
 # Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl, LAN-only). Stateful, single
 # host, backed up by the backup jail. See jails/metrics/README.md.
 [metrics_hosts]
-midgard
+mnemonic
 
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.
 [unifi_hosts]
-midgard
+mnemonic
 
 # FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
 # jails/codeberg-runner/README.md. Stateless CI compute, no failover story needed.
 [codeberg_runner_bsd_hosts]
-midgard
+mnemonic
 
 # Redis is Immich's job queue and nothing else uses it. See jails/redis/README.md.
 [redis_hosts]
-midgard
+mnemonic
 
 # ---------------------------------------------------------------------------- immich
 #
@@ -95,18 +95,18 @@ midgard
 # replica that used to back this up onto asgard is gone with it; Filen backup remains
 # the data-safety net (deliberate tradeoff, see group_vars' zrepl section).
 [immich_hosts]
-midgard
+mnemonic
 
 # Single host now that asgard is retired — no more standby/promote story, same as
 # immich_hosts above. See jails/pocket-id/README.md.
 [pocket_id_hosts]
-midgard
+mnemonic
 
 # The ML container does not float — it's stateless, so pinning is arbitrary either way.
-# Used to live on asgard (asymmetric RAM/disk split); moved to midgard 2026-09 as part
+# Used to live on asgard (asymmetric RAM/disk split); moved to mnemonic 2026-09 as part
 # of asgard's decommission. It was never actually wired up to Immich's Machine Learning
 # URLs setting on asgard (see jails/immich/README.md), so this move carried no
 # regression — smart search/face detection went from "silently doing nothing" to
 # working, once the admin UI setting was finally set.
 [immich_ml_hosts]
-midgard
+mnemonic

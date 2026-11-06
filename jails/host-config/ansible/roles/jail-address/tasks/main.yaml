@@ -6,7 +6,7 @@
 # no-op once the jail directory exists. So changing a *_jail_ip in host_vars renumbers
 # nothing on a jail that's already been built — Ansible reports "ok" and the jail keeps
 # its original address forever. That's not hypothetical: when the per-host /24 split
-# landed, asgard's dns/ingress/authdns jails kept midgard's 172.16.3.7/.11/.12 and sat
+# landed, asgard's dns/ingress/authdns jails kept mnemonic's 172.16.3.7/.11/.12 and sat
 # there as live duplicate-address conflicts on the LAN, because `bastille create` never
 # ran again. The dns and ingress roles had grown hand-rolled ip6-only reconcile blocks
 # for the same reason (a jail first built IPv4-only); this generalises those to both

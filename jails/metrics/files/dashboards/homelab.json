@@ -18,7 +18,7 @@
     {
       "type": "stat",
       "title": "Shell checks",
-      "description": "The alerting role's cron checks on midgard (they page through ntfy on their own).",
+      "description": "The alerting role's cron checks on mnemonic (they page through ntfy on their own).",
       "targets": [
         {
           "datasource": {
@@ -105,7 +105,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_uptime{host=\"midgard\"}",
+          "expr": "system_uptime{host=\"mnemonic\"}",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -387,7 +387,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 - cpu_usage_idle{host=\"midgard\",cpu=\"cpu-total\"}",
+          "expr": "100 - cpu_usage_idle{host=\"mnemonic\",cpu=\"cpu-total\"}",
           "legendFormat": "busy",
           "refId": "A",
           "instant": false,
@@ -398,7 +398,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "cpu_usage_iowait{host=\"midgard\",cpu=\"cpu-total\"}",
+          "expr": "cpu_usage_iowait{host=\"mnemonic\",cpu=\"cpu-total\"}",
           "legendFormat": "iowait",
           "refId": "B",
           "instant": false,
@@ -460,7 +460,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load1{host=\"midgard\"}",
+          "expr": "system_load1{host=\"mnemonic\"}",
           "legendFormat": "1m",
           "refId": "A",
           "instant": false,
@@ -471,7 +471,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load5{host=\"midgard\"}",
+          "expr": "system_load5{host=\"mnemonic\"}",
           "legendFormat": "5m",
           "refId": "B",
           "instant": false,
@@ -482,7 +482,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load15{host=\"midgard\"}",
+          "expr": "system_load15{host=\"mnemonic\"}",
           "legendFormat": "15m",
           "refId": "C",
           "instant": false,
@@ -543,7 +543,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_wired{host=\"midgard\"}",
+          "expr": "mem_wired{host=\"mnemonic\"}",
           "legendFormat": "wired",
           "refId": "A",
           "instant": false,
@@ -554,7 +554,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_active{host=\"midgard\"}",
+          "expr": "mem_active{host=\"mnemonic\"}",
           "legendFormat": "active",
           "refId": "B",
           "instant": false,
@@ -565,7 +565,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_inactive{host=\"midgard\"}",
+          "expr": "mem_inactive{host=\"mnemonic\"}",
           "legendFormat": "inactive",
           "refId": "C",
           "instant": false,
@@ -576,7 +576,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_laundry{host=\"midgard\"}",
+          "expr": "mem_laundry{host=\"mnemonic\"}",
           "legendFormat": "laundry",
           "refId": "D",
           "instant": false,
@@ -587,7 +587,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_free{host=\"midgard\"}",
+          "expr": "mem_free{host=\"mnemonic\"}",
           "legendFormat": "free",
           "refId": "E",
           "instant": false,
@@ -720,7 +720,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(net_bytes_recv{host=\"midgard\"}[5m]) * 8",
+          "expr": "rate(net_bytes_recv{host=\"mnemonic\"}[5m]) * 8",
           "legendFormat": "{{interface}} in",
           "refId": "A",
           "instant": false,
@@ -731,7 +731,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-rate(net_bytes_sent{host=\"midgard\"}[5m]) * 8",
+          "expr": "-rate(net_bytes_sent{host=\"mnemonic\"}[5m]) * 8",
           "legendFormat": "{{interface}} out",
           "refId": "B",
           "instant": false,
@@ -792,7 +792,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum(rate(diskio_read_bytes{host=\"midgard\"}[5m]))",
+          "expr": "sum(rate(diskio_read_bytes{host=\"mnemonic\"}[5m]))",
           "legendFormat": "read",
           "refId": "A",
           "instant": false,
@@ -803,7 +803,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-sum(rate(diskio_write_bytes{host=\"midgard\"}[5m]))",
+          "expr": "-sum(rate(diskio_write_bytes{host=\"mnemonic\"}[5m]))",
           "legendFormat": "write",
           "refId": "B",
           "instant": false,

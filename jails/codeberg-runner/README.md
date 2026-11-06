@@ -5,9 +5,9 @@ a `bsd` label — for workflows that need a real FreeBSD build environment. Orig
 case: building the patched NSD that authdns needed (FreeBSD's own toolchain and
 `./configure` flags) — that workflow and the authdns role it served were both retired
 2026-09; keeping this runner deployed regardless, since it's generically useful for any
-future FreeBSD-native build. Used to run one jail per host (`midgard`, `asgard`) both
+future FreeBSD-native build. Used to run one jail per host (`mnemonic`, `asgard`) both
 registering to the same Codeberg account under the same `bsd` label; single-host on
-midgard since asgard's 2026-09 decommission.
+mnemonic since asgard's 2026-09 decommission.
 
 Reuses the vaulted `codeberg_runner_token` (copied into this tree's
 `group_vars/all/vault.yaml`; both `ansible.cfg`s share the same

@@ -1,7 +1,7 @@
 # P1 meter (FreeBSD jail)
 
 Reads the smart meter's P1 port and publishes it to Mosquitto. Bastille jail at
-`172.16.3.24` on **midgard**, stateless (the meter is the source of truth, so no
+`172.16.3.24` on **mnemonic**, stateless (the meter is the source of truth, so no
 backup).
 
 - **Meter:** DSMR 5.0 (`/CTA5ZIV-METER`), three-phase, with returned energy (solar) and
@@ -33,7 +33,7 @@ mosquitto_sub -h 172.16.3.15 -t 'p1meter/#' -v
 
 The cable is located **by its FTDI serial number** in `sysctl dev.uftdi`, re-checked
 every time the port is opened, and never by a `/dev/cuaUN` number. Unit numbers on
-midgard drift: the ConBee II next to it has gone from `cuaU0` to `U1` to `U2`, and the
+mnemonic drift: the ConBee II next to it has gone from `cuaU0` to `U1` to `U2`, and the
 two devices share the `cuaU` namespace. That makes plain `daemon -r` restarts safe here,
 unlike in zigbee2mqtt (see its `z2m.rc.conf`).
 

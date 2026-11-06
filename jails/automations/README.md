@@ -2,7 +2,7 @@
 
 The few Home Assistant automations that mattered, as one small Python daemon talking to
 Mosquitto. zigbee2mqtt does the Zigbee side. Bastille jail at `172.16.3.23`,
-stateless, on **midgard**.
+stateless, on **mnemonic**.
 
 | Rule | Trigger | Action |
 |---|---|---|
@@ -39,7 +39,7 @@ stateless, on **midgard**.
 
 ```bash
 ansible-playbook -i ../host-config/ansible/inventory \
-  ../host-config/ansible/site.yaml --limit midgard --tags bootstrap,automations
+  ../host-config/ansible/site.yaml --limit mnemonic --tags bootstrap,automations
 ```
 
 Changing a rule means editing `automations.py` and re-running this. The role restarts
@@ -47,6 +47,6 @@ the service every run.
 
 ## Status
 
-**Deployed on midgard** (2026-10-02). Connected to Mosquitto; at startup after sunset
+**Deployed on mnemonic** (2026-10-02). Connected to Mosquitto; at startup after sunset
 it switched the outside light on (`state_right: ON` confirmed on the switch). The
 hallway rule hasn't been verified with real motion yet.

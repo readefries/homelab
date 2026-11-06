@@ -1,5 +1,5 @@
 ---
-# p1meter jail — smart meter P1 port (DSMR 5, USB FTDI cable on midgard) -> mqtt.
+# p1meter jail — smart meter P1 port (DSMR 5, USB FTDI cable on mnemonic) -> mqtt.
 # Stateless, single host, pinned to wherever the cable is plugged in. See
 # jails/p1meter/README.md.
 #

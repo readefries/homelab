@@ -1,11 +1,11 @@
 ---
-# Static host-interface IPv4 addresses for midgard's two physical NICs, used by
+# Static host-interface IPv4 addresses for mnemonic's two physical NICs, used by
 # bastille-install to pin ifconfig_rge0/ifconfig_rge1 in rc.conf instead of
 # "DHCP". Values match what DHCP had actually been leasing this host (confirmed
-# via `ifconfig` on midgard) — this isn't a network renumber, just removing the
+# via `ifconfig` on mnemonic) — this isn't a network renumber, just removing the
 # DHCP round-trip from boot.
 #
-# Why: after a router reboot (firmware update, power cycle, etc.), midgard
+# Why: after a router reboot (firmware update, power cycle, etc.), mnemonic
 # didn't rejoin the network on its own and needed a manual power-cycle to come
 # back. Root cause not fully confirmed — the known instability history on
 # this hardware is the RTL8125+re(4) driver bug (already fixed by switching
@@ -20,7 +20,7 @@ host_ip1: "172.16.0.244/22" # rge1
 
 # Historically per-host rather than in group_vars because a shared-IP jail aliases its
 # address onto rge0 and ARPs on the LAN, so one value shared with a second host would be
-# a duplicate-address conflict — midgard owned the 172.16.3.0/24 slice of the /22 LAN,
+# a duplicate-address conflict — mnemonic owned the 172.16.3.0/24 slice of the /22 LAN,
 # asgard owned 172.16.2.0/24 with the same last octets, until asgard's 2026-09
 # decommission (hardware sold; see jails/host-config/ansible/inventory). Left per-host
 # here rather than folded into group_vars, since these values are unchanged and a future
@@ -36,7 +36,7 @@ redis_jail_ip: "172.16.3.18"
 # same "both hosts, no failover needed" shape as redis. See jails/codeberg-runner/README.md.
 codeberg_runner_bsd_jail_ip: "172.16.3.19"
 
-# IPv6 siblings (ipv6_prefix lives in group_vars). midgard keeps the original flat
+# IPv6 siblings (ipv6_prefix lives in group_vars). mnemonic keeps the original flat
 # ::<last-octet> form; asgard (retired 2026-09) used ::2:<last-octet> to mirror its .2
 # IPv4 slice.
 dns_jail_ip6: "{{ ipv6_prefix }}::7"

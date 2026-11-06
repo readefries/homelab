@@ -7,13 +7,13 @@ controller only manages the APs: nothing else on the network depends on it being
 and APs keep serving clients with their last config while it's down.
 
 Stateful (adoption keys, site config) and pinned to a single host, same rationale as
-`caldav`; deployed on **midgard**.
+`caldav`; deployed on **mnemonic**.
 
 ## Components
 
 - **Jail**: `unifi`, FreeBSD `{{ freebsd_release }}` thin jail. `net-mgmt/unifi10`
   from the `latest` branch (10.6.106 at time of writing), pulling in `mongodb70` and
-  `openjdk25`. MongoDB 5+ requires AVX on x86 — midgard has it.
+  `openjdk25`. MongoDB 5+ requires AVX on x86 — mnemonic has it.
 - **Runs as** the port's own `unifi` user (uid/gid 975, created inside the jail by the
   package). The app spawns its own `mongod` on `27117`; MongoDB's own rc script stays
   disabled.
@@ -52,7 +52,7 @@ and never broadcasts again. For new devices, either:
 
 ```bash
 ansible-playbook -i ../host-config/ansible/inventory \
-  ../host-config/ansible/site.yaml --limit midgard --tags unifi,backup,ingress,dns
+  ../host-config/ansible/site.yaml --limit mnemonic --tags unifi,backup,ingress,dns
 ```
 
 `backup` has to run after `unifi`: its nullfs mount needs the autobackup directory the
@@ -105,7 +105,7 @@ fresh jail's setup wizard.
 
 ## Status
 
-**Deployed on midgard** (2026-10-02) at `172.16.3.22`: unifi10 10.6.106, the setup
+**Deployed on mnemonic** (2026-10-02) at `172.16.3.22`: unifi10 10.6.106, the setup
 wizard is reachable both directly (`:8443`) and through `ingress`, `27117` is confirmed
 blocked from the LAN, and the backup nullfs mount and cron entry are in place. The APs
 were moved over by remove-and-readopt (not Export Site), with `set-inform` for the

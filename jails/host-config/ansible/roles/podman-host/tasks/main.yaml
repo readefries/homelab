@@ -7,7 +7,7 @@
 #
 # Applied wherever immich_hosts or immich_ml_hosts land it (currently both hosts, via
 # immich_hosts' standby copy on asgard) — the server stack and immich-ml now co-locate on
-# midgard (immich_ml used to be asgard-only; asgard is being decommissioned).
+# mnemonic (immich_ml used to be asgard-only; asgard is being decommissioned).
 #
 # Two things to know before touching this:
 #

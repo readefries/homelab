@@ -69,14 +69,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "No host metrics from midgard for 15 minutes. Is Telegraf running on the host (service telegraf status)?"
+          summary: "No host metrics from mnemonic for 15 minutes. Is Telegraf running on the host (service telegraf status)?"
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
               refId: A
-              expr: "absent_over_time(cpu_usage_idle{host=\"midgard\"}[10m])"
+              expr: "absent_over_time(cpu_usage_idle{host=\"mnemonic\"}[10m])"
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -173,7 +173,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "midgard's CPU is at {{ $values.A.Value }} °C."
+          summary: "mnemonic's CPU is at {{ $values.A.Value }} °C."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
@@ -199,14 +199,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "midgard has {{ $values.A.Value }}% of swap in use — something is short on memory."
+          summary: "mnemonic has {{ $values.A.Value }}% of swap in use — something is short on memory."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
               refId: A
-              expr: "max(swap_used_percent{host=\"midgard\"})"
+              expr: "max(swap_used_percent{host=\"mnemonic\"})"
               instant: true
           - refId: B
             datasourceUid: __expr__

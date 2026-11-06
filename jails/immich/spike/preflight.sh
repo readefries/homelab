@@ -4,10 +4,10 @@
 # Changes nothing. Every check either reads state or reports what is missing and the
 # command that would fix it. Run it on BOTH hosts before touching anything:
 #
-#   midgard: full stack (server + postgres + redis) — needs the disk
+#   mnemonic: full stack (server + postgres + redis) — needs the disk
 #   asgard:  immich-ml only — needs the RAM
 #
-# Usage:  sh preflight.sh [midgard|asgard]
+# Usage:  sh preflight.sh [mnemonic|asgard]
 #         (defaults to guessing from `hostname -s`)
 #
 # This answers the cheap half of the Phase 0 gate. The expensive half — does the stack

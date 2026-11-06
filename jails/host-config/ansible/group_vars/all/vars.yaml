@@ -1,12 +1,12 @@
 ---
 # Fill in / verify before running anything in jails/host-config/ansible.
 
-zfs_pool: zroot # confirmed on midgard (zpool list) — single host since asgard's 2026-09 decommission
+zfs_pool: zroot # confirmed on mnemonic (zpool list) — single host since asgard's 2026-09 decommission
 freebsd_release: 15.1-RELEASE # release to bootstrap jail templates from
 
 # IPv4 default gateway — last usable address of the 172.16.0.0/22 LAN. Set as a
 # static defaultrouter because DHCP on this network doesn't hand out a router option
-# reliably: midgard came up with an IPv4 address on rge1 but NO default route at all,
+# reliably: mnemonic came up with an IPv4 address on rge1 but NO default route at all,
 # so `pkg` (and the jails' own pkg installs) couldn't reach the mirrors even though
 # DNS resolved over IPv6. Without this every jail's PKG step hangs ~9 min then fails
 # with "Non-recoverable resolver failure". IPv6 has a working default route via RA.
@@ -75,7 +75,7 @@ pkg_branch_exclude_jails: []
 # top two /24s of it were carved into static jail space, one per host, so the two
 # hosts could never claim the same address:
 #   172.16.2.0/24 -> asgard   (retired 2026-09, hardware sold)
-#   172.16.3.0/24 -> midgard  (host_vars/midgard.yaml)
+#   172.16.3.0/24 -> mnemonic  (host_vars/mnemonic.yaml)
 # DHCP covers the bottom /23 (172.16.0.0-172.16.1.255); .254 is the gateway. Last
 # octets were kept aligned across the two hosts (dns is always .7, ingress always
 # .11, ...) so an address read as "<which host>.<which jail>" at a glance — now
@@ -93,7 +93,7 @@ pkg_branch_exclude_jails: []
 # Jails that used to run on BOTH hosts kept a per-host address instead, and still do
 # even now there's only one: dns, web, ingress, redis. Everything below is
 # pinned to a single host by the inventory, so it keeps one shared address here. They
-# sit in midgard's .3 range because that's where they actually run.
+# sit in mnemonic's .3 range because that's where they actually run.
 vaultwarden_jail_ip: "172.16.3.9"
 backup_jail_ip: "172.16.3.10"
 syncthing_jail_ip: "172.16.3.13"
@@ -129,17 +129,17 @@ automations_hallway_on_seconds: 15
 # that rule exists because two hosts aliasing one address is a duplicate-address
 # conflict, and here only ever ONE host holds it. The precedent is already in this file:
 # carp_vip (.5) and authdns_carp_vip (.6) are both floating addresses parked in
-# midgard's .3 range. The payoff is that the ingress Caddyfile never changes on
+# mnemonic's .3 range. The payoff is that the ingress Caddyfile never changes on
 # failover — both hosts render `reverse_proxy {{ immich_jail_ip }}:2283` from this one
 # value, so a promote touches placement and nothing else.
 #
 # immich_ml_ip does NOT float: the ML container is stateless, so it is an ordinary
 # single-host value regardless of which host it's pinned to. It USED to live on asgard
-# (asymmetric RAM/disk split — asgard had the memory, midgard the disk), but asgard is
-# being decommissioned (hardware sold), so it now co-locates on midgard alongside the
-# server stack. Picked .21 (next free slot in midgard's .3 range) rather than mirroring
+# (asymmetric RAM/disk split — asgard had the memory, mnemonic the disk), but asgard is
+# being decommissioned (hardware sold), so it now co-locates on mnemonic alongside the
+# server stack. Picked .21 (next free slot in mnemonic's .3 range) rather than mirroring
 # asgard's old .17 last octet, since .17 is already immich_jail_ip here.
-immich_active_host: midgard
+immich_active_host: mnemonic
 immich_jail_ip: "172.16.3.17"
 immich_ml_ip: "172.16.3.21"
 
@@ -160,12 +160,12 @@ immich_ml_alias_index: 4
 # real Bastille jail (www/pocket-id is a real FreeBSD port), so it follows the
 # floating-alias pattern but does NOT need immich's from-scratch ZFS dataset carve-out
 # — see jails/pocket-id/README.md and the zrepl role below.
-pocket_id_active_host: midgard
+pocket_id_active_host: mnemonic
 pocket_id_jail_ip: "172.16.3.20"
 # Continues the immich_alias_index contiguous slot sequence (0-1 CARP, 2 immich).
 # This is only safe while pocket_id_active_host == immich_active_host — see the
 # pocket_id role's own comment on this coupling. immich_ml_alias_index (4) continues
-# past this one rather than reusing it, now that immich-ml co-locates on midgard too.
+# past this one rather than reusing it, now that immich-ml co-locates on mnemonic too.
 pocket_id_alias_index: 3
 pocket_id_app_url: "https://auth.xs4some.nl"
 pocket_id_encryption_key_file: "/usr/local/etc/pocket-id-encryption.key"
@@ -207,7 +207,7 @@ immich_tz: "Europe/Amsterdam"
 # ------------------------------------------------------------------- zrepl (Phase 6)
 #
 # DISABLED since asgard's 2026-09 decommission — the play in site.yaml that runs this
-# role is commented out (the role hard-asserts exactly two freebsd_hosts, and midgard is
+# role is commented out (the role hard-asserts exactly two freebsd_hosts, and mnemonic is
 # now the only one). Vars below are left in place as reference/history rather than
 # deleted, in case a second host is ever added again; none of them are read by anything
 # right now. Filen backup (see the `backup` role) is the deliberately accepted remaining
@@ -256,7 +256,7 @@ zrepl_jobs:
 # delete zrepl_config_dir's *.crt/*.key/*.csr on BOTH hosts and re-run `--tags zrepl`;
 # partial deletion is the one thing that breaks, because a new CA cannot validate an old
 # peer certificate and the symptom is a replica that quietly stops advancing.
-zrepl_ca_host: midgard
+zrepl_ca_host: mnemonic
 zrepl_cert_days: 3650
 
 # Snapshot cadence on the source, and how often the standby dials in for them. Equal by
@@ -358,7 +358,7 @@ syncthing_gui_user: "admin"
 # IPv6, dual-stack alongside the IPv4 addresses above — public-facing jails only
 # (dns, ingress, authdns); vaultwarden/web/backup stay IPv4-only for now (web could
 # be revisited later, vaultwarden/backup have no reason to need it). ipv6_prefix is
-# the actual ISP-routed /64 confirmed via `ifconfig rge0` on midgard (SLAAC autoconf
+# the actual ISP-routed /64 confirmed via `ifconfig rge0` on mnemonic (SLAAC autoconf
 # address there is ${ipv6_prefix}:8647:9ff:fe63:6bf) — NOT a ULA/made-up range.
 # Caveat: this prefix comes from RA/SLAAC, not a manually configured static
 # delegation — if the ISP ever re-delegates a different /64, this prefix (plus
@@ -531,7 +531,7 @@ backup_jobs:
 # match the source, so an unmounted or failed-over dataset presenting as an empty
 # directory would otherwise empty the backup. See jail-sync.sh for the full reasoning.
 #
-# NOTE the host coupling: the backup jail runs on midgard (backup_hosts) and so does
+# NOTE the host coupling: the backup jail runs on mnemonic (backup_hosts) and so does
 # Immich (immich_active_host) — both permanently, single-host, since asgard's 2026-09
 # decommission. The promote-elsewhere scenario this originally guarded against no
 # longer applies with one host, but the interlock itself stays: it's still real
@@ -558,7 +558,7 @@ backup_sync_jobs:
     max_age_hours: 30
 
 # CARP — shared VIP, for ingress + the recursive `dns` jail. Used to float between
-# midgard and asgard; single-host since asgard's 2026-09 decommission, so midgard just
+# mnemonic and asgard; single-host since asgard's 2026-09 decommission, so mnemonic just
 # always holds it (advskew still set per-host in the inventory, harmlessly, since
 # there's no peer to compare against). Left running rather than replaced with a plain
 # static alias — CARP is correct and unsurprising with one node, and ripping it out

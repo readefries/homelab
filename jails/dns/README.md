@@ -1,6 +1,6 @@
 # DNS (FreeBSD jail)
 
-Bastille jail, single-host on `midgard` since asgard's 2026-09 decommission (used to
+Bastille jail, single-host on `mnemonic` since asgard's 2026-09 decommission (used to
 run active/passive on both, like [`ingress`](../ingress)). Uses **AdGuard Home** for
 the filtering frontend — a Go binary with official FreeBSD builds covering
 blocklists, DoH/DoT, and a web UI.
@@ -27,7 +27,7 @@ blocklists, DoH/DoT, and a web UI.
 
 ## Status
 
-**Deployed and serving on midgard** (2026-07-19). AdGuard Home answers on the jail
+**Deployed and serving on mnemonic** (2026-07-19). AdGuard Home answers on the jail
 IP `172.16.3.7:53` (plain DNS) and `:3000` (web UI), forwarding to Unbound on
 `:5335`; the StevenBlack fakenews-gambling blocklist (~89.6k rules) loads and blocks
 (verified: `doubleclick.net` -> `0.0.0.0`, `example.com` resolves recursively). Now
@@ -38,7 +38,7 @@ Resolved during first deploy:
 
 - [x] Confirm the `bastille template`/`CP` directive syntax used in
   `bastille/Bastillefile` — checked against the installed bastille 1.4.4's
-  `template.sh` on midgard: relative `CP` sources resolve against the
+  `template.sh` on mnemonic: relative `CP` sources resolve against the
   Bastillefile's own directory, not one level up, so paths are `CP files/...`
   and `files/` is synced alongside the Bastillefile by a dedicated
   `bastille-install` task (not `CP ../files/...` as originally drafted)
@@ -54,7 +54,7 @@ Resolved during first deploy:
   Unbound had to allow `172.16.3.7/32` (not just 127.0.0.1) or it silently dropped
   AdGuard's queries. Stays jail-local: LAN clients go through AdGuard :53, never
   Unbound :5335 directly. See `files/unbound.conf` header.
-- [x] Host IPv4 default route — midgard had none (DHCP didn't supply one), so every
+- [x] Host IPv4 default route — mnemonic had none (DHCP didn't supply one), so every
   jail `pkg` step failed with "Non-recoverable resolver failure". Now set statically
   via `default_gateway` in group_vars / a `bastille-install` task.
 - [ ] Confirm the `pf` `rdr` syntax in `dns-pf-redirect` against a real ruleset — the
@@ -63,7 +63,7 @@ Resolved during first deploy:
 - [ ] Decide whether AdGuard Home's DNS database (query log, blocklist cache) needs to
   stay in sync between the two hosts' jails, or whether "cold start on failover" is fine
 - [x] Assign a real jail IP — `dns_jail_ip`, now per-host in
-  `../host-config/ansible/host_vars/` (`172.16.3.7` on midgard; asgard's `172.16.2.7`
+  `../host-config/ansible/host_vars/` (`172.16.3.7` on mnemonic; asgard's `172.16.2.7`
   counterpart is gone with its 2026-09 decommission — see the addressing table in
   `../README.md`). Both were allowed in `files/unbound.conf`'s `access-control`
   while asgard existed, since that file is a static `CP`.
@@ -72,13 +72,13 @@ Resolved during first deploy:
 - [ ] Point `ingress`'s Caddyfile at this jail's IP once `ingress` itself is built
 - [ ] **IPv6 added, not yet deployed/verified live**: `dns_jail_ip6`
   (`{{ ipv6_prefix }}::7`) and a matching `carp_vip6` alias (same vhid as `carp_vip`,
-  confirmed valid via `ifconfig(8)`'s CARP docs and tested live on midgard) are wired
+  confirmed valid via `ifconfig(8)`'s CARP docs and tested live on mnemonic) are wired
   into the jail-create command, the `carp` role, and `dns-pf-redirect`'s pf rules
   (validated with `pfctl -n` against the full combined ruleset). `ipv6_prefix` is
-  midgard's real SLAAC `/64` (`2a02:a457:f2c0:0::/64`, confirmed via `ifconfig rge0`,
+  mnemonic's real SLAAC `/64` (`2a02:a457:f2c0:0::/64`, confirmed via `ifconfig rge0`,
   itself part of the ISP's routed `/48`) — not a placeholder. Still needs an actual
   `--tags bootstrap,dns` (well, the whole stack, since carp/pf changed too) re-run
-  against midgard to confirm the jail actually comes up dual-stack and AdGuard binds
+  against mnemonic to confirm the jail actually comes up dual-stack and AdGuard binds
   the v6 address too (its config currently only lists the v4 bind — check
   `AdGuardHome.yaml`'s `dns.bind_hosts` before assuming this "just works").
 

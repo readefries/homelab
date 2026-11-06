@@ -4,7 +4,7 @@
 // expects (htpasswd_encryption = bcrypt in files/config).
 //
 // Runs on the Ansible CONTROL node (delegate_to: localhost in the caldav role), not
-// on the FreeBSD jail host - avoids needing py-passlib/py-bcrypt installed on midgard
+// on the FreeBSD jail host - avoids needing py-passlib/py-bcrypt installed on mnemonic
 // just for this one file. Go was chosen over a Python one-liner per repo convention
 // (see authdns-zone-tool) - readable, no extra host dependency, same golang.org/x/crypto
 // bcrypt implementation Radicale itself would use via passlib.

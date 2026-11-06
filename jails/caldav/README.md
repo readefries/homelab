@@ -6,7 +6,7 @@ sharing, no mail) with per-person logins/collections. Radicale listens on plain 
 inside the jail — TLS terminates centrally at the [`ingress`](../ingress) front-door
 jail, same as every other web-facing service here. Stateful (real calendar/contact
 data) and pinned to a single host, same rationale as `vaultwarden`/`syncthing`;
-deployed on **midgard**.
+deployed on **mnemonic**.
 
 ## Components
 
@@ -63,7 +63,7 @@ arthur's contacts were never requested/migrated).
 
 ## Migration from Soverin
 
-One-time migration used `vdirsyncer` (host-local tooling on midgard, deliberately
+One-time migration used `vdirsyncer` (host-local tooling on mnemonic, deliberately
 **not** committed to this repo — transitional only) to copy 2510 calendar events + 298
 contacts from 2 Soverin accounts into pre-created Radicale collections (`MKCALENDAR`/
 extended `MKCOL`), avoiding vdirsyncer's auto-discovery (which would have named
@@ -89,7 +89,7 @@ dead-man's-switch heartbeat check.
 
 ## Status
 
-**Deployed and live on midgard** (2026-07-26) at `172.16.3.14:5232`, fronted by the
+**Deployed and live on mnemonic** (2026-07-26) at `172.16.3.14:5232`, fronted by the
 `ingress` jail at `https://caldav.xs4some.nl` — verified end-to-end through the full
 stack (`PROPFIND` with auth → HTTP 207), not just directly against the jail IP.
 Migration from Soverin completed for the 5 real calendars + 3 address books listed

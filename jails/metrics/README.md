@@ -1,8 +1,8 @@
 # Metrics (FreeBSD jail)
 
 Dashboards and alerting for the homelab: the smart meter, the Zigbee devices, outside
-weather, the midgard host itself and the RB5009 router. Bastille jail at `172.16.3.25`
-on **midgard**. Grafana is at **https://grafana.xs4some.nl**, reachable from the LAN
+weather, the mnemonic host itself and the RB5009 router. Bastille jail at `172.16.3.25`
+on **mnemonic**. Grafana is at **https://grafana.xs4some.nl**, reachable from the LAN
 only.
 
 ```
@@ -12,7 +12,7 @@ zigbee2mqtt/+ ─┴MQTT─▶ Telegraf ─┐                                  
 Open-Meteo ─────HTTP─▶    "      ├─Influx line protocol─▶ VictoriaMetrics ◀── Grafana ──▶ ntfy.sh
 RB5009 ───SNMPv3─────▶    "      │                              ▲          │     ▲
                      └───────────┼──────────────────────────────┼──────────┘     │
-midgard host: Telegraf ──────────┘ (cpu, mem, zfs, smart, net, temps, checks)    ingress (Caddy, LAN-only)
+mnemonic host: Telegraf ──────────┘ (cpu, mem, zfs, smart, net, temps, checks)    ingress (Caddy, LAN-only)
 ```
 
 | Component | Port | Config | Data |
@@ -20,7 +20,7 @@ midgard host: Telegraf ──────────┘ (cpu, mem, zfs, smart, 
 | VictoriaMetrics | 8428 | `/etc/rc.conf.d/victoria_metrics` (rendered, 0600) | `/var/db/victoria-metrics` |
 | Telegraf (jail) | — | `/usr/local/etc/telegraf.conf` (rendered, 0640) | — |
 | Grafana | 3000 | `/usr/local/etc/grafana/grafana.ini` (rendered, 0640) | `/var/db/grafana` |
-| Telegraf (host) | — | midgard's `/usr/local/etc/telegraf.conf` (`host-metrics` role) | — |
+| Telegraf (host) | — | mnemonic's `/usr/local/etc/telegraf.conf` (`host-metrics` role) | — |
 
 - **Retention** is `metrics_vm_retention` (5 years).
 - **Dashboards are code.** `files/dashboards/*.json` is provisioned read-only into the
@@ -37,7 +37,7 @@ midgard host: Telegraf ──────────┘ (cpu, mem, zfs, smart, 
 | zigbee2mqtt (`zigbee2mqtt/<device>`) | jail Telegraf, MQTT | `zigbee_<field>{device="…"}` | Only `temperature`, `device_temperature`, `power`, `energy`, `battery` and `state*` (ON/OFF → 1/0). Devices report on change, so panels use `last_over_time(…[1h])` |
 | Open-Meteo | jail Telegraf, HTTP every 15 min | `weather_<field>` | `metrics_weather_latitude/longitude`, the automations jail's location. No API key |
 | RB5009 | jail Telegraf, SNMPv3 every 30 s | `router`, `router_interface_*{name=…}`, `router_cpu_load`, `router_gauge_value{sensor=…}` | Numeric OIDs, no MIB files. See below |
-| midgard | host Telegraf (`host-metrics` role) | `cpu_*`, `mem_*`, `system_*`, `net_*`, `diskio_*`, `zfs_pool_*`, `zfs_dataset_*`, `smart_*`, `amdtemp_celsius`, `cpu_temp_celsius`, `alert_check_ok{check=…}` | Runs as root (zfs, smartctl, sysctl). `amdtemp` is loaded for CPU temperatures |
+| mnemonic | host Telegraf (`host-metrics` role) | `cpu_*`, `mem_*`, `system_*`, `net_*`, `diskio_*`, `zfs_pool_*`, `zfs_dataset_*`, `smart_*`, `amdtemp_celsius`, `cpu_temp_celsius`, `alert_check_ok{check=…}` | Runs as root (zfs, smartctl, sysctl). `amdtemp` is loaded for CPU temperatures |
 
 `alert_check_ok` is the alerting role's shell checks, as data. The host's
 `alert-states.sh` turns each `/var/db/alerting/<check>.state` into 1 (ok) or 0
@@ -164,7 +164,7 @@ fetch -qo - "http://172.16.3.25:8428/api/v1/query?query=p1meter_power_delivered"
 cd jails/host-config/ansible
 ansible-playbook site.yaml --tags bootstrap        # syncs Bastillefile + files/ (dashboards)
 ansible-playbook site.yaml --tags metrics
-ansible-playbook site.yaml --tags host-metrics     # Telegraf on midgard itself
+ansible-playbook site.yaml --tags host-metrics     # Telegraf on mnemonic itself
 ansible-playbook site.yaml --tags ingress,backup   # grafana.xs4some.nl route + backup mounts
 ```
 

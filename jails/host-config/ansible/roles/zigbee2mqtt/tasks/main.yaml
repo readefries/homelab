@@ -1,7 +1,7 @@
 ---
 # zigbee2mqtt jail — bridges the ConBee II Zigbee coordinator (USB) to the
 # mqtt jail. Pinned to whichever host the dongle is physically plugged into
-# (midgard, per zigbee2mqtt_host in group_vars) — no CARP/failover story,
+# (mnemonic, per zigbee2mqtt_host in group_vars) — no CARP/failover story,
 # same rationale as vaultwarden/syncthing/caldav.
 #
 # The ConBee II needs to be passed through from the host into the jail as a
@@ -14,7 +14,7 @@
 # "devfs rule: error converting to integer: z2m"), so instead this just
 # unhides the device (keeping its default uucp:dialer 0660 ownership) and
 # the jail's z2m user is added to the `dialer` group instead (see below) to
-# get access via the group bit. Confirmed via `usbconfig`/`dmesg` on midgard
+# get access via the group bit. Confirmed via `usbconfig`/`dmesg` on mnemonic
 # that the ConBee II enumerates as `umodem0` (a CDC-ACM class device, NOT the
 # uftdi driver some other USB-serial adapters use) giving /dev/cuaU0
 # (+ .init/.lock) — see jails/zigbee2mqtt/files/configuration.yaml's own
@@ -26,7 +26,7 @@
 # re-enumerate under the next free ucom unit. It drifted from cuaU0 to cuaU1
 # during initial debugging (~29 resets). Both cuaU0 and cuaU1 are unhidden
 # below defensively; configuration.yaml's serial.port must match whichever
-# is actually live (check with `usbconfig`/`ls /dev/cuaU*` on midgard).
+# is actually live (check with `usbconfig`/`ls /dev/cuaU*` on mnemonic).
 
 - name: Ensure custom devfs ruleset for the ConBee II dongle exists
   ansible.builtin.blockinfile:

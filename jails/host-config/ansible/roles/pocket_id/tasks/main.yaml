@@ -1,6 +1,6 @@
 ---
 # Pocket-ID — OIDC provider (Tailscale's custom-OIDC identity source). Single host
-# (pocket_id_hosts is midgard-only since asgard's 2026-09 decommission); only
+# (pocket_id_hosts is mnemonic-only since asgard's 2026-09 decommission); only
 # pocket_id_active_host actually creates and runs the jail, which today is also the
 # only member of the group, so that gate is harmless rather than load-bearing.
 #
@@ -33,7 +33,7 @@
 # rc.conf alias slots 0-3 are the CARP VIPs, 4 is immich's (see group_vars). pocket_id
 # takes 5, immediately after — contiguous IS load-bearing (FreeBSD's netif stops at the
 # first missing aliasN on boot), which today only holds because pocket_id_active_host
-# and immich_active_host are the same value (midgard). If either is ever promoted
+# and immich_active_host are the same value (mnemonic). If either is ever promoted
 # WITHOUT the other, the host left with a gap (alias4 present/absent while alias5 is
 # not) will still get its alias applied LIVE by the ifconfig task below — this only
 # risks the alias not coming back automatically on that host's NEXT REBOOT, until the

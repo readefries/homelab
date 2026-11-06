@@ -1,8 +1,8 @@
 # Immich
 
-**Status: DEPLOYED and serving (2026-08-08).** Immich **v3.1.0** is live on midgard at
+**Status: DEPLOYED and serving (2026-08-08).** Immich **v3.1.0** is live on mnemonic at
 **`byld.readefries.nl`** ("byld" = Frisian for image), with `immich-ml` co-located on
-midgard (moved from asgard 2026-09, see below) and the job queue in the `redis`
+mnemonic (moved from asgard 2026-09, see below) and the job queue in the `redis`
 Bastille jail. The Phase 0 spike (2026-08-07) is in `spike/RESULTS.md`.
 
 > `photos.xs4some.nl` is a **transitional** second hostname on the same Caddy site block,
@@ -36,10 +36,10 @@ role can set them:
 > `http://172.16.3.21:3003` (was `http://172.16.2.17:3003` on asgard)
 
 Until that is set, Immich uses its default `http://localhost:3003`, which does not exist on
-midgard — so **smart search and face detection are silently doing nothing**. The setting
+mnemonic — so **smart search and face detection are silently doing nothing**. The setting
 takes a list, so a local fallback can sit alongside it. Re-run Administration → Jobs →
 Smart Search / Face Detection afterwards to backfill anything ingested in the meantime.
-**Don't repeat the miss this time** — the asgard-to-midgard move is a good moment to
+**Don't repeat the miss this time** — the asgard-to-mnemonic move is a good moment to
 actually set this, since it was never done in the first place.
 
 ### What the first deploy cost — four real bugs
@@ -168,10 +168,10 @@ invocations were verified end to end in the spike.
 
 | Piece | Host | Address | Notes |
 |---|---|---|---|
-| `immich-server` | midgard (active) | `172.16.3.17:2283` | floats on failover, see below |
+| `immich-server` | mnemonic (active) | `172.16.3.17:2283` | floats on failover, see below |
 | `immich-postgres` | with the server | **must be pinned to** `127.0.0.1:5432` | pgvector 0.8.2 + VectorChord 0.5.3 |
 | redis | with the server | **must be pinned to** `127.0.0.1:6379` | job queue; Bastille jail, see below |
-| `immich-ml` | midgard | `172.16.3.21:3003` | stateless, see below; formerly asgard |
+| `immich-ml` | mnemonic | `172.16.3.21:3003` | stateless, see below; formerly asgard |
 
 ### Networking: host mode, no pf changes
 
@@ -181,9 +181,9 @@ rule and `net.pf.filter_local=1`, and **none of that is required**. The whole st
 verified with `/etc/pf.conf` untouched.
 
 Reachability comes from the rge0 alias instead, and was originally confirmed from the
-ingress jail on *both* hosts (asgard's Caddy proxying midgard's stack cross-host, which
+ingress jail on *both* hosts (asgard's Caddy proxying mnemonic's stack cross-host, which
 the shared `Caddyfile.j2` requires) — back when the stack was split across hosts. Now
-that everything co-locates on midgard, that cross-host proxying no longer happens, but
+that everything co-locates on mnemonic, that cross-host proxying no longer happens, but
 the shared `Caddyfile.j2` mechanism is unchanged.
 
 The cost is that host networking gives every container the host's addresses, so
@@ -191,7 +191,7 @@ The cost is that host networking gives every container the host's addresses, so
 `listen_addresses = '*'` and was observed exposed on the LAN during the spike. Likewise
 `immich-ml` listens on `0.0.0.0:3003` with no authentication and must be restricted to
 the immich hosts (the `immich-ml` role's pf rules do this dynamically off
-`immich_hosts`, so this held automatically across the asgard-to-midgard move).
+`immich_hosts`, so this held automatically across the asgard-to-mnemonic move).
 
 If published ports are ever needed anyway, `spike/RESULTS.md` records the pf ordering
 trap: appending podman's block at EOF makes `pfctl -f` **fail outright**, because our
@@ -201,7 +201,7 @@ trap: appending podman's block at EOF makes `pfctl -f` **fail outright**, becaus
 
 The daemonless redis image is literally the FreeBSD redis package in a container, and
 ports has `redis-8.8.1` natively — same software either way. Running it as an ordinary
-three-line Bastille jail drops midgard's container count from three to two and keeps a
+three-line Bastille jail drops mnemonic's container count from three to two and keeps a
 piece of the stack in the well-understood runtime. Redis holds only the ephemeral job
 queue, so it needs no failover coordination.
 
@@ -214,9 +214,9 @@ acceleration exists for this platform — see [[immich-gpu-passthrough-dead-end]
 memory / the GPU investigation further down this file for why).
 
 **Formerly split onto asgard** for exactly this RAM-hungriness: asgard had ~27 G free
-RAM against midgard's ~14 G, while midgard had the disk (1.7 T vs 887 G), so the
+RAM against mnemonic's ~14 G, while mnemonic had the disk (1.7 T vs 887 G), so the
 memory-hungry stateless piece went to the host with memory. **Now co-located on
-midgard** (2026-09) since asgard is being decommissioned (hardware sold) — midgard's
+mnemonic** (2026-09) since asgard is being decommissioned (hardware sold) — mnemonic's
 RAM is mostly ZFS ARC (elastic, reclaimable under pressure), so the 2-4 G container is
 not expected to cause real contention with postgres/the server during import bursts,
 just a possibly lower ARC hit rate while it runs.
@@ -235,7 +235,7 @@ This looks like it violates the "jails on both hosts need per-host addresses" ru
 `group_vars/all/vars.yaml`, and it doesn't: that rule exists because two hosts
 simultaneously aliasing one address is a duplicate-address conflict on the LAN. Here
 only ever *one* host holds it. The precedent is already in the repo — `carp_vip`
-(`172.16.3.5`) is a floating address parked in midgard's `.3` range (authdns used to
+(`172.16.3.5`) is a floating address parked in mnemonic's `.3` range (authdns used to
 have its own second one, `.6`, retired along with that role). Same idea, moved by
 Ansible instead of by CARP.
 
@@ -249,7 +249,7 @@ The hard rule that comes with it: **both hosts must never hold the alias at once
 `immich_ml_ip` (`172.16.3.21`) is *not* floating — it's an ordinary single-host
 `group_vars` value regardless of which host it's pinned to. It no longer mirrors
 `immich_jail_ip`'s last octet (`.17`) the way it did when the two lived on separate
-hosts' `.2`/`.3` slices — `.17` is already taken on midgard's `.3` range, so it took
+hosts' `.2`/`.3` slices — `.17` is already taken on mnemonic's `.3` range, so it took
 the next free slot (`.21`) instead.
 
 ### Immich has no HA story
@@ -371,8 +371,8 @@ built from the verified paths and property sources above, not from assumption. D
 before you ever need it in anger.
 
 ```sh
-# 1. midgard: stop serving.
-ssh midgard 'sudo service immich stop'
+# 1. mnemonic: stop serving.
+ssh mnemonic 'sudo service immich stop'
 
 # 2. asgard: final pull, then stop replicating so nothing writes while you move datasets.
 ssh asgard 'sudo zrepl signal wakeup immich_pull'   # wait for state=done
@@ -390,7 +390,7 @@ ssh asgard 'sudo zfs inherit -r readonly zroot/immich && sudo zfs mount -a'
 ssh asgard 'zfs get -r -o name,property,value readonly,mountpoint zroot/immich'  # confirm
 
 # 5. Flip the variable and re-run. This moves the floating alias, enables the stack on
-#    asgard, disables it on midgard, and swaps the zrepl source/puller roles with it.
+#    asgard, disables it on mnemonic, and swaps the zrepl source/puller roles with it.
 #    immich_active_host: asgard   <- group_vars/all/vars.yaml
 ansible-playbook -i inventory site.yaml --tags immich,zrepl,alerting
 ```
@@ -400,20 +400,20 @@ from the same floating value, which is the entire point of that design.
 
 #### What the runbook does not clean up
 
-After a promote, **midgard still holds the original `zroot/immich`** with the full library.
+After a promote, **mnemonic still holds the original `zroot/immich`** with the full library.
 It is stale from the moment asgard starts serving, and nothing removes it — the immich role
 does not delete data, deliberately. Keep it as a safety copy until asgard's replica of the
 *new* direction is confirmed healthy, then destroy it to reclaim the space. Until you do,
-midgard carries both the stale tree and a new `zroot/zrepl-sink`.
+mnemonic carries both the stale tree and a new `zroot/zrepl-sink`.
 
-Also note the backup jail lives on midgard (`backup_hosts`), so after a promote the Filen
+Also note the backup jail lives on mnemonic (`backup_hosts`), so after a promote the Filen
 sync's source mount goes empty. `jail-sync.sh`'s `min_entries` interlock catches that and
 refuses rather than emptying the remote copy — but backups stop until asgard gets a backup
 jail of its own. That gap is known and unresolved.
 
 ### The capacity trap
 
-midgard's 1.7 T can grow past asgard's 887 G, at which point replication simply stops
+mnemonic's 1.7 T can grow past asgard's 887 G, at which point replication simply stops
 working. `check-zfs.sh` already alerts at 85% pool capacity so the acute case is
 covered, but the chronic one is a decision that needs making before the library gets
 big: cap it, add disk to asgard, or fall back to DB-only replication past the
@@ -461,7 +461,7 @@ state is ~53 GiB used / ~67 GiB free, not the ~42 GiB the transition briefly sho
 
 > **Ordering: do not delete Filen `Photos/` until this job has run and been verified.**
 > Until then it is the only second copy of the library that exists — Phase 6 replication
-> is still outstanding, so midgard holds the only other one. Peak usage during the overlap
+> is still outstanding, so mnemonic holds the only other one. Peak usage during the overlap
 > is ~78 GiB of 120, which fits.
 >
 > Also reconcile before deleting: `Photos/` is 24.9 GiB / 7,049 objects against the
@@ -663,7 +663,7 @@ The four Phase 0 questions are all answered — see `spike/RESULTS.md`. What rem
    was not done unattended. The `podman-suite` pkg-message claims `podman_enable=YES` +
    `--restart=always` restarts containers after reboot, which would remove the need for
    the custom rc.d script Phase 2 assumed. **Check at the next scheduled reboot.**
-2. **The asgard capacity policy.** Its pool is 920 G *total* against midgard's 1.81 T.
+2. **The asgard capacity policy.** Its pool is 920 G *total* against mnemonic's 1.81 T.
    Cap the library, add disk, or fall back to DB-only replication — but decide before
    the library gets big, not after replication starts failing.
 3. **Hardware transcoding** — see Known limitations.

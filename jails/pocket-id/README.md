@@ -70,8 +70,8 @@ it was undrilled even when asgard existed, so treat it as a starting point, not 
 tested procedure.
 
 ```sh
-# 1. midgard (or whichever is currently active): stop serving.
-ssh midgard 'sudo bastille stop pocket_id'
+# 1. mnemonic (or whichever is currently active): stop serving.
+ssh mnemonic 'sudo bastille stop pocket_id'
 
 # 2. asgard (or whichever is standby): final pull, then stop replicating so nothing
 #    writes while the dataset moves.
@@ -95,7 +95,7 @@ safety copy until the new replica is confirmed healthy — same as immich's runb
 
 `pocket_id_alias_index: 5` continues immich's contiguous slot sequence (0-3 CARP,
 4 immich/immich-ml). This is only safe **while `pocket_id_active_host` ==
-`immich_active_host`** (both `midgard` today) — FreeBSD's netif stops applying
+`immich_active_host`** (both `mnemonic` today) — FreeBSD's netif stops applying
 `ifconfig_*_aliasN` variables at the first missing index on boot, so if either
 service is ever promoted independently, the host left with a gap in that sequence
 would need an ansible re-run to bring its alias back after its NEXT reboot (the
@@ -180,11 +180,11 @@ uploads to `filen:/backups/pocket_id/`.
 
 ## Status
 
-**Deployed and live on midgard** (2026-09-08) at `172.16.3.20:1411`, fronted by
+**Deployed and live on mnemonic** (2026-09-08) at `172.16.3.20:1411`, fronted by
 `ingress` at `https://auth.xs4some.nl` — confirmed serving Pocket-ID's login page
 with its own nonce-based CSP intact. WebFinger confirmed working (`subject` echoes
 the queried `resource`). zrepl replication to asgard confirmed running at the time
-(both `immich_source`/`pocket_id_source` jobs healthy on midgard, both
+(both `immich_source`/`pocket_id_source` jobs healthy on mnemonic, both
 `immich_pull`/`pocket_id_pull` completing cleanly on asgard, replica dataset
 confirmed `readonly=on`) — **since disabled** along with asgard's 2026-09
 decommission; Filen backup is the remaining data-safety net. Backup job confirmed
@@ -192,7 +192,7 @@ working end-to-end.
 
 Not yet done:
 - [ ] The promote runbook above is undrilled — do a real fail-over-and-back test
-  before trusting it in an actual midgard outage.
+  before trusting it in an actual mnemonic outage.
 - [ ] The Tailscale-side manual setup (client registration, domain verification,
   device re-authentication) — the infrastructure side is ready for it, but the
   actual cutover is a separate, user-initiated step.

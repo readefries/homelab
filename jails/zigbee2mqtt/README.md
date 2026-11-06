@@ -2,7 +2,7 @@
 
 New jail (no k3s equivalent existed) at `172.16.3.16`, bridging a ConBee II Zigbee
 coordinator (USB) to the [`mqtt`](../mqtt) jail. Pinned to whichever host the dongle
-is physically plugged into — currently **midgard** — no CARP/active-passive story,
+is physically plugged into — currently **mnemonic** — no CARP/active-passive story,
 same rationale as vaultwarden/syncthing/caldav (it holds/depends on real hardware
 state).
 
@@ -33,7 +33,7 @@ FreeBSD jails don't get USB devices "for free" — the ConBee II has to be expli
 unhidden into the jail via a devfs ruleset (see the `zigbee2mqtt` Ansible role,
 `zigbee2mqtt_devfs_ruleset` in `group_vars/all/vars.yaml`, currently ruleset `20`).
 
-Confirmed via `usbconfig`/`dmesg` on midgard: the ConBee II enumerates as `umodem0`
+Confirmed via `usbconfig`/`dmesg` on mnemonic: the ConBee II enumerates as `umodem0`
 (a CDC-ACM class device — **not** the `uftdi` driver some other USB-serial adapters
 use), giving `/dev/cuaU<N>` (+ `.init`/`.lock`). The devfs ruleset unhides those
 nodes, keeping their default host-assigned `uucp:dialer 0660` ownership — devfs's
@@ -52,7 +52,7 @@ from `cuaU0` to `cuaU1` during initial debugging (~29 resets while working throu
 the broken-package issue below). Both `cuaU0` and `cuaU1` are unhidden by the devfs
 ruleset defensively. If z2m ever fails to open the serial port again (after a host
 reboot, dongle replug, or another crash loop), re-check with `usbconfig`/`ls
-/dev/cuaU*` on midgard and update `serial.port` in
+/dev/cuaU*` on mnemonic and update `serial.port` in
 `jails/zigbee2mqtt/files/configuration.yaml` (and the devfs ruleset's unhide list,
 if it drifts to a unit beyond 0/1) to match, then re-run the role.
 
@@ -95,7 +95,7 @@ the more common ITead/Sonoff zstack-based dongles).
 ## Deploy
 
 ```bash
-ansible-playbook -i inventory site.yaml --tags bootstrap,zigbee2mqtt --limit midgard
+ansible-playbook -i inventory site.yaml --tags bootstrap,zigbee2mqtt --limit mnemonic
 ```
 
 Requires the `mqtt` jail to already be deployed (its IP is baked into this jail's

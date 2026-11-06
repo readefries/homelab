@@ -20,7 +20,7 @@
 # counterpart — confirmed both in ifconfig(8)'s own docs ("If the
 # vhid keyword is supplied along with an 'inet6' or 'inet' address, then this address
 # is configured to be run under control of the specified vhid") and empirically
-# tested live on midgard (`ifconfig rge0 inet6 vhid 10 ... <addr>/64` attached
+# tested live on mnemonic (`ifconfig rge0 inet6 vhid 10 ... <addr>/64` attached
 # cleanly, showing up as `vhid 10` alongside the existing IPv4 VIP, then removed with
 # `-alias`). So no second vhid/CARP instance is needed for IPv6 — one CARP group
 # fails over both families together. rc.conf's own IPv6 alias convention uses

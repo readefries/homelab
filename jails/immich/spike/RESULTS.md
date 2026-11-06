@@ -1,13 +1,13 @@
 # Phase 0 spike — VERDICT: PASS
 
-Run 2026-08-07 on midgard + asgard. The full stack was stood up, exercised end to end,
+Run 2026-08-07 on mnemonic + asgard. The full stack was stood up, exercised end to end,
 and torn down. **All four gating questions are answered, and the answer to Q3 removed
 the largest risk from the design rather than confirming it.**
 
 Headline: Immich **v3.1.0** ran natively on FreeBSD 15.1, served the web UI and API,
 ingested a photo, generated thumbnail + preview via vips, and produced a 512-dimension
 CLIP embedding stored in VectorChord — with the ML inference running **on asgard** and
-the server on midgard.
+the server on mnemonic.
 
 ---
 
@@ -16,7 +16,7 @@ the server on midgard.
 Both hosts: `ok=8 warn=4 fail=0`. The warnings were only "podman not installed /
 fdescfs not mounted / pf not configured", i.e. the work itself.
 
-| | midgard | asgard |
+| | mnemonic | asgard |
 |---|---|---|
 | release | 15.1-RELEASE-p1 | 15.1-RELEASE |
 | CPU | 16 cores, **AVX** | 16 cores, **AVX** |
@@ -55,12 +55,12 @@ Binds `*:2283` (tcp46), not `127.0.0.1`. Verified reachable over the floating al
 from **both** ingress jails:
 
 ```
-midgard ingress -> http://172.16.3.17:2283/api/server/ping   {"res":"pong"}
-midgard ingress -> .../api/server/version   {"major":3,"minor":1,"patch":0}
+mnemonic ingress -> http://172.16.3.17:2283/api/server/ping   {"res":"pong"}
+mnemonic ingress -> .../api/server/version   {"major":3,"minor":1,"patch":0}
 asgard  ingress -> http://172.16.3.17:2283/api/server/ping   {"res":"pong"}   # cross-host
 ```
 
-The cross-host result matters: asgard's Caddy can reverse-proxy midgard's stack, which
+The cross-host result matters: asgard's Caddy can reverse-proxy mnemonic's stack, which
 is what the shared `Caddyfile.j2` requires.
 
 > Gotcha for later scripts: FreeBSD `fetch` has no `--connect-timeout`; use `-T`.
@@ -185,7 +185,7 @@ FreeBSD redis package in a container. Ports has `redis-8.8.1` natively, so it is
 same software either way. The container was used in the spike and worked.
 
 **Recommendation: run redis as an ordinary Bastille jail instead.** It drops the podman
-container count from three to two on midgard, keeps a piece of the stack in the
+container count from three to two on mnemonic, keeps a piece of the stack in the
 well-understood runtime, and costs a three-line Bastillefile identical to every other
 jail here. Redis holds only the job queue (ephemeral), so it needs no failover
 coordination.
@@ -196,7 +196,7 @@ coordination.
   so it is exposed on every host address including the LAN. It **must** be pinned to
   `127.0.0.1` via `postgresql.conf` in the config volume. Same for redis on 6379.
 - **`immich-ml` on asgard listens on `0.0.0.0:3003`** and has no authentication. It
-  must be reachable from midgard but from nothing else — needs a pf rule or a bind
+  must be reachable from mnemonic but from nothing else — needs a pf rule or a bind
   address, not left open on the LAN.
 - The spike's throwaway postgres password must not survive into the real deploy; use
   the vault.

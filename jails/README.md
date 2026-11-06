@@ -1,6 +1,6 @@
 # FreeBSD Jails
 
-Status: **deployed and live** on **midgard** — the only host, since **asgard was
+Status: **deployed and live** on **mnemonic** — the only host, since **asgard was
 decommissioned 2026-09** (hardware sold). See the inventory comments for per-service
 placement notes, and `jails/host-config/ansible/inventory`'s top comment for what
 retiring asgard changed (and deliberately didn't change — CARP/pf-redirect stay in
@@ -17,7 +17,7 @@ There's no scheduler that spans hosts — each host owns its own jails. The patt
   (`host-config/ansible/inventory`), Ansible just applies it.
 - **CARP** provides shared-VIP failover for the services that need to survive one host
   going down (`ingress`, `dns`) — historically, when there were two hosts. With only
-  midgard now, CARP just always holds the VIP there; left running rather than replaced
+  mnemonic now, CARP just always holds the VIP there; left running rather than replaced
   with a plain static alias, since it's still correct behavior for one node and ripping
   it out would touch pf-redirect/ingress for no operational gain. Everything stateful is
   pinned to a single host regardless.
@@ -33,16 +33,16 @@ There's no scheduler that spans hosts — each host owns its own jails. The patt
 ## Addressing
 
 The LAN is one flat **`172.16.0.0/22`**. Its top two `/24`s were carved into static
-jail space, one per host (`172.16.2.0/24` for asgard, `172.16.3.0/24` for midgard),
+jail space, one per host (`172.16.2.0/24` for asgard, `172.16.3.0/24` for mnemonic),
 with the last octet held identical across the pair so an address read as *"which host
 . which jail"* at a glance. asgard's `.2` range is gone with the hardware; everything
-below now lives in midgard's `.3` range:
+below now lives in mnemonic's `.3` range:
 
-| | midgard | defined in |
+| | mnemonic | defined in |
 |---|---|---|
-| `dns` | `172.16.3.7` | `host_vars/midgard.yaml` |
-| `web` | `172.16.3.8` | `host_vars/midgard.yaml` |
-| `ingress` | `172.16.3.11` | `host_vars/midgard.yaml` |
+| `dns` | `172.16.3.7` | `host_vars/mnemonic.yaml` |
+| `web` | `172.16.3.8` | `host_vars/mnemonic.yaml` |
+| `ingress` | `172.16.3.11` | `host_vars/mnemonic.yaml` |
 | `vaultwarden` | `172.16.3.9` | `group_vars/all/vars.yaml` |
 | `backup` | `172.16.3.10` | `group_vars/all/vars.yaml` |
 | `syncthing` | `172.16.3.13` | `group_vars/all/vars.yaml` |
@@ -53,7 +53,7 @@ below now lives in midgard's `.3` range:
 | `automations` | `172.16.3.23` | `group_vars/all/vars.yaml` |
 
 DHCP hands out the bottom `/23` (`172.16.0.0`–`172.16.1.255`); `.254` is the gateway;
-`172.16.3.5` is the CARP VIP (permanently held by midgard now) — there used to be a
+`172.16.3.5` is the CARP VIP (permanently held by mnemonic now) — there used to be a
 second one, `172.16.3.6`, dedicated to authdns, retired along with that role (2026-09).
 
 Two rules followed from this split, both now vestigial with one host but left as-is
