@@ -209,12 +209,12 @@ filtering:
   #
   # Scope rule, and the whole list follows from it: rewrite a name here if and only if its
   # route in the ingress Caddyfile carries an `@lan remote_ip` guard. Those are the only
-  # ones that break without an internal answer — a tailnet client resolving them publicly
-  # leaves the tailnet, re-enters over the WAN, and arrives with a public source address
+  # ones that break without an internal answer — a WireGuard client resolving them
+  # publicly leaves the tunnel, re-enters over the WAN, and arrives with a public source address
   # that the guard then 403s. You would have working DNS and a forbidden page.
   #
   # Everything else the ingress fronts (the apex sites, www/de, vaultwarden, caldav, the
-  # dns DoH route) is PUBLIC, so a tailnet client reaches it over the public address
+  # dns DoH route) is PUBLIC, so a WireGuard client reaches it over the public address
   # perfectly well and needs nothing here. Rewriting those would only avoid a hairpin,
   # which already works, in exchange for more config and more ways to be wrong.
   #

@@ -80,13 +80,11 @@ subdomains. The `403` catch-all does **not** break ACME — Caddy inserts the HT
 challenge handler ahead of site routes, and TLS-ALPN-01 completes during the handshake
 before any HTTP routing exists. `syncthing.xs4some.nl` is the working precedent.
 
-To reach it from outside the LAN, the intended path is a **Tailscale subnet-router jail**
-(does not exist yet — `jails/TODO.md`). That is a one-line Caddyfile change (add
-`100.64.0.0/10` to the matcher) plus a MagicDNS split-DNS override for `xs4some.nl`
-pointing at the `dns` jail. Without the override, tailnet clients resolve through the `*`
-wildcard to the public IP, arrive over the WAN forward, and get 403'd by their own guard.
+To reach it from outside the LAN: WireGuard on the router (`router/rb5009-wireguard.rsc`).
+Its clients (`172.16.30.0/24`, or the `/48` over IPv6) are in the `@lan` matcher and use
+the `dns` jail as resolver, so the AdGuard rewrite gives them the internal address.
 
-> **Keep WAN 80/443 open even if access goes Tailscale-only.** Closing them kills both
+> **Keep WAN 80/443 open even if access goes VPN-only.** Closing them kills both
 > HTTP-01 and TLS-ALPN-01, and renewal then fails ~60 days later with nothing watching for
 > it. DNS-01 is an awkward escape hatch here: the zone's master is NSD, which has no
 > RFC 2136 dynamic update support, so no stock Caddy DNS plugin can write the record.

@@ -76,32 +76,6 @@ SECURITYTXT 200
 
 BIMISVG 200
 	}
-	# WebFinger — required by Tailscale's custom-OIDC domain verification
-	# (login.tailscale.com/start/oidc): it must live on the domain of the email
-	# address used for tailnet member accounts, which is this apex block, not
-	# auth.xs4some.nl (the OIDC provider's own hostname, below). Pocket-ID doesn't
-	# serve WebFinger itself (open upstream issues pocket-id/pocket-id#128, #24), so
-	# it's hand-rolled here — same shape as security.txt/mta-sts.txt above, except
-	# the `resource` query param must be echoed into the JSON body, which plain
-	# `respond` can't do (its body is a static string; only header/redir/
-	# reverse_proxy expand {placeholder} tokens) — hence `templates`, confirmed
-	# present in this FreeBSD pkg build of Caddy (http.handlers.templates).
-	handle /.well-known/webfinger {
-		# `mime` is required: the templates module only processes responses whose
-		# Content-Type is in its accepted list, which defaults to text/html and
-		# text/plain — confirmed live that without this, the placeholder template
-		# tags below pass through completely unprocessed, verbatim, in the
-		# response body.
-		templates {
-			mime application/jrd+json
-		}
-		header Content-Type "application/jrd+json; charset=utf-8"
-		respond <<WEBFINGER
-{% raw -%}
-{"subject": "{{placeholder "http.request.uri.query.resource"}}", "links": [{"rel": "http://openid.net/specs/connect/1.0/issuer", "href": "https://auth.xs4some.nl"}]}
-{% endraw -%}
-WEBFINGER 200
-	}
 	handle {
 		reverse_proxy {{ web_jail_ip }}:80
 	}
@@ -125,11 +99,10 @@ caldav.xs4some.nl {
 	reverse_proxy {{ caldav_jail_ip }}:5232
 }
 
-# Pocket-ID. Deliberately public, unlike immich/syncthing/zigbee above — it exists
-# specifically to be Tailscale's custom-OIDC identity provider (passkey login onto the
-# tailnet itself, not app-level SSO for any other service here), and Tailscale's own
-# login flow has to reach it before a new device is ever on the tailnet — the exact
-# constraint that rules out gating it LAN/tailnet-only. See jails/pocket-id/README.md.
+# Pocket-ID. Public because it was built as Tailscale's custom-OIDC identity provider,
+# whose login flow had to reach it before a device was on the tailnet. Tailscale is
+# retired (2026-11-11); the only client left is Grafana, which is LAN-only itself, so
+# this could now be gated @lan like the blocks below. See jails/pocket-id/README.md.
 # The backend is pocket_id_jail_ip, a FLOATING alias on pocket_id_active_host, same
 # mechanism as immich_jail_ip above.
 auth.xs4some.nl {
@@ -147,7 +120,7 @@ frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.fr
 
 # DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
 # and the DoH handler on :3000, so expose ONLY the /dns-query path publicly, admin UI
-# is only available over lan of via Tailscale, in other cases it will return a 403.
+# is only available on the LAN or over WireGuard; anything else gets a 403.
 dns.xs4some.nl {
 	@doh path /dns-query /dns-query/*
 	handle @doh {
@@ -191,17 +164,11 @@ syncthing.xs4some.nl {
 # and moves with it, which is the whole point: both hosts render this identical line, so
 # a failover touches placement and never this file. See jails/immich/README.md.
 #
-# To reach this from outside the LAN over Tailscale: no change needed HERE. Both hosts
-# already run tailscaled as subnet routers for 172.16.0.0/22 (host-level, not a jail —
-# see jails/tailscale/README.md), and by default a subnet router SNATs tailnet traffic
-# to its own LAN address before forwarding — so a remote tailnet client already arrives
-# looking like ordinary 172.16.0.0/22 LAN traffic, which this @lan matcher already
-# accepts. The actual remaining piece is DNS: a tailnet client resolving
-# byld.readefries.nl/photos.xs4some.nl has to get the internal address (the dns jail's
-# AdGuard rewrite, split-DNS-scoped to Tailscale in the admin console), or it resolves
-# the public wildcard IP, leaves the tailnet, re-enters over the WAN, and gets 403'd here
-# by this same guard — working DNS, forbidden page. See jails/tailscale/README.md's "The
-# DNS half" section for the exact rewrite-scope rule.
+# From outside the LAN: over WireGuard (router/rb5009-wireguard.rsc). Its clients come
+# from 172.16.30.0/24 or the /48, both in this @lan matcher, and use the dns jail as
+# resolver, so byld.readefries.nl/photos.xs4some.nl resolve to the internal address via
+# the AdGuard rewrite. A client resolving publicly instead reaches this over the WAN and
+# gets 403'd here — working DNS, forbidden page.
 # byld.readefries.nl is the canonical name ("byld" = Frisian for image). Unlike
 # xs4some.nl, readefries.nl has no address wildcard, so this one needed a real record
 # (a CNAME to mnemonic, same as `de`) wherever readefries.nl's zone is now authoritative

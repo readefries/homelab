@@ -1,5 +1,5 @@
 ---
-# Pocket-ID — OIDC provider (Tailscale's custom-OIDC identity source). Single host
+# Pocket-ID — OIDC provider (built for Tailscale, retired 2026-11-11; Grafana only now). Single host
 # (pocket_id_hosts is mnemonic-only since asgard's 2026-09 decommission); only
 # pocket_id_active_host actually creates and runs the jail, which today is also the
 # only member of the group, so that gate is harmless rather than load-bearing.

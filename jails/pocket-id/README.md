@@ -1,11 +1,10 @@
 # Pocket-ID (FreeBSD jail)
 
-Self-hosted OIDC provider, running as a Bastille jail. Used as **Tailscale's own
-custom-OIDC identity provider** — family members (including kids) authenticate onto
-the tailnet with a passkey instead of a GitHub/Google account. It is **not** wired up
-as app-level SSO for Vaultwarden or Immich, by deliberate decision — those stay exactly
-as they are. The one app-level exception (2026-11) is **Grafana** in the
-[`metrics`](../metrics) jail, which logs in through a Pocket-ID OIDC client.
+Self-hosted OIDC provider, running as a Bastille jail. Built as **Tailscale's
+custom-OIDC identity provider**; Tailscale was retired on 2026-11-11 (remote access is
+WireGuard on the router now, see [`router/`](../../router)). Its only client today is
+**Grafana** in the [`metrics`](../metrics) jail. It is **not** wired up as app-level
+SSO for Vaultwarden or Immich, by deliberate decision.
 
 ## Components
 
@@ -106,10 +105,10 @@ rather than hidden.
 ## Ingress
 
 `https://auth.xs4some.nl` → `172.16.3.20:1411` via the `ingress` Caddy jail.
-**Deliberately public**, unlike immich/syncthing/zigbee — Pocket-ID exists
-specifically to be Tailscale's own login provider, and a brand-new device isn't on
-the tailnet yet when it needs to authenticate, so the IdP can't be gated behind the
-network it grants access to.
+**Public**, unlike immich/syncthing/zigbee. That was required while it was
+Tailscale's login provider (a new device wasn't on the tailnet yet when it had to log
+in). With Grafana as the only client, and Grafana itself LAN-only, this could now be
+gated `@lan` too — not done yet.
 
 Uses `security_headers_no_csp` (a variant of the shared `security_headers` Caddy
 snippet with the `Content-Security-Policy` line removed), **not** the normal
@@ -123,49 +122,11 @@ replaced it with `default-src 'self'`, which would have broken passkey login
 outright. The other headers (HSTS, X-Frame-Options, Referrer-Policy,
 Permissions-Policy, `-Server`) are still applied.
 
-### WebFinger
+### WebFinger (removed)
 
-Tailscale's custom-OIDC domain verification (`login.tailscale.com/start/oidc`)
-requires a WebFinger endpoint at `/.well-known/webfinger` on the domain of the
-email address used for tailnet member accounts — which is the apex
-`xs4some.nl`/`readefries.nl` site block, **not** `auth.xs4some.nl` itself.
-Pocket-ID doesn't serve WebFinger natively (open upstream issues
-[pocket-id/pocket-id#128](https://github.com/pocket-id/pocket-id/issues/128) and
-[#24](https://github.com/pocket-id/pocket-id/issues/24)), so it's hand-rolled in the
-Caddyfile, same shape as the existing `security.txt`/`mta-sts.txt` static
-responses — except the `resource` query parameter has to be echoed into the JSON
-body, which plain `respond` can't do (its body is a static string; only
-`header`/`redir`/`reverse_proxy` expand `{placeholder}` tokens). That needs Caddy's
-`templates` directive, with one confirmed-live gotcha: `templates` only processes
-responses whose `Content-Type` is in its accepted mime list, which **defaults to
-`text/html`/`text/plain`** — without an explicit `mime application/jrd+json` override
-inside the `templates {}` block, the `{{placeholder ...}}` tokens pass through
-completely unprocessed, verbatim, in the response body. (`http.handlers.templates`
-itself is confirmed present in this FreeBSD pkg build of Caddy —
-`caddy list-modules`.)
-
-Verify with:
-```sh
-curl 'https://xs4some.nl/.well-known/webfinger?resource=acct:someone@xs4some.nl'
-```
-
-## Manual steps (Tailscale + Pocket-ID admin UI — not Ansible-driven)
-
-1. In Pocket-ID's admin UI, create an OIDC client: redirect URI
-   `https://login.tailscale.com/a/oauth_response`, scopes `openid profile email`.
-   Default signing (RS256) already satisfies Tailscale's requirement (ES256 or
-   RSA ≥2048-bit) — no config change needed.
-2. Go through `login.tailscale.com/start/oidc`, verify domain ownership (exercises
-   the WebFinger endpoint above), enter the Pocket-ID client ID/secret.
-3. **No SCIM/user-provisioning** for custom OIDC on Tailscale — family members are
-   still invited manually via the Tailscale admin console as before; Pocket-ID only
-   changes *how they prove who they are* at login, not *how they get added*.
-4. Domain verification "aligns the verified domain with your tailnet name" per
-   Tailscale's own docs — the tailnet was previously identified by a GitHub login
-   (`readefries@github`). Every device (laptop, phone, both hosts) will need to
-   re-authenticate onto the tailnet once this is set up. Accepted, not a rollback
-   trigger (no other users currently depend on the tailnet staying up
-   uninterrupted).
+The apex `xs4some.nl` block used to serve a hand-rolled `/.well-known/webfinger` for
+Tailscale's custom-OIDC domain verification. Removed with Tailscale (2026-11-11); see
+git history if it's ever needed again.
 
 ## Backup
 
@@ -182,8 +143,7 @@ uploads to `filen:/backups/pocket_id/`.
 
 **Deployed and live on mnemonic** (2026-09-08) at `172.16.3.20:1411`, fronted by
 `ingress` at `https://auth.xs4some.nl` — confirmed serving Pocket-ID's login page
-with its own nonce-based CSP intact. WebFinger confirmed working (`subject` echoes
-the queried `resource`). zrepl replication to asgard confirmed running at the time
+with its own nonce-based CSP intact. zrepl replication to asgard confirmed running at the time
 (both `immich_source`/`pocket_id_source` jobs healthy on mnemonic, both
 `immich_pull`/`pocket_id_pull` completing cleanly on asgard, replica dataset
 confirmed `readonly=on`) — **since disabled** along with asgard's 2026-09
@@ -193,9 +153,8 @@ working end-to-end.
 Not yet done:
 - [ ] The promote runbook above is undrilled — do a real fail-over-and-back test
   before trusting it in an actual mnemonic outage.
-- [ ] The Tailscale-side manual setup (client registration, domain verification,
-  device re-authentication) — the infrastructure side is ready for it, but the
-  actual cutover is a separate, user-initiated step.
+- [ ] Gate `auth.xs4some.nl` to `@lan` now that Tailscale is gone (see Ingress).
+- [ ] Delete the Tailscale OIDC client in Pocket-ID's admin UI.
 
 ## Deploy
 
@@ -204,7 +163,7 @@ ansible-playbook -i ../host-config/ansible/inventory \
   ../host-config/ansible/site.yaml --tags bootstrap,pocket_id,zrepl,ingress,alerting
 ```
 
-(`ingress` tag needed too whenever the Caddyfile route/WebFinger block changes;
+(`ingress` tag needed too whenever the Caddyfile route changes;
 `zrepl` needed too whenever replication config changes; `bootstrap` needed whenever
 `jails/backup/files/jail-backup.sh` or any Bastillefile changes — it's what
 actually syncs those files to the host's local template cache before the

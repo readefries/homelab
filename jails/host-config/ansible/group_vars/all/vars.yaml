@@ -154,9 +154,9 @@ immich_ml_alias_index: 4
 
 # ------------------------------------------------------------------------- pocket-id
 #
-# Pocket-ID — self-hosted OIDC provider, used as Tailscale's custom-OIDC identity
-# source (passkey login onto the tailnet itself, not app-level SSO for any other
-# service — Vaultwarden/Immich are explicitly out of scope). Unlike immich, this IS a
+# Pocket-ID — self-hosted OIDC provider. Built as Tailscale's custom-OIDC identity source;
+# since Tailscale's retirement (2026-11-11) its only client is Grafana in the metrics jail
+# (Vaultwarden/Immich are explicitly out of scope). Unlike immich, this IS a
 # real Bastille jail (www/pocket-id is a real FreeBSD port), so it follows the
 # floating-alias pattern but does NOT need immich's from-scratch ZFS dataset carve-out
 # — see jails/pocket-id/README.md and the zrepl role below.
@@ -286,57 +286,18 @@ zrepl_receiver_grid: "1x1h(keep=all) | 24x1h | 30x1d | 6x30d"
 # silently stopping, which is otherwise indistinguishable from it working.
 zrepl_max_snapshot_age_hours: 3
 
-# ---------------------------------------------------------------------------- tailscale
-#
-# Remote access to the LAN without putting anything else on the WAN. Runs on the HOSTS,
-# not in a jail — a subnet router forwards packets for the host's own LAN, which is a
-# routing function like pf and carp, not an application. It is also the only option that
-# works: a shared-IP jail cannot create a tun interface (SIOCIFCREATE2: Operation not
-# permitted) and neither can an ocijail container under --network=host, even with
-# --privileged. Verified on this hardware; see jails/tailscale/README.md.
-#
-# The whole /22, so this reaches the things that are NOT jails — Proxmox, the router, the
-# switches — which is most of the point. Narrow it to 172.16.2.0/24,172.16.3.0/24 if the
-# tailnet should only ever see the jails.
-tailscale_advertise_routes: "172.16.0.0/22"
-
-# The tun interface tailscaled creates. Named here because the CARP-VIP pf redirects have
-# to match on it — see vip_redirect_ifs below.
-tailscale_if: "tailscale0"
-
 # Interfaces on which the CARP-VIP redirects must match.
 #
-# This is subtle and it broke tailnet access on first use. Nothing binds carp_vip
-# (172.16.3.5) — the VIP works purely because pf rewrites traffic arriving on rge0 to the
-# local dns/ingress jail addresses. pf's `rdr ... on <if>` is INTERFACE-SCOPED, so a
-# tailnet packet arriving on tailscale0 for 172.16.3.5 matched nothing, reached an address
-# nobody listens on, and timed out. The give-away was that 172.16.3.7 and 172.16.2.7 (real
-# jail addresses, no pf involved) worked fine while the VIP did not.
-#
-# Listing tailscale0 here fixes it without giving up the VIP — which matters, because
-# pointing the tailnet at a jail address instead would pin it to one host and lose the
-# CARP failover the whole design rests on. Each host still redirects only to ITS OWN local
-# jails, so a failover needs no coordination.
-#
-# Safe when tailscaled is not running: pf accepts rules for a nonexistent interface
-# (verified with `pfctl -n -f`), which matters because pf.conf loads at boot long before
-# tailscaled starts.
+# Nothing binds carp_vip (172.16.3.5) — the VIP works purely because pf rewrites traffic
+# arriving on these interfaces to the local dns/ingress jail addresses, and pf's
+# `rdr ... on <if>` is INTERFACE-SCOPED: a packet for the VIP on any other interface
+# matches nothing and times out. This used to list tailscale0 as well (retired
+# 2026-11-11). Remote access is now WireGuard on the router (router/rb5009-wireguard.rsc),
+# and that traffic reaches this host routed over ext_if like any LAN client, so ext_if
+# alone is enough.
 vip_redirect_ifs:
   - "{{ ext_if }}"
-  - "{{ tailscale_if }}"
 
-# NO exit node, deliberately (tailscaled_exitnode_enable=NO in the role). Subnet routing
-# and exit-node are separate things and only the first is wanted here: with routes only,
-# a client sends LAN-destined traffic over the tailnet and everything else straight out
-# its own connection. An exit node would offer to carry all of it through the house.
-#
-# Both hosts advertise the same routes, as redundant subnet routers — same active/passive
-# thinking as CARP, but Tailscale handles the failover itself.
-#
-# Authentication is deliberately NOT automated and there is no auth key in the vault. A
-# reusable key is a long-lived credential that can add machines to the tailnet; for two
-# hosts, two one-time browser logins avoid storing it at all. See the role for the exact
-# command it prints.
 # immich_db_password and immich_redis_password are vaulted (group_vars/all/vault.yaml).
 
 # caldav (Radicale) users — plain usernames only (not sensitive on their own); each

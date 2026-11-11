@@ -13,7 +13,7 @@
 /ip dns set allow-remote-requests=no
 
 # No /ppp secrets exist, so the L2TP/IPsec server serves nobody — it'd just be a
-# listening IPsec endpoint on the WAN. Remote access is Tailscale.
+# listening IPsec endpoint on the WAN. Remote access is WireGuard (rb5009-wireguard.rsc).
 /interface l2tp-server server set enabled=no
 
 # Keep WAN membership exactly what this file says, not whatever detect-internet guesses.
