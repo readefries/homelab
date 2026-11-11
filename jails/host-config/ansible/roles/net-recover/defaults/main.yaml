@@ -1,0 +1,22 @@
+---
+# What "the network is there" means: the LAN gateway (the RB5009) answers ping.
+net_recover_gateway: "{{ default_gateway }}"
+
+# Interfaces bounced (down/up) as the first, cheap recovery step. Both NICs by default,
+# same list host-metrics watches — it was never confirmed which one failed to come back
+# after the router reboot that prompted this (see host_vars/mnemonic.yaml).
+net_recover_interfaces: "{{ host_metrics_interfaces | default([jail_interface]) }}"
+
+# Seconds the gateway must have been unreachable before each step. A plain RB5009 reboot
+# is ~1-2 min and a RouterOS upgrade a few minutes, so the bounce sits just past a
+# reboot and the host reboot well past an upgrade.
+net_recover_bounce_after: 180
+net_recover_reboot_after: 600
+
+# At most one recovery reboot per this many seconds. If the router itself is down for
+# hours, rebooting mnemonic every 10 minutes buys nothing and only adds risk.
+net_recover_reboot_min_interval: 3600
+
+# Don't judge the network in the first minutes after boot: rc, CARP and the jails are
+# still coming up, and a slow DHCP/RA on the router side is not a reason to act.
+net_recover_boot_grace: 300

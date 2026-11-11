@@ -227,3 +227,13 @@
   tags: [alerting]
   roles:
     - alerting
+
+# Network self-recovery (bounce the NICs, then reboot, when the LAN gateway stays
+# unreachable). Host-level, after `alerting` because it reports through ntfy-alert.sh.
+# See roles/net-recover/templates/net-recover.sh.j2.
+- name: Deploy network self-recovery
+  hosts: freebsd_hosts
+  become: true
+  tags: [net-recover]
+  roles:
+    - net-recover
