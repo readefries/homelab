@@ -110,7 +110,7 @@ WEBFINGER 200
 vaultwarden.xs4some.nl {
 	@admin_wan {
 		path /admin /admin/*
-		not remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+		not remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	}
 	handle @admin_wan {
 		respond "Forbidden" 403
@@ -153,7 +153,7 @@ dns.xs4some.nl {
 	handle @doh {
 		reverse_proxy {{ dns_jail_ip }}:3000
 	}
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ dns_jail_ip }}:80
 	}
@@ -171,7 +171,7 @@ dns.xs4some.nl {
 # only the P2P sync ports need to cross the WAN, and those are direct on the jail's
 # IP, not proxied through here.
 syncthing.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ syncthing_jail_ip }}:8384
 	}
@@ -214,7 +214,7 @@ syncthing.xs4some.nl {
 # rather than migrate it. Drop the second hostname once every client is re-pointed —
 # that is the whole change, this block otherwise stays as is.
 byld.readefries.nl, photos.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ immich_jail_ip }}:2283
 	}
@@ -259,7 +259,7 @@ MTASTSPOLICY 200
 # into your account". Confirmed with curl through this proxy: Origin
 # https://172.16.3.22:8443 -> 200, https://unifi.xs4some.nl -> 403.
 unifi.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy https://{{ unifi_jail_ip }}:8443 {
 			header_up Host {host}
@@ -275,7 +275,7 @@ unifi.xs4some.nl {
 
 # Grafana (metrics jail) — LAN-only, login via Pocket-ID. See jails/metrics/README.md.
 {{ metrics_grafana_host }} {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ metrics_jail_ip }}:3000
 	}
@@ -286,7 +286,7 @@ unifi.xs4some.nl {
 
 # Expose zigbee2mqtt over lan
 zigbee.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ zigbee2mqtt_jail_ip }}:8080
 	}

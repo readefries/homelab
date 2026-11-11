@@ -11,6 +11,7 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
+| [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
 
 Written against RouterOS **7.24.4**. Both files are **run-once** (`add` lines aren't
 idempotent). To re-apply after changes, edit the live config, or reset and re-import
@@ -174,6 +175,47 @@ port-profile change needed beyond the network's VLAN ID.
 the masquerade rule, and the `guest-cap` simple queue are all confirmed present and
 correctly ordered on the router. Still outstanding: the UniFi-side SSID/network
 creation above — nothing broadcasts VLAN 20 over the air yet.
+
+## WireGuard
+
+[`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) adds `wg-home`: remote access to the
+LAN, terminated on the router so it keeps working while mnemonic is down. It replaces
+Tailscale and, once everyone has moved, Back To Home. The design notes are in the
+script's header. In short:
+
+- UDP **51820** on the fixed IPv4 `86.83.157.220` and over IPv6.
+- Tunnel `172.16.30.0/24` + `2a02:a457:f2c0:30::/64`, router `.254` / `::1`.
+- **Split tunnel**: clients route `172.16.0.0/22`, `172.16.30.0/24` and the `/48`
+  only. DNS is the dns jail (`.7` / `::7`), so filtering and LAN-only names work.
+- `wg-home` is in the `LAN` interface list. `172.16.30.0/24` is added to the Caddy
+  `@lan` matchers and AdGuard's `allowed_clients`; the IPv6 range was already covered by
+  the `/48`.
+
+**Peers** (one per device, keys generated on the router):
+
+| Peer | IPv4 | IPv6 |
+|---|---|---|
+| `hendrik-phone` | `172.16.30.2` | `2a02:a457:f2c0:30::2` |
+| `hendrik-laptop` | `172.16.30.3` | `2a02:a457:f2c0:30::3` |
+
+Hand a config to a device: run [`wg-client-config.sh`](wg-client-config.sh) `<peer>`
+in your own terminal. It writes `<peer>.conf` (mode 600) for the WireGuard app's
+import-from-file. For a QR code instead: `qrencode -t ansiutf8 < <peer>.conf`. The file
+holds the device's private key, so delete it once imported. Lost device:
+`/interface wireguard peers remove [find name=<peer>]`.
+
+**Phones with the AdGuard app**: Android and iOS allow one active VPN, and AdGuard
+uses that slot. With WireGuard on, filtering comes from the home dns jail instead;
+switch WireGuard off and AdGuard back on when you don't need home.
+
+**Verify** from a phone on mobile data with WireGuard on: `https://grafana.xs4some.nl`
+loads (LAN-only, so this proves both DNS and the `@lan` matcher), and
+`/interface wireguard peers print` shows a recent `last-handshake`.
+
+**After every device has moved**: revoke Back To Home (the commented lines at the end
+of the script). Its client private key was printed to a terminal session on
+2026-11-11 (`/ip cloud print` shows it), so `revoked-and-disabled` rather than just
+`disabled`.
 
 ## Open items
 

@@ -84,6 +84,7 @@ dns:
   fastest_timeout: 1s
   allowed_clients:
     - 172.16.0.0/22
+    - 172.16.30.0/24 # WireGuard clients (router/rb5009-wireguard.rsc); the IPv6 side is inside the /48
     - 2a02:a457:f2c0::/48
   disallowed_clients: []
   blocked_hosts:
