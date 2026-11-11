@@ -7,8 +7,7 @@
 # to this jail (via carp_vip -> pf, see roles/ingress-pf-redirect).
 #
 # Caddy preserves the inbound Host header to upstreams by default, which matters here:
-# the web jail keys its en/fy language routing off Host, and Vaultwarden validates its
-# configured DOMAIN.
+# Vaultwarden validates its configured DOMAIN.
 
 {
 	email readefries@xs4some.nl
@@ -52,34 +51,9 @@
 	}
 }
 
-# Static site (bilingual). All these hostnames hit the same web jail; it does the
-# (de.)readefries.nl -> /fy routing itself off the Host header.
-xs4some.nl, www.xs4some.nl, readefries.nl, www.readefries.nl, de.readefries.nl {
-	import security_headers
-
-	# add security.txt
-	handle /.well-known/security.txt {
-		header Content-Type "text/plain; charset=utf-8"
-		respond <<SECURITYTXT
-Contact: mailto:readefries+security@xs4some.nl
-Expires: {{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_date_time.epoch | int + 31536000) }}
-Preferred-Languages: fy, nl, en
-Encryption: dns:66273e21edf4fdf870a4af3e31ad3783fef4d1a93af3a6b3e5b47490._openpgpkey.xs4some.nl?type=OPENPGPKEY
-Canonical: https://xs4some.nl/.well-known/security.txt
-Canonical: https://readefries.nl/.well-known/security.txt
-SECURITYTXT 200
-	}
-	handle /.well-known/bimi/logo.svg {
-		header Content-Type "image/svg+xml"
-		respond <<BIMISVG
-{% include 'bimi-logo.svg' %}
-
-BIMISVG 200
-	}
-	handle {
-		reverse_proxy {{ web_jail_ip }}:80
-	}
-}
+# The static sites (xs4some.nl, readefries.nl and their www./de. names) are not served
+# here anymore: they moved to Codeberg Pages (2026-11-12), built and published from
+# codeberg.org/readefries/web, including security.txt and the BIMI logo.
 
 vaultwarden.xs4some.nl {
 	@admin_wan {
@@ -192,8 +166,7 @@ byld.readefries.nl, photos.xs4some.nl {
 
 # MTA-STS policy — a single static file, served directly by Caddy rather than routed
 # to any backend jail: there's no dynamic content and no jail owns this hostname, so a
-# backend round-trip would just be overhead (and the web jail's content is rebuilt
-# from an external git repo, where this file doesn't belong). "testing" mode per
+# backend round-trip would just be overhead. "testing" mode per
 # https://datatracker.ietf.org/doc/html/rfc8461 — sending servers report failures
 # without enforcing yet; bump to "enforce" once that's been observed clean for a
 # while. Only /.well-known/mta-sts.txt is served; everything else 404s.

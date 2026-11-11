@@ -359,7 +359,6 @@
     - { src: "vaultwarden/bastille", dest: "vaultwarden" }
     - { src: "syncthing/bastille", dest: "syncthing" }
     - { src: "caldav/bastille", dest: "caldav" }
-    - { src: "web/bastille", dest: "web" }
     - { src: "backup/bastille", dest: "backup" }
     - { src: "mqtt/bastille", dest: "mqtt" }
     - { src: "zigbee2mqtt/bastille", dest: "zigbee2mqtt" }
@@ -399,7 +398,6 @@
     mode: preserve
   loop:
     - { src: "dns/files", dest: "dns" }
-    - { src: "web/files", dest: "web" }
     - { src: "backup/files", dest: "backup" }
     - { src: "syncthing/files", dest: "syncthing" }
     - { src: "caldav/files", dest: "caldav" }

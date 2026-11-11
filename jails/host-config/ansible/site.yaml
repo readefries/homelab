@@ -89,14 +89,6 @@
   roles:
     - host-metrics
 
-- name: Deploy web jail (single host since asgard's 2026-09 decommission; no VIP of
-    its own, ingress proxies to it locally)
-  hosts: web_hosts
-  become: true
-  tags: [web]
-  roles:
-    - web
-
 # Before backup: its unifi backup_jobs entry nullfs-mounts a directory this creates.
 - name: Deploy unifi jail (UniFi Network Application — AP controller, see
     jails/unifi/README.md)

@@ -41,7 +41,6 @@ below now lives in mnemonic's `.3` range:
 | | mnemonic | defined in |
 |---|---|---|
 | `dns` | `172.16.3.7` | `host_vars/mnemonic.yaml` |
-| `web` | `172.16.3.8` | `host_vars/mnemonic.yaml` |
 | `ingress` | `172.16.3.11` | `host_vars/mnemonic.yaml` |
 | `vaultwarden` | `172.16.3.9` | `group_vars/all/vars.yaml` |
 | `backup` | `172.16.3.10` | `group_vars/all/vars.yaml` |

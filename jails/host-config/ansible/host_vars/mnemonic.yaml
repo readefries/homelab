@@ -26,9 +26,8 @@ host_ip1: "172.16.0.244/22" # rge1
 # here rather than folded into group_vars, since these values are unchanged and a future
 # second host (if one is ever added again) would need the same per-host treatment.
 dns_jail_ip: "172.16.3.7"
-web_jail_ip: "172.16.3.8"
 ingress_jail_ip: "172.16.3.11"
-# redis (Immich's job queue) runs on both hosts for the same reason `web` does: it's
+# redis (Immich's job queue) ran on both hosts, like `web` did before Codeberg Pages: it's
 # stateless, so each host talks to its own local copy and there's no failover to
 # coordinate. See jails/redis/README.md.
 redis_jail_ip: "172.16.3.18"

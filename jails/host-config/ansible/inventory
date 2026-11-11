@@ -49,9 +49,6 @@ mnemonic
 [zigbee2mqtt_hosts]
 mnemonic
 
-[web_hosts]
-mnemonic
-
 # MQTT home automations — stateless, reaches devices only via mqtt/zigbee2mqtt.
 # See jails/automations/README.md.
 [automations_hosts]

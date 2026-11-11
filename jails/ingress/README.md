@@ -2,8 +2,9 @@
 
 The single front door: one external IPv4 address, one Caddy instance doing SNI/hostname
 routing and TLS termination for everything, mirroring the job Traefik + cert-manager
-does on the k3s side. Backend jails (`web`, `vaultwarden`, `dns`'s AdGuard Home) only
-ever speak plain HTTP internally.
+does on the k3s side. Backend jails (`vaultwarden`, `caldav`, `dns`'s AdGuard Home, …) only
+ever speak plain HTTP internally. The public websites are **not** here anymore: they
+moved to Codeberg Pages (2026-11-12, see `codeberg.org/readefries/web`).
 
 ## Why this exists
 
@@ -34,14 +35,12 @@ does for 53/853. No VNET / host-alias-binding jail needed.
 
 - **Caddyfile**: rendered by the `ingress` role from group_vars (backend jail IPs) —
   [`roles/ingress/templates/Caddyfile.j2`](../host-config/ansible/roles/ingress/templates/Caddyfile.j2).
-  Caddy preserves the inbound Host header upstream, so the web jail's en/fy routing and
-  Vaultwarden's DOMAIN check both work.
+  Caddy preserves the inbound Host header upstream, so Vaultwarden's DOMAIN check works.
 - **`mta-sts.xs4some.nl`**: the one hostname with no backend jail at all — Caddy
   answers `/.well-known/mta-sts.txt` directly with a static heredoc `respond` body
   (everything else 404s). No jail owns this content and it's too trivial to justify
   one; adding a static route straight in Caddy is the pattern to follow for any future
-  one-off static file like this (don't stuff it into the `web` jail's Hugo site — that
-  content is rebuilt from an external git repo and wouldn't survive a rebuild). Gotcha
+  one-off static file like this. Gotcha
   hit while writing it: Caddyfile heredoc syntax is `respond <<DELIM` ... `DELIM
   <status>` — the status code goes after the *closing* marker, not the opening one —
   and the delimiter must not appear as a substring anywhere in the body (`STS`
@@ -90,7 +89,7 @@ So, in order:
 (`172.16.3.5`), pf redirects that to the ingress jail (`172.16.3.11`), and Caddy holds
 valid Let's Encrypt certs (HTTP-01) for all fronted hosts. Verified end to end over
 public HTTPS: `xs4some.nl` + `www.` and `readefries.nl` / `www.` / `de.` → web jail
-(en/fy by Host), `vaultwarden.xs4some.nl` → Vaultwarden (UI loads),
+(en/fy by Host; moved to Codeberg Pages 2026-11-12), `vaultwarden.xs4some.nl` → Vaultwarden (UI loads),
 `dns.xs4some.nl` root → 404 (admin UI not exposed; only `/dns-query` is routed, and
 that route now works — see below), and `mta-sts.xs4some.nl/.well-known/mta-sts.txt` →
 200 with the STS policy body, served directly by Caddy (no backend jail; everything

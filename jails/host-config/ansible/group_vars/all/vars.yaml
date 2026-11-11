@@ -332,14 +332,6 @@ syncthing_gui_user: "admin"
 # host NIC, so one value for two hosts is a duplicate-address conflict on the LAN.
 ipv6_prefix: "2a02:a457:f2c0:0"
 
-# web jail — the Hugo static site (bilingual en/fy, served for xs4some.nl and
-# (de.)readefries.nl). Source repo is built in-jail by the `web` role. `_tag` is the
-# git ref to check out and build — a branch, tag, or commit (passed to `git clone
-# --branch` / `git fetch`); pin a release tag here instead of `main` when you want a
-# fixed version. See jails/web/README.md.
-web_site_git_repo: "https://codeberg.org/readefries/xs4some.git"
-web_site_git_tag: "main"
-
 # Vaultwarden mail/verification policy. Non-secret SMTP knobs live here so they are
 # reproducible via Ansible; SMTP password lives in group_vars/all/vault.yaml.
 vaultwarden_domain: "https://vaultwarden.xs4some.nl"
