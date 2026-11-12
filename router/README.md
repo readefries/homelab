@@ -320,8 +320,10 @@ as the jail did.
 
 ## Open items
 
-- `/system package update` is on the **testing** channel. Consider `stable` now that
-  this box is the router.
+- Update channel is **stable** (checked 2026-11-12; WinBox/WebFig: System → Packages →
+  Check For Updates). Now that the router runs containers, its kernel is their
+  isolation boundary, so install stable updates promptly, then
+  `/system routerboard upgrade` + a second reboot for the matching firmware.
 - The bridge's `vlan-filtering=yes` is no longer unused once the guest VLAN rsc is
   applied — see "Guest WiFi" above. (Its one bridge-vlan row before that was just the
   dynamic, pvid-driven VLAN 1 entry covering untagged traffic; there were no other
