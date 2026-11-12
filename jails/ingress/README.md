@@ -36,16 +36,9 @@ does for 53/853. No VNET / host-alias-binding jail needed.
 - **Caddyfile**: rendered by the `ingress` role from group_vars (backend jail IPs) —
   [`roles/ingress/templates/Caddyfile.j2`](../host-config/ansible/roles/ingress/templates/Caddyfile.j2).
   Caddy preserves the inbound Host header upstream, so Vaultwarden's DOMAIN check works.
-- **`mta-sts.xs4some.nl`**: the one hostname with no backend jail at all — Caddy
-  answers `/.well-known/mta-sts.txt` directly with a static heredoc `respond` body
-  (everything else 404s). No jail owns this content and it's too trivial to justify
-  one; adding a static route straight in Caddy is the pattern to follow for any future
-  one-off static file like this. Gotcha
-  hit while writing it: Caddyfile heredoc syntax is `respond <<DELIM` ... `DELIM
-  <status>` — the status code goes after the *closing* marker, not the opening one —
-  and the delimiter must not appear as a substring anywhere in the body (`STS`
-  collided with `STSv1` in the policy text itself and broke parsing silently); use a
-  delimiter word unlikely to appear in the content, e.g. `MTASTSPOLICY`.
+- **MTA-STS** (`mta-sts.xs4some.nl`, `mta-sts.readefries.nl`): no longer served here.
+  It moved to Codeberg Pages on 2026-11-12 with the sites, published from `mta-sts/` in
+  `codeberg.org/readefries/web`, so the policy stays fetchable when home is down.
 - **Certs**: Caddy automatic HTTPS (Let's Encrypt HTTP-01 / TLS-ALPN). Requires the
   router to forward WAN 80/443 to `carp_vip` — which is also the public cutover.
 
@@ -92,8 +85,8 @@ public HTTPS: `xs4some.nl` + `www.` and `readefries.nl` / `www.` / `de.` → web
 (en/fy by Host; moved to Codeberg Pages 2026-11-12), `vaultwarden.xs4some.nl` → Vaultwarden (UI loads),
 `dns.xs4some.nl` root → 404 (admin UI not exposed; only `/dns-query` is routed, and
 that route now works — see below), and `mta-sts.xs4some.nl/.well-known/mta-sts.txt` →
-200 with the STS policy body, served directly by Caddy (no backend jail; everything
-else on that host still 404s).
+200 with the STS policy body (served by Caddy until it moved to Codeberg Pages,
+2026-11-12).
 
 Vaultwarden data cutover is done (login verified), so the k3s side can be retired once
 its remaining routes (static hosts) are re-homed or dropped.

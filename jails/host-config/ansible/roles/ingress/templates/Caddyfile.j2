@@ -164,26 +164,9 @@ byld.readefries.nl, photos.xs4some.nl {
 	}
 }
 
-# MTA-STS policy — a single static file, served directly by Caddy rather than routed
-# to any backend jail: there's no dynamic content and no jail owns this hostname, so a
-# backend round-trip would just be overhead. "testing" mode per
-# https://datatracker.ietf.org/doc/html/rfc8461 — sending servers report failures
-# without enforcing yet; bump to "enforce" once that's been observed clean for a
-# while. Only /.well-known/mta-sts.txt is served; everything else 404s.
-mta-sts.xs4some.nl, mta-sts.readefries.nl {
-	handle /.well-known/mta-sts.txt {
-		header Content-Type "text/plain; charset=utf-8"
-		respond <<MTASTSPOLICY
-version: STSv1
-mode: enforce
-mx: mx.soverin.net
-max_age: 604800
-MTASTSPOLICY 200
-	}
-	handle {
-		respond "Not Found" 404
-	}
-}
+# MTA-STS policy hosts (mta-sts.xs4some.nl, mta-sts.readefries.nl) are not served here
+# anymore either: they moved to Codeberg Pages (2026-11-12) with the sites, published from
+# mta-sts/ in codeberg.org/readefries/web, so the policy stays up when home is down.
 
 # UniFi Network Application UI. LAN-only: it's the admin plane for the Wi-Fi. Unlike
 # every other backend here it only speaks HTTPS (self-signed, on 8443), hence the
