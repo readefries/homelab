@@ -1,4 +1,15 @@
 TODO:
+- mnemonic's NIC (rge0, Realtek 2.5G) stops passing traffic after EVERY router reboot:
+  link up on both ends, but no ARP answers until the interface is bounced. Seen
+  2026-11-12 three times (device-mode reboot, the 7.25.1 upgrade, the firmware reboot),
+  with both the old and the new if_rge.ko. net-recover fixes it, but only after 180s
+  (bounce) or 600s (reboot). Two fixes worth doing:
+    1. a devd rule on rge0 LINK_UP that bounces the interface (or runs net-recover)
+       once the gateway doesn't answer within ~10s: recovery in seconds, not minutes.
+    2. net-recover merges two outages when the second starts before its next
+       once-a-minute run: it had already bounced, so it skipped straight to the
+       600s reboot (19:21 on 2026-11-12). Clear the outage state as soon as the
+       gateway answers, or bounce again when the link went down/up in between.
 - after a few quiet days (cut over 2026-11-12): DNS + MQTT cleanup on mnemonic and in
   the repo. AdGuard and Mosquitto now run as containers on the RB5009; the `dns` and
   `mqtt` jails are stopped with `boot off`, kept only for rollback. Checklist:
