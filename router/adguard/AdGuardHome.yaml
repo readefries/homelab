@@ -1,0 +1,280 @@
+# AdGuard Home config for the `adguard` container on the RB5009 (router/README.md,
+# "Containers"). Successor to jails/dns/files/AdGuardHome.yaml — that file was the
+# source for this one; once the dns jail is retired, THIS is the only copy.
+#
+# Still a COMPLETE schema-v34 config: AdGuard does not merge a partial file with its
+# defaults (it refuses to parse or starts the setup wizard). Image is pinned to the
+# same version the jail ran (adguard/adguardhome:v0.107.79), so the schema matches.
+# When bumping the image, let AdGuard migrate the file on the router, then copy the
+# migrated version back here.
+#
+# AdGuard rewrites this file on every start (drops comments, normalises quoting). The
+# copy on the router (usb1/adguard/conf/AdGuardHome.yaml) will therefore differ from
+# this one byte-wise — compare semantically (parse both as YAML), not with diff.
+#
+# Differences from the jail version, and why:
+#   - dns.upstream_dns: Quad9 over DoH + DoT instead of the jail's local Unbound. The
+#     container has no Unbound next to it; Quad9 is already the resolver everywhere
+#     else here (bastille-install's upstream_resolvers, the router's own /ip dns).
+#     bootstrap_dns stays Quad9's plain addresses, needed to resolve dns.quad9.net.
+#   - dns.trusted_proxies: + 172.16.3.11 (ingress). DoH still enters through Caddy on
+#     mnemonic and is proxied here as plain HTTP to :3000; trusting that address lets
+#     AdGuard log the real client instead of Caddy.
+#   - tls.enabled: false. In the jail, DoT (853, also forwarded from the WAN) used
+#     Caddy's dns.xs4some.nl cert via a nullfs mount. The router has no such cert. Until
+#     that's decided, plain DNS + DoH-via-Caddy work and DoT does not.
+#   - paths: the image's /opt/adguardhome/{conf,work} instead of FreeBSD's
+#     /usr/local/etc/adguardhome and /var/db/adguardhome.
+#
+# Kept exactly as in the jail: bind_hosts ["::"] (dual-stack socket), port 53,
+# allowed_clients (LAN /22, WireGuard 172.16.30.0/24, the IPv6 /48 — anything else is
+# dropped silently), the blocklist, and the split-horizon rewrites (see the comment
+# above `rewrites:` — never rewrite an apex domain). dns.xs4some.nl still rewrites to
+# 172.16.3.7, which is this container's address after cutover.
+http:
+  pprof:
+    port: 6060
+    enabled: false
+  doh:
+    routes:
+      - GET /dns-query
+      - POST /dns-query
+      - GET /dns-query/{ClientID}
+      - POST /dns-query/{ClientID}
+    insecure_enabled: true
+  address: 0.0.0.0:3000
+  session_ttl: 30d
+users: []
+auth_attempts: 5
+block_auth_min: 15
+http_proxy: ""
+language: ""
+theme: auto
+dns:
+  bind_hosts:
+    - "::"
+  port: 53
+  anonymize_client_ip: false
+  ratelimit: 20
+  ratelimit_subnet_len_ipv4: 24
+  ratelimit_subnet_len_ipv6: 56
+  ratelimit_whitelist: []
+  refuse_any: true
+  upstream_dns:
+    - https://dns.quad9.net/dns-query
+    - tls://dns.quad9.net
+  upstream_dns_file: ""
+  bootstrap_dns:
+    - 9.9.9.10
+    - 149.112.112.10
+    - 2620:fe::10
+    - 2620:fe::fe:10
+  fallback_dns: []
+  upstream_mode: load_balance
+  fastest_timeout: 1s
+  allowed_clients:
+    - 172.16.0.0/22
+    - 172.16.30.0/24 # WireGuard clients (router/rb5009-wireguard.rsc); the IPv6 side is inside the /48
+    - 2a02:a457:f2c0::/48
+  disallowed_clients: []
+  blocked_hosts:
+    - version.bind
+    - id.server
+    - hostname.bind
+  trusted_proxies:
+    - 127.0.0.0/8
+    - ::1/128
+    - 172.16.3.11/32 # ingress (Caddy) proxies DoH /dns-query here as plain HTTP
+  cache_enabled: true
+  cache_size: 4194304
+  cache_ttl_min: 0
+  cache_ttl_max: 0
+  cache_optimistic: false
+  cache_optimistic_answer_ttl: 30s
+  cache_optimistic_max_age: 12h
+  bogus_nxdomain: []
+  aaaa_disabled: false
+  enable_dnssec: true
+  edns_client_subnet:
+    custom_ip: ""
+    enabled: false
+    use_custom: false
+  max_goroutines: 300
+  handle_ddr: true
+  ipset: []
+  ipset_file: ""
+  bootstrap_prefer_ipv6: false
+  upstream_timeout: 10s
+  private_networks: []
+  use_private_ptr_resolvers: true
+  local_ptr_upstreams: []
+  use_dns64: false
+  dns64_prefixes: []
+  serve_http3: false
+  use_http3_upstreams: false
+  serve_plain_dns: true
+  hostsfile_enabled: true
+  pending_requests:
+    enabled: true
+# TLS here is NOT for terminating public HTTPS (ingress/Caddy does that). It exists so
+# AdGuard can serve DoT on :853 (raw DNS-over-TLS, reached directly via
+# carp_vip:853 -> pf -> this jail via dns-pf-redirect, so AdGuard must terminate the
+# TLS itself). DoH is handled separately below (http.doh.insecure_enabled) since it
+# rides through `ingress`/Caddy as plain HTTP on :3000.
+# The cert is the same dns.xs4some.nl cert Caddy obtained; the dns jail gets it via a
+# read-only nullfs mount of Caddy's cert dir at /mnt/certs (see the dns role). AdGuard
+# must be reloaded when Caddy renews it.
+tls:
+  enabled: false # see header: DoT/HTTPS need a cert, undecided
+  server_name: dns.xs4some.nl
+  force_https: false
+  port_https: 443
+  port_dns_over_tls: 853
+  port_dns_over_quic: 853
+  port_dnscrypt: 0
+  dnscrypt_config_file: ""
+  certificate_chain: ""
+  private_key: ""
+  certificate_path: /opt/adguardhome/conf/certs/dns.xs4some.nl.crt
+  private_key_path: /opt/adguardhome/conf/certs/dns.xs4some.nl.key
+  strict_sni_check: false
+querylog:
+  dir_path: ""
+  ignored: []
+  interval: 90d
+  size_memory: 1000
+  enabled: true
+  ignored_enabled: false
+  file_enabled: true
+statistics:
+  dir_path: ""
+  ignored: []
+  interval: 1d
+  enabled: true
+  ignored_enabled: false
+filters:
+  - enabled: true
+    url: https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling-porn/hosts
+    name: StevenBlack (fakenews-gambling-porn)
+    id: 1
+whitelist_filters: []
+user_rules: []
+dhcp:
+  enabled: false
+  interface_name: ""
+  local_domain_name: lan
+  dhcpv4:
+    gateway_ip: ""
+    subnet_mask: ""
+    range_start: ""
+    range_end: ""
+    lease_duration: 86400
+    icmp_timeout_msec: 1000
+    options: []
+  dhcpv6:
+    range_start: ""
+    lease_duration: 86400
+    ra_slaac_only: false
+    ra_allow_slaac: false
+filtering:
+  blocking_ipv4: ""
+  blocking_ipv6: ""
+  blocked_services:
+    schedule:
+      time_zone: Local
+    ids: []
+  protection_disabled_until: null
+  safe_search:
+    enabled: false
+    bing: true
+    duckduckgo: true
+    ecosia: true
+    google: true
+    pixabay: true
+    yandex: true
+    youtube: true
+  blocking_mode: default
+  parental_block_host: family-block.dns.adguard.com
+  safebrowsing_block_host: standard-block.dns.adguard.com
+  # Split-horizon answers for the ingress hostnames that are LAN-ONLY.
+  #
+  # Scope rule, and the whole list follows from it: rewrite a name here if and only if its
+  # route in the ingress Caddyfile carries an `@lan remote_ip` guard. Those are the only
+  # ones that break without an internal answer — a WireGuard client resolving them
+  # publicly leaves the tunnel, re-enters over the WAN, and arrives with a public source address
+  # that the guard then 403s. You would have working DNS and a forbidden page.
+  #
+  # Everything else the ingress fronts (the apex sites, www/de, vaultwarden, caldav, the
+  # dns DoH route) is PUBLIC, so a WireGuard client reaches it over the public address
+  # perfectly well and needs nothing here. Rewriting those would only avoid a hairpin,
+  # which already works, in exchange for more config and more ways to be wrong.
+  #
+  # NEVER rewrite an apex domain. An AdGuard rewrite answers its domain for EVERY record
+  # type, returning NODATA for anything it cannot synthesise — so a rewrite on
+  # `xs4some.nl` or `readefries.nl` silently kills their MX, TXT/SPF, DKIM and DMARC for
+  # every LAN client. Verified on this hardware: with the apex rewritten, `dig xs4some.nl
+  # MX` returned empty, against `10 mx.soverin.net.` from an untouched resolver. The
+  # subdomains below are safe precisely because their MX/TXT live at the apex, not on them.
+  #
+  # Add a line here only when a new LAN-only route is added to the ingress Caddyfile.
+  rewrites:
+    - domain: byld.readefries.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: photos.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: syncthing.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: zigbee.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: unifi.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+    - domain: dns.xs4some.nl
+      answer: 172.16.3.7
+      enabled: true
+    - domain: caldav.xs4some.nl
+      answer: 172.16.3.5
+      enabled: true
+
+  safe_fs_patterns:
+    - /opt/adguardhome/work/userfilters/*
+  # Not from the wizard: AdGuard 0.107.x adds this key itself on start. Kept here so the
+  # repo copy and the live file stay equal (semantically) and redeploys don't flap.
+  max_http_size: 256MB
+  safebrowsing_cache_size: 1048576
+  safesearch_cache_size: 1048576
+  parental_cache_size: 1048576
+  cache_time: 30
+  filters_update_interval: 24
+  blocked_response_ttl: 10
+  filtering_enabled: true
+  rewrites_enabled: true
+  parental_enabled: false
+  safebrowsing_enabled: false
+  protection_enabled: true
+clients:
+  runtime_sources:
+    whois: true
+    arp: true
+    rdns: true
+    dhcp: true
+    hosts: true
+  persistent: []
+log:
+  enabled: true
+  file: ""
+  max_backups: 0
+  max_size: 100
+  max_age: 3
+  compress: false
+  local_time: false
+  verbose: false
+os:
+  group: ""
+  user: ""
+  rlimit_nofile: 0
+schema_version: 34

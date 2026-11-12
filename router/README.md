@@ -12,8 +12,10 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 | [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
+| [`rb5009-netwatch.rsc`](rb5009-netwatch.rsc) | Any time. Router-side ntfy alerts when mnemonic, its DNS or its ingress stops answering — the one alert path that doesn't run on mnemonic. Fill in `<NTFY_TOPIC>` first. |
+| [`rb5009-containers.rsc`](rb5009-containers.rsc), [`-cutover`](rb5009-containers-cutover.rsc), [`-rollback`](rb5009-containers-rollback.rsc) | AdGuard Home + Mosquitto as containers on the router, replacing the dns and mqtt jails — see "Containers" below. |
 
-Written against RouterOS **7.24.4**. Both files are **run-once** (`add` lines aren't
+Written against RouterOS **7.24.4** (the router runs **7.25** since 2026-11). Both files are **run-once** (`add` lines aren't
 idempotent). To re-apply after changes, edit the live config, or reset and re-import
 both.
 
@@ -216,6 +218,99 @@ loads (LAN-only, so this proves both DNS and the `@lan` matcher), and
 of the script). Its client private key was printed to a terminal session on
 2026-11-11 (`/ip cloud print` shows it), so `revoked-and-disabled` rather than just
 `disabled`.
+
+## Containers
+
+AdGuard Home and Mosquitto move from the `dns` and `mqtt` jails on mnemonic into
+containers on the router. DNS and MQTT then keep working when mnemonic is down, and
+it's the first step towards not needing mnemonic at all.
+
+- **Storage**: a 2.5" WD USB disk on `usb1` (ext4) holds everything: images, layers,
+  config, AdGuard's query log and stats, Mosquitto's persistence. The router's internal
+  flash keeps only RouterOS (it's 1 GB of NAND that also holds the OS; constant
+  container writes would wear it out). If the disk drops out at random, it's
+  underpowered on the one USB port: use a Y-cable or a powered hub.
+- **Addresses**: each container has a veth that is a plain port of the LAN bridge, so it
+  is just another LAN host. After cutover they hold the jails' addresses
+  (`172.16.3.7` / `::7` for AdGuard, `172.16.3.15` / `::15` for Mosquitto), which is
+  what DHCP, RA, WireGuard clients and every MQTT client already use. No client
+  changes.
+- **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (derived from the
+  jail's; its header lists the differences) and
+  [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
+- **Images** are pinned to the versions the jails ran: `adguard/adguardhome:v0.107.79`,
+  `eclipse-mosquitto:2.1.2-alpine`.
+
+### Open decision: DoT
+
+The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`
+cert. The router has no cert, so `tls.enabled` is **off** in the new config. Plain DNS
+and DoH (Caddy proxies `/dns-query` to `.7:3000`, unchanged) keep working. DoT stops.
+Options: drop DoT (WireGuard covers being away from home), or copy Caddy's cert to
+`usb1/adguard/conf/certs/` on renewal. The WAN 853 NAT rule (to `.5`) and the
+`::5:853` forward rule stay until that's decided.
+
+### Runbook (needs someone at home for steps 1–2)
+
+1. **Device-mode** (the `container` package is installed already):
+   `/system device-mode update container=yes`, then press the button on the router (or
+   cold power cycle) within the time it shows. Check: `/system device-mode print` shows
+   `container: yes`.
+2. **Disk**: plug in the WD drive. `/disk print` must show it as `usb1` with its size.
+   Wipes it: `/disk format usb1 file-system=ext4 label=containers`. Then create the
+   config dirs:
+   ```
+   /file add name=usb1/adguard/conf type=directory
+   /file add name=usb1/adguard/work type=directory
+   /file add name=usb1/mosquitto/config type=directory
+   /file add name=usb1/mosquitto/data type=directory
+   ```
+3. **Upload** the config and scripts (from the repo root; `router` goes via mnemonic):
+   ```
+   scp router/adguard/AdGuardHome.yaml router:usb1/adguard/conf/AdGuardHome.yaml
+   scp router/mosquitto/mosquitto.conf router:usb1/mosquitto/config/mosquitto.conf
+   scp router/rb5009-containers*.rsc router:
+   ```
+4. **Staging deploy**: `/import file=rb5009-containers.rsc verbose=yes`. Wait until
+   `/container print` shows both `stopped` (pulled and extracted), then
+   `/container start adguard,mosquitto`. Logs: `/log print where topics~"container"`.
+5. **Test on the staging addresses** while the jails still serve everyone:
+   - `dig @172.16.3.40 codeberg.org` and `dig @2a02:a457:f2c0::40 codeberg.org` answer.
+   - A blocklisted name returns `0.0.0.0`, and a rewrite works:
+     `dig @172.16.3.40 grafana.xs4some.nl` gives `172.16.3.5`.
+   - From WireGuard, `dig @172.16.3.40 codeberg.org` answers (proves `allowed_clients`).
+   - `mosquitto_sub -h 172.16.3.41 -t '#' -C 1` connects (from the `mqtt` jail:
+     `sudo jexec mqtt mosquitto_sub ...`).
+   - `/container print` memory; `/system resource print` free memory and CPU.
+6. **Cutover** (a few seconds without DNS and MQTT). On mnemonic:
+   ```
+   sudo bastille stop dns && sudo bastille config dns set boot off
+   sudo bastille stop mqtt && sudo bastille config mqtt set boot off
+   ```
+   `boot off` matters: otherwise a mnemonic reboot brings the jails back and two hosts
+   claim `.7` / `.15`. Then on the router:
+   `/import file=rb5009-containers-cutover.rsc verbose=yes`.
+7. **Verify**: `dig @172.16.3.7` and `@2a02:a457:f2c0::7` from LAN and WireGuard,
+   `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` (DoH via Caddy), MQTT
+   clients reconnected: zigbee2mqtt's frontend shows the bridge online, Grafana's
+   energy dashboard gets fresh P1 data, and the doorbell publishes on a press.
+   `check-jails` sends one urgent alert for the stopped jails; expected until the repo
+   cleanup below.
+8. **Rollback**, if needed: `/import file=rb5009-containers-rollback.rsc verbose=yes`
+   on the router, then on mnemonic `bastille config dns set boot on`,
+   `bastille start dns` (and the same for `mqtt`).
+
+### After a few quiet days: repo cleanup
+
+- Remove the `dns`, `dns-pf-redirect` and `mqtt` roles/plays, `jails/dns/`,
+  `jails/mqtt/`, their template-sync entries in `bastille-install`, `dns_jail_ip*` /
+  `mqtt_jail_ip` (keep the values where other roles use them: Caddy's DoH upstream and
+  every MQTT client still point at `.7` / `.15`), and the Caddy cert nullfs mount.
+- `check-zigbee2mqtt.sh` runs `mosquitto_sub` inside the `mqtt` jail; move it to the
+  `zigbee2mqtt` jail or install the client on the host.
+- On mnemonic: `bastille destroy dns`, `bastille destroy mqtt`, and drop the pf rdr
+  for `.5:53`.
+- `rb5009-dns-redirect.rsc`: comments say "dns jail"; the target address (`.7`) stays.
 
 ## Open items
 
