@@ -124,6 +124,14 @@
     inventory_hostname in groups.get('immich_hosts', []) and
     inventory_hostname != immich_active_host
 
+# For mosquitto_sub only; the package's broker (mosquitto_enable) is never enabled
+# on the host.
+- name: Install the MQTT client for the zigbee2mqtt check
+  community.general.pkgng:
+    name: mosquitto
+    state: present
+  when: inventory_hostname in groups['zigbee2mqtt_hosts']
+
 - name: Deploy zigbee2mqtt bridge check
   ansible.builtin.template:
     src: check-zigbee2mqtt.sh.j2
@@ -131,9 +139,7 @@
     owner: root
     group: wheel
     mode: "0755"
-  when: >-
-    inventory_hostname in groups['mqtt_hosts'] and
-    inventory_hostname in groups['zigbee2mqtt_hosts']
+  when: inventory_hostname in groups['zigbee2mqtt_hosts']
 
 # Staggered so a burst of unrelated problems doesn't arrive as one big wall of
 # notifications. check-backups runs once daily at 08:00 (well after the 03:00
@@ -151,7 +157,7 @@
       {% if inventory_hostname in groups['backup_hosts'] %}
       0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1
       {% endif %}
-      {% if inventory_hostname in groups['mqtt_hosts'] and inventory_hostname in groups['zigbee2mqtt_hosts'] %}
+      {% if inventory_hostname in groups['zigbee2mqtt_hosts'] %}
       */30 * * * * root /usr/local/sbin/check-zigbee2mqtt.sh >> /var/log/alerting.log 2>&1
       {% endif %}
 

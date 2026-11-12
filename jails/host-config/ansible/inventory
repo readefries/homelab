@@ -14,8 +14,11 @@ mnemonic carp_advskew=0
 [ingress_hosts]
 mnemonic
 
+# Empty since 2026-11-12: AdGuard runs as a container on the RB5009 (router/README.md,
+# "Containers"). The `dns` jail is stopped with boot off and kept only for rollback.
+# Don't put mnemonic back without stopping the router container first: both would
+# claim 172.16.3.7. Being in this group also made check-jails expect the jail.
 [dns_hosts]
-mnemonic
 
 # Vaultwarden is stateful and pinned to a single host (no active/passive — it holds the
 # real vault). Stays on mnemonic permanently now that asgard is retired.
@@ -40,8 +43,11 @@ mnemonic
 [backup_hosts]
 mnemonic
 
+# Empty since 2026-11-12: Mosquitto runs as a container on the RB5009 (router/README.md,
+# "Containers"). The `mqtt` jail is stopped with boot off and kept only for rollback.
+# Don't put mnemonic back without stopping the router container first: both would
+# claim 172.16.3.15. Being in this group also made check-jails expect the jail.
 [mqtt_hosts]
-mnemonic
 
 # zigbee2mqtt is pinned to whichever host the ConBee II USB dongle is
 # physically plugged into (see the zigbee2mqtt role/README) — no

@@ -2,8 +2,7 @@ TODO:
 - after a few quiet days (cut over 2026-11-12): DNS + MQTT cleanup on mnemonic and in
   the repo. AdGuard and Mosquitto now run as containers on the RB5009; the `dns` and
   `mqtt` jails are stopped with `boot off`, kept only for rollback. Checklist:
-  router/README.md, "After a few quiet days: repo cleanup". check-jails.sh alerts on
-  the two stopped jails until then.
+  router/README.md, "After a few quiet days: repo cleanup".
 - the ESP32 doorbell is dead (hardware; no DHCP lease, no MQTT data in 30 days, won't
   come back up — 2026-11-12). doorbell.yaml(.j2) stays for a repair or replacement;
   its broker is 172.16.3.15, which is still right. Drop the config if it's retired.

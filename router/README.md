@@ -310,8 +310,9 @@ as the jail did.
   `jails/mqtt/`, their template-sync entries in `bastille-install`, `dns_jail_ip*` /
   `mqtt_jail_ip` (keep the values where other roles use them: Caddy's DoH upstream and
   every MQTT client still point at `.7` / `.15`), and the Caddy cert nullfs mount.
-- `check-zigbee2mqtt.sh` runs `mosquitto_sub` inside the `mqtt` jail; move it to the
-  `zigbee2mqtt` jail or install the client on the host.
+- Done on cutover day: mnemonic is out of `dns_hosts` / `mqtt_hosts` (so check-jails
+  no longer expects the jails and a full `site.yaml` run can't start them again), and
+  `check-zigbee2mqtt.sh` uses `mosquitto_sub` on the host instead of the `mqtt` jail.
 - On mnemonic: `bastille destroy dns`, `bastille destroy mqtt`, and drop the pf rdr
   for `.5:53` / `.5:853` (the `dns-pf-redirect` role; it points at the container now
   and nothing uses it — DHCP and RA hand out `.7` / `::7`).
