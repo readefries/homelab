@@ -251,6 +251,9 @@ filtering:
 
   safe_fs_patterns:
     - /var/db/adguardhome/userfilters/*
+  # Not from the wizard: AdGuard 0.107.x adds this key itself on start. Kept here so the
+  # repo copy and the live file stay equal (semantically) and redeploys don't flap.
+  max_http_size: 256MB
   safebrowsing_cache_size: 1048576
   safesearch_cache_size: 1048576
   parental_cache_size: 1048576
