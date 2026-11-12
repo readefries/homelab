@@ -4,9 +4,9 @@ TODO:
   `mqtt` jails are stopped with `boot off`, kept only for rollback. Checklist:
   router/README.md, "After a few quiet days: repo cleanup". check-jails.sh alerts on
   the two stopped jails until then.
-- the ESP32 doorbell wasn't online at cutover (no DHCP lease, no MQTT data in 30
-  days). Its broker is 172.16.3.15, so it needs no change; check it publishes to the
-  new broker once it's back.
+- the ESP32 doorbell is dead (hardware; no DHCP lease, no MQTT data in 30 days, won't
+  come back up — 2026-11-12). doorbell.yaml(.j2) stays for a repair or replacement;
+  its broker is 172.16.3.15, which is still right. Drop the config if it's retired.
 - planned reboot of mnemonic (needs someone at home): the 2026-11-12 host upgrade
   installed realtek-rge-kmod built for 15.1 (the old one was a 15.0 build); the new
   if_rge.ko only loads on the next boot. Fallbacks if the NIC doesn't come up: boot

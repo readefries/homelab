@@ -3,7 +3,8 @@
 # mnemonic, so a dead mnemonic — power, kernel panic, a NIC driver that didn't come
 # back after a reboot — is exactly the case nothing else reports.
 #
-# Run once (add lines aren't idempotent; remove the old entries first to re-run):
+# Run once (add lines aren't idempotent; to re-run, first:
+#   /tool netwatch remove [find name~"^(mnemonic-host|dns|mnemonic-ingress)\$"] ):
 #   1. Replace <NTFY_TOPIC> below with the topic from the vault (ntfy_topic in
 #      jails/host-config/ansible/group_vars/all/vault.yaml — same topic the jail
 #      alerts use). Don't commit the filled-in copy.
@@ -27,10 +28,13 @@
 #
 # Header fields are comma-separated in /tool fetch, so keep commas out of titles.
 
+# One { } block on purpose: /import runs each top-level command in its own scope, so a
+# bare `:local topic` on its own line is gone by the time the `add` lines run, and the
+# alerts silently post to https://ntfy.sh/ (400 Bad Request). Found the hard way.
+{
 :local topic "<NTFY_TOPIC>"
 
-/tool netwatch
-add name=mnemonic-host type=icmp host=172.16.0.8 interval=30s startup-delay=5m \
+/tool netwatch add name=mnemonic-host type=icmp host=172.16.0.8 interval=30s startup-delay=5m \
     comment="mnemonic host reachable" \
     down-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: mnemonic DOWN (router netwatch),Priority: urgent,Tags: rotating_light\" \
@@ -39,8 +43,8 @@ add name=mnemonic-host type=icmp host=172.16.0.8 interval=30s startup-delay=5m \
         http-header-field=\"Title: mnemonic back up,Priority: default,Tags: white_check_mark\" \
         http-data=\"mnemonic (172.16.0.8) answers ping again.\" } on-error={ :log warning \"netwatch: ntfy send failed (mnemonic-host up)\" }")
 
-add name=dns type=tcp-conn host=172.16.3.7 port=53 interval=1m startup-delay=5m \
-    comment="DNS (dns jail, later the adguard container)" \
+/tool netwatch add name=dns type=tcp-conn host=172.16.3.7 port=53 interval=1m startup-delay=5m \
+    comment="DNS (adguard container on this router)" \
     down-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: DNS DOWN (router netwatch),Priority: high,Tags: warning\" \
         http-data=\"172.16.3.7:53 not accepting connections - AdGuard down.\" } on-error={ :log warning \"netwatch: ntfy send failed (dns down)\" }") \
@@ -48,7 +52,7 @@ add name=dns type=tcp-conn host=172.16.3.7 port=53 interval=1m startup-delay=5m 
         http-header-field=\"Title: DNS back up,Priority: default,Tags: white_check_mark\" \
         http-data=\"172.16.3.7:53 accepting connections again.\" } on-error={ :log warning \"netwatch: ntfy send failed (dns up)\" }")
 
-add name=mnemonic-ingress type=tcp-conn host=172.16.3.5 port=443 interval=1m startup-delay=5m \
+/tool netwatch add name=mnemonic-ingress type=tcp-conn host=172.16.3.5 port=443 interval=1m startup-delay=5m \
     comment="ingress (Caddy) on the CARP VIP" \
     down-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: ingress DOWN (router netwatch),Priority: high,Tags: warning\" \
@@ -56,3 +60,4 @@ add name=mnemonic-ingress type=tcp-conn host=172.16.3.5 port=443 interval=1m sta
     up-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: ingress back up,Priority: default,Tags: white_check_mark\" \
         http-data=\"172.16.3.5:443 accepting connections again.\" } on-error={ :log warning \"netwatch: ntfy send failed (mnemonic-ingress up)\" }")
+}

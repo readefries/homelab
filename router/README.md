@@ -12,7 +12,7 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 | [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
-| [`rb5009-netwatch.rsc`](rb5009-netwatch.rsc) | Any time. Router-side ntfy alerts when mnemonic, its DNS or its ingress stops answering — the one alert path that doesn't run on mnemonic. Fill in `<NTFY_TOPIC>` first. |
+| [`rb5009-netwatch.rsc`](rb5009-netwatch.rsc) | **Applied 2026-11-12.** Router-side ntfy alerts when mnemonic, DNS (the adguard container) or ingress stops answering — the one alert path that doesn't run on mnemonic. Fill in `<NTFY_TOPIC>` first. |
 | [`rb5009-containers.rsc`](rb5009-containers.rsc), [`-cutover`](rb5009-containers-cutover.rsc), [`-rollback`](rb5009-containers-rollback.rsc) | AdGuard Home + Mosquitto as containers on the router, replacing the dns and mqtt jails — see "Containers" below. |
 
 Written against RouterOS **7.24.4** (the router runs **7.25** since 2026-11). Both files are **run-once** (`add` lines aren't
