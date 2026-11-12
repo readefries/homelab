@@ -75,6 +75,11 @@ add chain=forward action=fasttrack-connection connection-state=established,relat
 add chain=forward action=accept connection-state=established,related,untracked comment="fwd: established/related"
 add chain=forward action=drop connection-state=invalid comment="fwd: drop invalid"
 add chain=forward action=accept protocol=icmp comment="fwd: all ICMP"
+# Explicit, ahead of the dstnat accept: UPnP is on, so any LAN device could map 53 from
+# the WAN itself, and the rule below would accept it. KPN's abuse desk has flagged an
+# open resolver here before. Same pair as the IPv6 forward chain.
+add chain=forward action=drop in-interface-list=WAN protocol=udp dst-port=53 comment="fwd: NEVER serve DNS to the internet (KPN abuse)"
+add chain=forward action=drop in-interface-list=WAN protocol=tcp dst-port=53 comment="fwd: NEVER serve DNS to the internet (KPN abuse)"
 add chain=forward action=accept connection-nat-state=dstnat comment="fwd: port forwards (see NAT)"
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"
 add chain=forward action=drop comment="fwd: drop everything else"
