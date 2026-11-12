@@ -10,7 +10,10 @@
 # Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
 # fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
-PKG syncthing node20 npm-node20
+# node24 for @filen/cli below (node20 went EOL 2026-04 and left the pkg repo; its last
+# build was stuck on libsimdjson.so.34). npm installs filen-cli globally, so a Node
+# major bump only needs a fresh `npm install -g` — which this template does every run.
+PKG syncthing node24 npm-node24
 SYSRC syncthing_enable=YES
 # Data lives outside Syncthing's own config dir (/usr/local/etc/syncthing, which holds
 # the cert/key/index/database) so it stays separate from Syncthing's internal state.

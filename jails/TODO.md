@@ -23,12 +23,13 @@ TODO:
   if_rge.ko only loads on the next boot. Fallbacks if the NIC doesn't come up: boot
   environment `pre-pkg-20261112` (bectl / loader menu) or the old module at
   /boot/modules/if_rge.ko.pre-20261112.
-- simdjson is `pkg lock`ed (5.0.5) in syncthing and zigbee2mqtt, so the nightly upgrade
-  skips it there. Reason: the latest-branch simdjson 5.1.1 ships libsimdjson.so.36 while
-  the installed node20-20.20.2_3 links libsimdjson.so.34 — unlocking would break node
-  (zigbee2mqtt itself, filen-cli in syncthing). Unlock (`pkg unlock simdjson` in both
-  jails, then upgrade) once the repo's node20 is rebuilt against .so.36:
-  `pkg rquery '%n-%v' node20` showing a newer revision than 20.20.2_3 is the signal.
+- zigbee2mqtt is stuck on node20: node20 went EOL 2026-04 and left the pkg repo, and so
+  did the comms/zigbee2mqtt package (installed: 2.0.0). simdjson stays `pkg lock`ed
+  (5.0.5) in that jail only, because the last node20 build links libsimdjson.so.34 and
+  the repo's simdjson 5.1.1 ships .so.36. Way out: z2m from source on node24 in the jail
+  (pnpm + a native serialport build, needs python/gmake), or as a container on the
+  RB5009 (needs the ConBee on the router via a USB hub, and USB serial passthrough).
+  syncthing was moved to node24 on 2026-11-12 and its simdjson lock removed.
 - immich exposure: settled as LAN-only for now, NOT public (see jails/immich/README.md).
   Note podman on FreeBSD is rootful-only either way — the thing that was rejected is
   `--privileged`, which is only needed for GPU transcoding. If immich ends up genuinely
