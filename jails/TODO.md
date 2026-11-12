@@ -1,4 +1,9 @@
 TODO:
+- planned reboot of mnemonic (needs someone at home): the 2026-11-12 host upgrade
+  installed realtek-rge-kmod built for 15.1 (the old one was a 15.0 build); the new
+  if_rge.ko only loads on the next boot. Fallbacks if the NIC doesn't come up: boot
+  environment `pre-pkg-20261112` (bectl / loader menu) or the old module at
+  /boot/modules/if_rge.ko.pre-20261112.
 - simdjson is `pkg lock`ed (5.0.5) in syncthing and zigbee2mqtt, so the nightly upgrade
   skips it there. Reason: the latest-branch simdjson 5.1.1 ships libsimdjson.so.36 while
   the installed node20-20.20.2_3 links libsimdjson.so.34 — unlocking would break node
