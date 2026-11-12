@@ -102,7 +102,7 @@ dns.xs4some.nl {
 	}
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
-		reverse_proxy {{ dns_jail_ip }}:80
+		reverse_proxy {{ dns_jail_ip }}:3000
 	}
 	handle {
 		respond "Not Found" 403

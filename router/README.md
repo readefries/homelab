@@ -51,7 +51,6 @@ a second host comes back.
 |---|---|
 | 80/tcp, 443/tcp, 443/udp (HTTP/3) | `172.16.3.11` ingress |
 | 22/tcp | `172.16.0.8` mnemonic |
-| 853/tcp (DoT) | `172.16.3.5` → pf → dns jail |
 
 Plus **UPnP** (IPv4 only), for gaming consoles and Syncthing: LAN devices open their own
 forwards, and the forward chain accepts them through the same
@@ -63,7 +62,6 @@ forwards, and the forward chain accepts them through the same
 | Port | To |
 |---|---|
 | 80/tcp, 443/tcp, 443/udp | `::11` ingress — every public AAAA points here |
-| 853/tcp | `::5` → pf → dns jail (see open items) |
 | 22/tcp | mnemonic's SLAAC address `2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` |
 | ICMPv6 | everything |
 | 53/udp + 53/tcp | **explicitly dropped** ahead of every allow rule |
@@ -241,14 +239,18 @@ it's the first step towards not needing mnemonic at all.
 - **Images** are pinned to the versions the jails ran: `adguard/adguardhome:v0.107.79`,
   `eclipse-mosquitto:2.1.2-alpine`.
 
-### Open decision: DoT
+**Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the `dns` and `mqtt`
+jails are stopped with `boot off` (kept for rollback until the cleanup below).
+
+### DoT: dropped (2026-11-12)
 
 The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`
-cert. The router has no cert, so `tls.enabled` is **off** in the new config. Plain DNS
-and DoH (Caddy proxies `/dns-query` to `.7:3000`, unchanged) keep working. DoT stops.
-Options: drop DoT (WireGuard covers being away from home), or copy Caddy's cert to
-`usb1/adguard/conf/certs/` on renewal. The WAN 853 NAT rule (to `.5`) and the
-`::5:853` forward rule stay until that's decided.
+cert. The container has no cert and `tls.enabled` is off, so DoT is gone; WireGuard
+covers being away from home. The WAN 853 NAT rule and the `::5:853` forward rule were
+removed. Plain DNS and DoH keep working: Caddy proxies `/dns-query` (and, LAN-only, the
+admin UI) to `.7:3000`, and `dns.xs4some.nl` rewrites to Caddy (`.5`) on the LAN like
+every other name, because the container serves plain HTTP only, not HTTPS on `.7:443`
+as the jail did.
 
 ### Runbook (needs someone at home for steps 1–2)
 
@@ -311,16 +313,12 @@ Options: drop DoT (WireGuard covers being away from home), or copy Caddy's cert 
 - `check-zigbee2mqtt.sh` runs `mosquitto_sub` inside the `mqtt` jail; move it to the
   `zigbee2mqtt` jail or install the client on the host.
 - On mnemonic: `bastille destroy dns`, `bastille destroy mqtt`, and drop the pf rdr
-  for `.5:53`.
+  for `.5:53` / `.5:853` (the `dns-pf-redirect` role; it points at the container now
+  and nothing uses it — DHCP and RA hand out `.7` / `::7`).
 - `rb5009-dns-redirect.rsc`: comments say "dns jail"; the target address (`.7`) stays.
 
 ## Open items
 
-- **DoT over IPv6 doesn't work yet.** `dns.xs4some.nl` CNAMEs to `mnemonic` → AAAA
-  `::11` (ingress), but DoT is served via `::5`, and nothing on `::11` listens on 853.
-  The firewall already allows `::5:853`. Fixing it is either a separate
-  `dns.xs4some.nl` AAAA → `::5`, which would break DoH on that name (DoH is served by
-  ingress), or a pf rdr of `::11:853` on mnemonic.
 - `/system package update` is on the **testing** channel. Consider `stable` now that
   this box is the router.
 - The bridge's `vlan-filtering=yes` is no longer unused once the guest VLAN rsc is

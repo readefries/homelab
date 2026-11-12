@@ -92,7 +92,6 @@ add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/2
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=443 to-addresses=172.16.3.11 comment="https -> ingress"
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=udp dst-port=443 to-addresses=172.16.3.11 comment="http/3 -> ingress"
 add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> mnemonic"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=853 to-addresses=172.16.3.5 comment="DoT -> dns (via CARP VIP pf rdr)"
 
 # UPnP IGD, for gaming consoles and Syncthing (its jail, 172.16.3.13, maps 22000 itself).
 # Any LAN device can open IPv4 ports with this; the dynamic dstnat rules it creates are
@@ -135,7 +134,6 @@ add chain=forward action=drop in-interface-list=WAN protocol=tcp dst-port=53 com
 # Every public name's AAAA is the ingress jail itself (::11), so it's allowed directly.
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=tcp dst-port=80,443 comment="fwd: http/https -> ingress"
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=udp dst-port=443 comment="fwd: http/3 -> ingress"
-add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::5 protocol=tcp dst-port=853 comment="fwd: DoT -> dns (via CARP VIP pf rdr)"
 # mnemonic's SLAAC (EUI-64, stable) address — the IPv6 twin of the IPv4 ssh forward.
 add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0:0:8647:9ff:fe4c:2e25 protocol=tcp dst-port=22 comment="fwd: ssh -> mnemonic"
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"

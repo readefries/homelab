@@ -29,8 +29,9 @@
 # Kept exactly as in the jail: bind_hosts ["::"] (dual-stack socket), port 53,
 # allowed_clients (LAN /22, WireGuard 172.16.30.0/24, the IPv6 /48 — anything else is
 # dropped silently), the blocklist, and the split-horizon rewrites (see the comment
-# above `rewrites:` — never rewrite an apex domain). dns.xs4some.nl still rewrites to
-# 172.16.3.7, which is this container's address after cutover.
+# above `rewrites:` — never rewrite an apex domain). dns.xs4some.nl rewrites to
+# Caddy (172.16.3.5) like every other LAN name: the jail served HTTPS itself on .7:443,
+# this container serves plain HTTP on :3000 only, so the UI and DoH go through Caddy.
 http:
   pprof:
     port: 6060
@@ -234,7 +235,7 @@ filtering:
       answer: 172.16.3.5
       enabled: true
     - domain: dns.xs4some.nl
-      answer: 172.16.3.7
+      answer: 172.16.3.5
       enabled: true
     - domain: caldav.xs4some.nl
       answer: 172.16.3.5
