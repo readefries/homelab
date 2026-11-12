@@ -89,7 +89,7 @@ Non-k8s services (Proxmox, router, Home Assistant, switches) are routed via stat
 
 ### Authentication (Forward-Auth)
 
-Retired (2026-07-26) along with Pocket-ID — the k8s OIDC provider and the `kube-system/forward-auth` Traefik middleware were both decommissioned when Pocket-ID's workload was removed. SSO across services needs to be rebuilt as a FreeBSD jail (see `jails/`); no replacement is deployed yet.
+Retired (2026-07-26) along with Pocket-ID — the k8s OIDC provider and the `kube-system/forward-auth` Traefik middleware were both decommissioned when Pocket-ID's workload was removed. Pocket-ID was later rebuilt as the `pocket_id` FreeBSD jail (`auth.xs4some.nl`, see `jails/pocket-id/`), but only as an OIDC provider — its sole client is Grafana in the `metrics` jail. There is no forward-auth equivalent in front of the jail-side services, and Vaultwarden/Immich are deliberately not wired to it.
 
 ### Backups
 
@@ -101,7 +101,7 @@ Retired from k8s (2026-07-26). Recursive DNS is served by the `dns` FreeBSD jail
 
 ### Monitoring
 
-Retired from k8s (2026-07-26) along with `mqtt`. Prometheus + Alertmanager (`monitoring/`) and the MQTT broker (`mqtt/`) were removed once confirmed unused/superseded. Some form of monitoring and MQTT still need to be recreated on jails — not done yet.
+Retired from k8s (2026-07-26) along with `mqtt`. Prometheus + Alertmanager (`monitoring/`) and the MQTT broker (`mqtt/`) were removed once confirmed unused/superseded. Both have since been recreated as jails: `metrics` (Telegraf → VictoriaMetrics → Grafana at `grafana.xs4some.nl`, LAN-only, alerting via ntfy; see `jails/metrics/`) and `mqtt` (Mosquitto, feeding `zigbee2mqtt`, `p1meter` and `automations`; see `jails/mqtt/`).
 
 ### Ansible Roles
 
@@ -113,7 +113,7 @@ Roles live in `host-config/ansible/roles/`. Each service typically has its own r
 
 ### FreeBSD Jails
 
-`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `dns` (recursive DNS), `caldav` (Radicale CalDAV/CardDAV). `asgard`, a brief second host, was decommissioned 2026-09 (hardware sold) — `mnemonic` is the sole host now. `authdns` (authoritative DNS) was also retired 2026-09; zone authority moved elsewhere (deSEC). The websites (`xs4some.nl`, `readefries.nl`) moved off the `web` jail to Codeberg Pages (2026-11-12), published from `codeberg.org/readefries/web`. Remote access is WireGuard on the RB5009 (`router/`); Tailscale was retired 2026-11-11. See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
+`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `dns` (recursive DNS), `caldav` (Radicale CalDAV/CardDAV), `mqtt`, `zigbee2mqtt`, `p1meter`, `automations`, `metrics`, `unifi`, `pocket_id`, `backup`, `redis` + Immich (podman/ocijail containers), and a FreeBSD Forgejo runner (`codeberg_runner_bsd`). Jails track the `latest` pkg branch and get a snapshotted nightly `pkg upgrade` (`bastille-install` role, `pkg_branch` in group_vars); run Ansible from the `develop` distrobox (not installed on the workstation host). `asgard`, a brief second host, was decommissioned 2026-09 (hardware sold) — `mnemonic` is the sole host now. `authdns` (authoritative DNS) was also retired 2026-09; zone authority moved elsewhere (deSEC). The websites (`xs4some.nl`, `readefries.nl`) moved off the `web` jail to Codeberg Pages (2026-11-12), published from `codeberg.org/readefries/web`. Remote access is WireGuard on the RB5009 (`router/`); Tailscale was retired 2026-11-11. See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
 
 ## Repo Layout
 
