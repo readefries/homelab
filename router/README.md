@@ -257,8 +257,10 @@ Options: drop DoT (WireGuard covers being away from home), or copy Caddy's cert 
    cold power cycle) within the time it shows. Check: `/system device-mode print` shows
    `container: yes`.
 2. **Disk**: plug in the WD drive. `/disk print` must show it as `usb1` with its size.
-   Wipes it: `/disk format usb1 file-system=ext4 label=containers`. Then create the
-   config dirs:
+   Wipes it: `/disk format usb1 file-system=ext4 label=containers`. RouterOS turns on
+   SMB (as `guest`, no password) and media sharing for a new disk; switch both off, or
+   the container data (AdGuard config, querylog) is readable from the whole LAN:
+   `/disk set usb1 smb-sharing=no media-sharing=no`. Then create the config dirs:
    ```
    /file add name=usb1/adguard/conf type=directory
    /file add name=usb1/adguard/work type=directory
