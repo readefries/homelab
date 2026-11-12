@@ -1,6 +1,6 @@
 # MQTT (FreeBSD jail)
 
-Mirror of [`mqtt/`](../../mqtt) (the retired k3s deployment), running as a Bastille
+Successor to the retired k3s `mqtt` deployment, running as a Bastille
 jail at `172.16.3.15`. Broker for IoT devices — the ESP32 doorbell and the
 [`zigbee2mqtt`](../zigbee2mqtt) jail. Stateless enough (no critical retained state)
 that no CARP/active-passive story is needed — single host, deployed on **mnemonic**.

@@ -1,8 +1,8 @@
-# Ingress (FreeBSD jail draft)
+# Ingress (FreeBSD jail)
 
 The single front door: one external IPv4 address, one Caddy instance doing SNI/hostname
-routing and TLS termination for everything, mirroring the job Traefik + cert-manager
-does on the k3s side. Backend jails (`vaultwarden`, `caldav`, `dns`'s AdGuard Home, …) only
+routing and TLS termination for everything — the job Traefik + cert-manager did on the
+retired k3s cluster. Backend jails (`vaultwarden`, `caldav`, `dns`'s AdGuard Home, …) only
 ever speak plain HTTP internally. The public websites are **not** here anymore: they
 moved to Codeberg Pages (2026-11-12, see `codeberg.org/readefries/web`).
 
@@ -88,8 +88,8 @@ that route now works — see below), and `mta-sts.xs4some.nl/.well-known/mta-sts
 200 with the STS policy body (served by Caddy until it moved to Codeberg Pages,
 2026-11-12).
 
-Vaultwarden data cutover is done (login verified), so the k3s side can be retired once
-its remaining routes (static hosts) are re-homed or dropped.
+Vaultwarden data cutover is done (login verified). The k3s side has since been retired
+completely.
 
 ### Still open
 

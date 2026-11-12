@@ -1,5 +1,5 @@
 ---
-# One shared VIP — does the job MetalLB does for free on the k3s side. carp_vip/
+# One shared VIP — the job MetalLB used to do on the (retired) k3s side. carp_vip/
 # carp_vhid is ingress+dns (recursive). Used to be two VIPs (a dedicated second one for
 # authdns, so its AXFR/NOTIFY listener on port 53 never collided with the recursive
 # resolver's port 53 on carp_vip) until authdns's retirement (2026-09) removed it.

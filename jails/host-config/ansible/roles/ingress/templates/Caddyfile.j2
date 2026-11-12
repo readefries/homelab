@@ -1,7 +1,7 @@
 # Rendered by the `ingress` Ansible role from group_vars (backend jail IPs).
 #
 # The single front door: TLS termination + hostname routing for the jail-backed
-# services, mirroring what Traefik + cert-manager do on the k3s side. Backends speak
+# services — the job Traefik + cert-manager did on the retired k3s cluster. Backends speak
 # plain HTTP on their private jail IPs; Caddy gets/renews Let's Encrypt certs
 # automatically (HTTP-01 / TLS-ALPN) — which requires the router to forward WAN 80/443
 # to this jail (via carp_vip -> pf, see roles/ingress-pf-redirect).

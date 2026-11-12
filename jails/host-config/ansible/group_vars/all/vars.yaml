@@ -352,8 +352,7 @@ vaultwarden_smtp_accept_invalid_hostnames: false
 # backup_jobs gets: a read-only nullfs mount of `src` at `mount`, and a cron entry
 # running jail-backup.sh on `schedule` to tar+upload to `dest` with `retention_days`.
 # rclone's Filen creds come from the vault (filen_email/filen_password/filen_api_key)
-# — the raw values; the role obscures password+api_key at deploy. When jails/ moves to
-# the repo root, that's the same vault the k3s side already uses.
+# — the raw values; the role obscures password+api_key at deploy.
 backup_jail_root: "/usr/local/bastille/jails/backup/root"
 ingress_jail_root: "/usr/local/bastille/jails/ingress/root"
 syncthing_jail_root: "/usr/local/bastille/jails/syncthing/root"

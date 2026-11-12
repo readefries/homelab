@@ -3,7 +3,7 @@
 #
 # Tars a source directory (a service jail's data, mounted here read-only) and uploads
 # it to Filen via rclone, then prunes archives older than the retention window. The
-# FreeBSD-jail equivalent of the k3s per-service backup CronJobs (backup/), minus the
+# FreeBSD-jail successor to the retired k3s per-service backup CronJobs, minus the
 # container: rclone (single Go binary) instead of the Node filen-cli, same Filen
 # account and /backups/<svc>/ layout, same 30-day default retention.
 #

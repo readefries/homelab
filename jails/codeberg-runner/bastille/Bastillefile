@@ -3,14 +3,14 @@
 # `${bastille_template}/${args}` — i.e. relative to this Bastillefile's own directory
 # on the host (/usr/local/etc/bastille-templates/codeberg-runner-bsd), not one level up.
 #
-# This is the FreeBSD-native counterpart to the k8s `codeberg-runner` (Helm chart under
-# ../../codeberg-runner/helm/, deployed via host-config/ansible on the k3s cluster): that
-# one runs the forgejo-runner container image with docker-in-docker, registered with the
-# label set Docker/Linux workflows expect. This jail runs the FreeBSD `forgejo-runner`
+# This was the FreeBSD-native counterpart to the k8s `codeberg-runner` Helm deployment
+# (retired with the rest of k3s): that one ran the forgejo-runner container image with
+# docker-in-docker, registered with the label set Docker/Linux workflows expect. This
+# jail runs the FreeBSD `forgejo-runner`
 # **port** directly on bare metal (no jail-in-jail docker), registered under a distinct
 # `bsd:host` label so a workflow can specifically ask for a real FreeBSD build
-# environment — e.g. building the patched NSD in jails/authdns/README.md's "Custom NSD
-# build" section, which needs FreeBSD's own toolchain (autoconf/ports-style configure
+# environment — e.g. the patched NSD build the (since retired, 2026-09) authdns jail
+# used, which needed FreeBSD's own toolchain (autoconf/ports-style configure
 # flags), not a Linux container.
 #
 # "host" execution mode (the `:host` suffix on the registered label, set at register

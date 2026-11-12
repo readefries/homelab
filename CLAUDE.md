@@ -4,129 +4,64 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Repo Is
 
-A homelab infrastructure repository managing a k3s Kubernetes cluster on Proxmox, using Ansible for host/cluster provisioning and a mix of raw Kubernetes manifests and Helm charts for application deployments. The primary domain is `xs4some.nl`.
+Infrastructure for a homelab running on **FreeBSD Bastille jails** on a single host, `mnemonic`, provisioned with Ansible, plus the config for the MikroTik RB5009 router. The primary domains are `xs4some.nl` and `readefries.nl`.
+
+The old k3s cluster (Traefik, MetalLB, cert-manager, Longhorn, Helm charts, the k8s backup CronJobs) is **fully retired**. Mentions of k3s in jail READMEs and comments are migration history ("ported from the k3s ConfigMap"), not something still running.
 
 ## Common Commands
 
-### Ansible — Infrastructure & Workloads
+Ansible is **not** installed on the workstation host; run it from the `develop` distrobox (it has `ansible-core`, the collections from `requirements.yml`, and the vault password file at `~/.ansible_vault_pass` via the shared home dir):
 
 ```bash
-# Full stack (infra + workloads)
-ansible-playbook -i host-config/ansible/inventory host-config/ansible/deploy-all.yaml
-
-# Just Kubernetes infrastructure (k3s, MetalLB, cert-manager)
-ansible-playbook -i host-config/ansible/inventory host-config/ansible/k8s-infra.yaml
-
-# Just application workloads
-ansible-playbook -i host-config/ansible/inventory host-config/ansible/deploy-workloads.yaml
-
-# Single service (use --tags or limit to role name)
-ansible-playbook -i host-config/ansible/inventory host-config/ansible/deploy-workloads.yaml --tags <service>
+cd jails/host-config/ansible
+distrobox enter develop -- ansible-playbook -i inventory site.yaml                   # everything
+distrobox enter develop -- ansible-playbook -i inventory site.yaml --tags <service>  # one jail, e.g. dns, ingress, caldav
+distrobox enter develop -- ansible-playbook -i inventory site.yaml --tags bootstrap  # host: bastille, pkg branch, resolvers, CARP
 ```
 
-### Kubernetes — Direct Apply
+Add `--check --diff` for a dry run — but note most jail roles apply their Bastille template via `command` tasks, which check mode skips, so a clean `--check` doesn't prove the live jail matches the repo.
 
-Most services with raw manifests follow this pattern:
-```bash
-kubectl apply -f <service>/k8s/
-```
-
-For Helm-based services (check for `helm/values.yaml`):
-```bash
-helm upgrade --install <release> <chart-repo>/<chart> -f <service>/helm/values.yaml -n <namespace>
-```
-
-Some services have convenience `deploy.sh` scripts: dns, metallb, monitoring, photos.
-
-### Container Images
-
-Custom images (backup runner, www) use Podman:
-```bash
-podman build -f <service>/Containerfile -t <image>:<tag>
-```
+Direct access: `ssh mnemonic`, then `sudo bastille list`, `sudo jexec <jail> ...`, `sudo bastille pkg <jail> ...`.
 
 ## Architecture
 
-### Cluster Nodes
+See `jails/README.md` for the full picture (addressing table, pkg branch, CARP) and `jails/<service>/README.md` for per-service runbooks.
 
-Two nodes: `asgard` (primary control plane) and `mnemonic` (secondary node). The DNS primary/secondary pair is pinned one-per-node via node selector. Per-node config lives in `host-config/ansible/host_vars/`.
+- **One host**: `mnemonic`. A second host, `asgard`, was decommissioned 2026-09 (hardware sold). CARP and the pf redirects are still in place, now always held by mnemonic.
+- **Network**: flat LAN `172.16.0.0/22`; jails get static `/32` aliases in `172.16.3.0/24`; `172.16.3.5` is the CARP VIP; gateway is the RB5009 at `.254`. IPv6 prefix `2a02:a457:f2c0::/48`.
+- **Ingress**: a single Caddy `ingress` jail on the CARP VIP does hostname routing + automatic Let's Encrypt TLS for every HTTP service (`roles/ingress/templates/Caddyfile.j2`). Backends speak plain HTTP on their jail IPs. LAN-only routes carry an `@lan remote_ip` guard and need a split-horizon rewrite in AdGuard (see `jails/dns/files/AdGuardHome.yaml`).
+- **DNS**: the `dns` jail runs AdGuard Home (port 53/853, DoH via ingress) in front of a local Unbound; pf redirects the VIP's 53/853 to it. Its `allowed_clients` must include every client subnet (LAN `/22`, WireGuard `172.16.30.0/24`, the IPv6 `/48`) — clients outside it are dropped silently. Authoritative DNS is on deSEC (the `authdns` jail was retired 2026-09).
+- **Jails live today**: `ingress`, `dns`, `vaultwarden`, `syncthing`, `caldav` (Radicale), `mqtt` (Mosquitto), `zigbee2mqtt`, `p1meter`, `automations`, `metrics` (Telegraf → VictoriaMetrics → Grafana, LAN-only), `unifi`, `pocket_id` (OIDC, only client is Grafana), `backup`, `redis`, `codeberg_runner_bsd`; Immich runs as podman/ocijail containers on the host.
+- **Off-box**: the websites and the MTA-STS policy hosts are on **Codeberg Pages**, published from `codeberg.org/readefries/web` (since 2026-11-12). Remote access is **WireGuard on the RB5009** (`router/rb5009-wireguard.rsc`); Tailscale was retired 2026-11-11.
 
-### Networking
+### Deployment model
 
-- **Distribution**: k3s with dual-stack networking
-  - Pod CIDR IPv4: `10.42.0.0/16`, IPv6: `fd00:10:42::/56`
-  - Service CIDR IPv4: `10.43.0.0/16`, IPv6: `fd00:10:43::/112`
-- **Load balancer**: MetalLB (Layer2) with separate IPv4 (`172.16.3.1–254`) and IPv6 (`2a02:a457:f2c0:0:1::/80`) pools
-- **Ingress**: Traefik (in `kube-system`) with Let's Encrypt via cert-manager (HTTP-01)
-- **Storage**: Longhorn for distributed PVCs
+- Each jail has `jails/<service>/bastille/Bastillefile` (+ optional `files/`) and an Ansible role in `jails/host-config/ansible/roles/<service>/` that creates the jail and runs `bastille template`.
+- Templates are applied from the host's copy in `/usr/local/etc/bastille-templates/`. The `bastille-install` sync tasks are tagged `always`, so any `--tags <service>` run refreshes that copy first. A new jail needs entries in both sync loops in `roles/bastille-install/tasks/main.yaml`.
+- Secrets live in `jails/host-config/ansible/group_vars/all/vault.yaml` (ansible-vault) and are rendered by roles from Jinja templates — never `CP`'d through a Bastillefile.
+- Some configs are rewritten by the service itself (AdGuard normalises `AdGuardHome.yaml` on start), so compare semantically, not byte-for-byte.
 
-### IPv6 Dual-Stack Gotcha
+### Packages
 
-MetalLB IPv6 pool **must** be in the same `/64` subnet as the node's interface for NDP to work. See `IPv6-DUAL-STACK.md` for the full rundown. Services that need IPv6 must bind to `::` (e.g., the `dns` jail's AdGuard Home binds `::`). LoadBalancer services require:
-
-```yaml
-spec:
-  ipFamilyPolicy: PreferDualStack
-  ipFamilies: [IPv4, IPv6]
-```
-
-### Deployment Patterns
-
-Two patterns exist side by side:
-
-| Pattern | When used | Location |
-|---|---|---|
-| Raw Kubernetes YAML | Simpler/custom services | `<service>/k8s/*.yaml` |
-| Helm + values override | Complex upstream charts | `<service>/helm/values.yaml` |
-
-Secrets are managed as Kubernetes `Secret` objects and are **gitignored** — they must be created manually or via Ansible vault before applying manifests. Ansible roles use Jinja2 templates (`templates/secret-*.yaml.j2`) to render secrets from vault variables.
-
-### Ingress
-
-All public-facing services use Traefik `IngressRoute` CRDs (not standard `Ingress` objects) with TLS termination via cert-manager `ClusterIssuer`. The issuer config lives in `cert-manager/clusterissuer.yaml`.
-
-Non-k8s services (Proxmox, router, Home Assistant, switches) are routed via static configs in `traefik/hosts/`.
-
-### Authentication (Forward-Auth)
-
-Retired (2026-07-26) along with Pocket-ID — the k8s OIDC provider and the `kube-system/forward-auth` Traefik middleware were both decommissioned when Pocket-ID's workload was removed. Pocket-ID was later rebuilt as the `pocket_id` FreeBSD jail (`auth.xs4some.nl`, see `jails/pocket-id/`), but only as an OIDC provider — its sole client is Grafana in the `metrics` jail. There is no forward-auth equivalent in front of the jail-side services, and Vaultwarden/Immich are deliberately not wired to it.
+Host and jails track the `latest` pkg branch (`pkg_branch` in group_vars). Jails get a nightly ZFS-snapshotted upgrade (`jail-pkg-upgrade.sh`, 03:00, ntfy alert on failure); the host is upgraded by hand. `simdjson` is deliberately `pkg lock`ed in `syncthing` and `zigbee2mqtt` — see `jails/TODO.md`. Host kmods include the NIC driver (`realtek-rge-kmod` → `if_rge.ko`); make a boot environment (`bectl create`) before host upgrades.
 
 ### Backups
 
-A custom backup container (`backup/Containerfile`) runs as Kubernetes `CronJob`s per service, archiving PVC data to Filen encrypted cloud storage. Key env vars per CronJob: `TARGET_DIR`, `FILEN_DEST`, `RETENTION_DAYS`. Most stateful services have since migrated to FreeBSD jails (see below), which use a separate jail-native backup script (`jails/backup/files/jail-backup.sh`) instead.
+The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars).
 
-### DNS
+### Monitoring & alerting
 
-Retired from k8s (2026-07-26). Recursive DNS is served by the `dns` FreeBSD jail (see `jails/dns/`) — CoreDNS/Unbound/Pi-hole/Technitium's Helm-based k8s stack (`dns/helm/`) was torn down once the jail was confirmed serving live traffic. Authoritative DNS ran on a separate `authdns` jail for a while too; that role/service was retired (2026-09) — zone authority moved elsewhere.
-
-### Monitoring
-
-Retired from k8s (2026-07-26) along with `mqtt`. Prometheus + Alertmanager (`monitoring/`) and the MQTT broker (`mqtt/`) were removed once confirmed unused/superseded. Both have since been recreated as jails: `metrics` (Telegraf → VictoriaMetrics → Grafana at `grafana.xs4some.nl`, LAN-only, alerting via ntfy; see `jails/metrics/`) and `mqtt` (Mosquitto, feeding `zigbee2mqtt`, `p1meter` and `automations`; see `jails/mqtt/`).
-
-### Ansible Roles
-
-Roles live in `host-config/ansible/roles/`. Each service typically has its own role. Infrastructure roles include `k3s-install`, `metallb`, `cert-manager`, `traefik`, `ufw`, `ipv6-forwarding`, `k8s-namespaces`.
-
-### CI Runners
-
-`codeberg-runner/helm/` deploys a Forgejo/Codeberg Actions runner (`thinkst`-style upstream chart) into the cluster; the registration token comes from a pre-created `runner-token` Secret, not the vault-template pattern used elsewhere. Repo workflows themselves live in `.forgejo/workflows/` (e.g. rebuilding the backup container image).
-
-### FreeBSD Jails
-
-`jails/` holds an increasingly large chunk of the actual homelab — services are being migrated off k3s onto Bastille-managed FreeBSD jails, fronted by a single Caddy `ingress` jail (TLS termination + hostname routing, the jail-side equivalent of Traefik + cert-manager). Already live and migrated: `vaultwarden`, `syncthing`, `dns` (recursive DNS), `caldav` (Radicale CalDAV/CardDAV), `mqtt`, `zigbee2mqtt`, `p1meter`, `automations`, `metrics`, `unifi`, `pocket_id`, `backup`, `redis` + Immich (podman/ocijail containers), and a FreeBSD Forgejo runner (`codeberg_runner_bsd`). Jails track the `latest` pkg branch and get a snapshotted nightly `pkg upgrade` (`bastille-install` role, `pkg_branch` in group_vars); run Ansible from the `develop` distrobox (not installed on the workstation host). `asgard`, a brief second host, was decommissioned 2026-09 (hardware sold) — `mnemonic` is the sole host now. `authdns` (authoritative DNS) was also retired 2026-09; zone authority moved elsewhere (deSEC). The websites (`xs4some.nl`, `readefries.nl`) moved off the `web` jail to Codeberg Pages (2026-11-12), published from `codeberg.org/readefries/web`. Remote access is WireGuard on the RB5009 (`router/`); Tailscale was retired 2026-11-11. See `jails/README.md` for the architecture and `jails/<service>/README.md` for per-service deploy/runbook notes. When a service migrates, remember to also tear down its old k8s workload/namespace — repo file removal and live cluster deletion are two separate steps and have drifted apart before.
+`metrics` jail for dashboards/alerts (Grafana → ntfy), host-side Telegraf (`host-metrics` role), and simple check scripts with ntfy alerts on the host (`alerting` role: `check-jails.sh`, `check-zfs.sh`, `check-podman.sh`, …). `net-recover` self-heals mnemonic when it loses the LAN.
 
 ## Repo Layout
 
 ```
-host-config/         # Ansible: Proxmox host setup + k3s cluster provisioning
-jails/                # FreeBSD Bastille jails (migrated services) + their own Ansible
-cert-manager/         # TLS ClusterIssuer
-traefik/              # Ingress controller config + static host routes (traefik/hosts/)
-metallb/              # LoadBalancer IP pools
-backup/               # Shared backup container image (k8s side; jails have their own script)
-longhorn/              # Storage class config
-<service>/             # One directory per remaining k8s-deployed application
-  k8s/                 # Raw manifests (namespace, deployment, pvc, ingress, ...)
-  helm/                # Helm values overrides
-  README.md            # Deployment notes and operational runbook
+jails/                    # everything that runs on mnemonic
+  README.md               # architecture, addressing, pkg branch
+  TODO.md                 # the board
+  host-config/ansible/    # inventory, site.yaml, group_vars/host_vars, one role per jail
+  <service>/              # bastille/Bastillefile, files/, README.md (runbook)
+router/                   # RB5009 RouterOS scripts (*.rsc) + README (design, cutover, WireGuard)
+doorbell.yaml(.j2)        # ESPHome config for the ESP32 doorbell (talks to the mqtt jail)
+.devcontainer/            # dev container with ansible + collections
 ```

@@ -1,8 +1,8 @@
 # Backup (FreeBSD jail)
 
 A dedicated jail that backs up other jails' data to [Filen](https://filen.io) — the
-FreeBSD-jail equivalent of the k3s per-service backup CronJobs ([`backup/`](../../backup)),
-without a container runtime. One backup jail per host backs up that host's service
+FreeBSD-jail successor to the retired k3s per-service backup CronJobs, without a
+container runtime. One backup jail per host backs up that host's service
 jails (jail data is host-local).
 
 ## How it works
@@ -83,8 +83,7 @@ rclone's Filen remote (`/root/.config/rclone/rclone.conf`) is rendered by the `b
 role from the vault: `filen_email`, `filen_password`, `filen_api_key` (the raw values;
 the role obscures password + api_key with `rclone obscure` at deploy). The api_key is
 new for rclone — export it once with the Filen CLI's `export-api-key` command (already
-done and stored in the vault). When `jails/` moves to the repo root this is the same
-vault the k3s side already uses.
+done and stored in the vault).
 
 ## Status
 

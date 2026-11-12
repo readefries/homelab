@@ -4,7 +4,7 @@
 # NOT here: the rclone Filen credentials (rendered from the vault into
 # /root/.config/rclone/rclone.conf), the read-only nullfs mounts of each service
 # jail's data, and the per-service cron entries (both driven by backup_jobs). This
-# mirrors the k3s per-service backup CronJobs (backup/) without a container runtime.
+# replaces the retired k3s per-service backup CronJobs without a container runtime.
 #
 # Disable the FreeBSD-ports-kmods repo first (useless in a jail; its SRV-mirror lookups
 # fail intermittently and abort pkg) — keep in sync with the other jails' Bastillefiles.

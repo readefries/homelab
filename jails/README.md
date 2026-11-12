@@ -61,8 +61,8 @@ rather than collapsed for cosmetics:
 - **Jails that ran on both hosts were addressed per host.** These are shared-IP
   (non-VNET) jails, so the address is a real alias on the host's `rge0` and ARPs on
   the LAN — one value shared by both hosts would be a duplicate-address conflict, not
-  an isolated namespace. Hence `host_vars` for `dns`/`web`/`ingress` (and, while it
-  existed, `authdns`).
+  an isolated namespace. Hence `host_vars` for `dns`/`ingress` (and, while they
+  existed, `web` and `authdns`).
 - **Single-host jails stay in `group_vars`.** `ingress` reverse-proxies to `vaultwarden`
   /`syncthing`/`caldav` locally now; these addresses being host-independent stopped
   mattering once there was only one host to be independent of, but nothing needed
