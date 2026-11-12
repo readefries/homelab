@@ -1,0 +1,5 @@
+---
+- name: Restart devd
+  ansible.builtin.service:
+    name: devd
+    state: restarted

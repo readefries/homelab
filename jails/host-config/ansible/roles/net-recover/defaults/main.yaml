@@ -20,3 +20,13 @@ net_recover_reboot_min_interval: 3600
 # Don't judge the network in the first minutes after boot: rc, CARP and the jails are
 # still coming up, and a slow DHCP/RA on the router side is not a reason to act.
 net_recover_boot_grace: 300
+
+# Fast path (net-recover-linkup.sh, run by devd on LINK_UP): bounce the NIC once the
+# link has been up this long without the gateway answering. A router reboot flaps the
+# link twice ~30s apart and RouterOS answers ping within seconds of the final "up".
+net_recover_linkup_settle: 30
+# LINK_UP events this soon after the script's own bounce are that bounce, not the router.
+net_recover_linkup_own_grace: 10
+# Per worker (one per LINK_UP burst): then net-recover.sh's cron escalation takes over.
+net_recover_linkup_max_bounces: 3
+net_recover_linkup_deadline: 300

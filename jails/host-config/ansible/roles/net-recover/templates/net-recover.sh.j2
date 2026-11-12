@@ -12,6 +12,10 @@
 # is disabled by the GMKtec BIOS and there's no ACPI WDAT table — tested 2026-11-11),
 # so this userland check is the recovery path. It cannot help with a full kernel hang.
 #
+# The common case (the NIC freezing after every router reboot) is handled faster by
+# net-recover-linkup.sh, run by devd on LINK_UP: it bounces within ~{{ net_recover_linkup_settle }}s of the
+# router being back. This cron script is the fallback when that doesn't help.
+#
 # To suspend it (e.g. planned router work that takes longer than an hour):
 #   touch /var/db/net-recover/disable     ...and rm it afterwards.
 set -u
