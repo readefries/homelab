@@ -45,9 +45,15 @@ mnemonic host: Telegraf ──────────┘ (cpu, mem, zfs, smart,
 
 ## Dashboards
 
-- **Energy:** net power now, and used / returned / net / gas so far today. Below that:
-  live power, per-phase power, voltage and current, gas per hour, 30 days of electricity
-  and gas per day, and 60 days of gas per day against outside temperature.
+- **Energy:** net power now, and used / returned / net / gas so far today, with the cost
+  of electricity, gas and both today and what the current power costs per hour. Below
+  that: live power, per-phase power, voltage and current, gas per hour, 30 days of
+  electricity and gas per day, 30 days of cost per day, and 60 days of gas per day
+  against outside temperature. The prices are hidden constants in `energy.json`
+  (`price_normal` for tariff 2, `price_low` for tariff 1, `price_gas`; EUR incl. VAT and
+  energy tax): change them there when the contract changes. Costs leave out fixed
+  charges, grid fees and the energy-tax refund, and net returned energy per tariff
+  (saldering, which ends 2027-01-01).
 - **Home:** outside, hallway and switch temperatures, on/off timelines for every switch
   (the hallway's inside and outside lights separately), the hallway switch's power and
   energy per day, the motion sensor's battery, and outside humidity and wind.

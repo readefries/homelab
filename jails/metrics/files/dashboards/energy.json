@@ -422,6 +422,260 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Electricity cost today",
+      "description": "Supply price only, at the dashboard's constants (price_normal, price_low, price_gas); fixed charges, grid fees and the energy-tax refund are not included. Returned energy is netted per tariff (saldering, which ends 2027-01-01).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "((increase(p1meter_energy_delivered_tariff1[$__range]) - increase(p1meter_energy_returned_tariff1[$__range])) * $price_low + (increase(p1meter_energy_delivered_tariff2[$__range]) - increase(p1meter_energy_returned_tariff2[$__range])) * $price_normal)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "timeFrom": "now/d",
+      "hideTimeOverride": true,
+      "id": 15,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Gas cost today",
+      "description": "Supply price only, at the dashboard's constants (price_normal, price_low, price_gas); fixed charges, grid fees and the energy-tax refund are not included. Returned energy is netted per tariff (saldering, which ends 2027-01-01).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(increase(p1meter_gas_delivered[$__range]) * $price_gas)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "timeFrom": "now/d",
+      "hideTimeOverride": true,
+      "id": 16,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Total cost today",
+      "description": "Supply price only, at the dashboard's constants (price_normal, price_low, price_gas); fixed charges, grid fees and the energy-tax refund are not included. Returned energy is netted per tariff (saldering, which ends 2027-01-01).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "((increase(p1meter_energy_delivered_tariff1[$__range]) - increase(p1meter_energy_returned_tariff1[$__range])) * $price_low + (increase(p1meter_energy_delivered_tariff2[$__range]) - increase(p1meter_energy_returned_tariff2[$__range])) * $price_normal) + (increase(p1meter_gas_delivered[$__range]) * $price_gas)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "timeFrom": "now/d",
+      "hideTimeOverride": true,
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Electricity cost now (per hour)",
+      "description": "What the current net power costs per hour at the active tariff (negative while returning). Supply price only, at the dashboard's constants (price_normal, price_low, price_gas); fixed charges, grid fees and the energy-tax refund are not included. Returned energy is netted per tariff (saldering, which ends 2027-01-01).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(p1meter_power_delivered - p1meter_power_returned) * ($price_low * (p1meter_tariff == bool 1) + $price_normal * (p1meter_tariff == bool 2))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 3,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 18,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
       "type": "timeseries",
       "title": "Power",
       "description": "Returning is drawn below zero.",
@@ -519,7 +773,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 8,
         "w": 24,
         "h": 9
       }
@@ -602,7 +856,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       }
@@ -610,7 +864,7 @@
     {
       "type": "timeseries",
       "title": "Voltage per phase",
-      "description": "EU nominal 230 V; the grid allows \u00b110% (207\u2013253 V).",
+      "description": "EU nominal 230 V; the grid allows ±10% (207–253 V).",
       "targets": [
         {
           "datasource": {
@@ -685,7 +939,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       }
@@ -693,7 +947,7 @@
     {
       "type": "timeseries",
       "title": "Current per phase",
-      "description": "Whole amps only \u2014 the meter reports integer current.",
+      "description": "Whole amps only — the meter reports integer current.",
       "targets": [
         {
           "datasource": {
@@ -768,7 +1022,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 8
       }
@@ -846,7 +1100,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 8
       }
@@ -952,7 +1206,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 33,
         "w": 16,
         "h": 9
       }
@@ -1031,15 +1285,122 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 29,
+        "y": 33,
         "w": 8,
         "h": 9
       }
     },
     {
       "type": "timeseries",
+      "title": "Cost per day",
+      "description": "Last 30 days, stacked. Day buckets are aligned to UTC midnight (01:00/02:00 local). Supply price only, at the dashboard's constants (price_normal, price_low, price_gas); fixed charges, grid fees and the energy-tax refund are not included. Returned energy is netted per tariff (saldering, which ends 2027-01-01).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "((increase(p1meter_energy_delivered_tariff1[$__interval]) - increase(p1meter_energy_returned_tariff1[$__interval])) * $price_low + (increase(p1meter_energy_delivered_tariff2[$__interval]) - increase(p1meter_energy_returned_tariff2[$__interval])) * $price_normal)",
+          "legendFormat": "Electricity",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(increase(p1meter_gas_delivered[$__interval]) * $price_gas)",
+          "legendFormat": "Gas",
+          "refId": "B",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Electricity"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "timeFrom": "30d",
+      "id": 19,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Gas per day vs outside temperature",
-      "description": "Last 60 days. Colder days should mean more gas \u2014 the slope says how well the house holds heat.",
+      "description": "Last 60 days. Colder days should mean more gas — the slope says how well the house holds heat.",
       "targets": [
         {
           "datasource": {
@@ -1157,14 +1518,42 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 51,
         "w": 24,
         "h": 9
       }
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "constant",
+        "name": "price_normal",
+        "label": "Electricity, normal tariff (EUR/kWh)",
+        "query": "0.28999",
+        "hide": 2,
+        "description": "Tariff 2. Contract price incl. VAT and energy tax.",
+        "skipUrlSync": true
+      },
+      {
+        "type": "constant",
+        "name": "price_low",
+        "label": "Electricity, low tariff (EUR/kWh)",
+        "query": "0.24518",
+        "hide": 2,
+        "description": "Tariff 1. Contract price incl. VAT and energy tax.",
+        "skipUrlSync": true
+      },
+      {
+        "type": "constant",
+        "name": "price_gas",
+        "label": "Gas (EUR/m3)",
+        "query": "1.46187",
+        "hide": 2,
+        "description": "Contract price incl. VAT and energy tax.",
+        "skipUrlSync": true
+      }
+    ]
   },
   "annotations": {
     "list": []
