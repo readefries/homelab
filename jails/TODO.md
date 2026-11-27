@@ -34,6 +34,53 @@ TODO:
   Note podman on FreeBSD is rootful-only either way — the thing that was rejected is
   `--privileged`, which is only needed for GPU transcoding. If immich ends up genuinely
   unreachable from the WAN, that trade is worth revisiting.
+- get vdirsyncer off the host: py312-vdirsyncer runs from root's crontab on mnemonic
+  (`*/10`, config in /root/.vdirsyncer/config, status in /root/.vdirsyncer/status/,
+  log /var/log/vdirsyncer-sync.log). Hand-made and not in the repo. Dropping it also
+  drops its py312-* dependencies from the host (python312 itself stays, for
+  glib/podman and Ansible). Findings (2026-11-28) — it does three separate jobs:
+    - Soverin <-> Radicale, bidirectional: 5 calendars (readefries personal, hannah,
+      piter, elizabeth personal, arthur) + 3 address books (readefries, hannah, piter).
+      STILL IN USE: the log shows writes both ways (e.g. 195 updates to soverin_piter,
+      219 to radicale_readefries_personal), so someone still edits in Soverin. Open
+      question: who/which device. Until that's settled these pairs need a home.
+    - feeds, one-way (`a wins`): Dutch holidays (thunderbird.net .ics) and the Breda
+      trash calendar into readefries/holidays and readefries/trash. Long-term, not a
+      migration leftover; Radicale can't fetch these itself.
+    - mirrors of hannah/calendar and piter/calendar into readefries/hannah and
+      readefries/piter, so readefries's client discovers them. Faithful (155/155 and
+      1193/1193 items).
+    - every storage goes via https://caldav.xs4some.nl (ingress + public DNS); ~3700
+      "Name could not be resolved" errors in the log. From inside the jail it can use
+      172.16.3.14:5232 directly.
+  Plan, three independent parts:
+    A. mirrors -> Radicale 3.9.1's native map sharing (`[sharing] collection_by_map`,
+       shares in collection-db/sharing.csv, API under /.sharing/v1/). New code (2026):
+       test on a second Radicale instance with a copy of the collections first.
+       TESTED 2026-11-28, 28/28 (jails/caldav/scripts/sharing-test.sh): second
+       instance in the caldav jail on 172.16.3.14:5233, config + copy of the collections
+       (from snapshot caldav/root@pre-sharing-test-20261128) in /var/tmp/radicale-test/.
+       Discovery lists readefries/{hannah,piter}-shared with the source's display name,
+       writes go both ways, ctag + sync-token + sync-collection REPORT follow changes on
+       either side, nobody else gains access, users can't create shares. Works with the
+       UNCHANGED rights file and a hand-written sharing.csv, so prod needs only:
+         - files/config: `[sharing]` `type = csv`, `collection_by_map = true`
+         - collection-db/sharing.csv (under the collections dir, so already in the
+           backup) from Ansible, one `map;/readefries/<kid>-shared/;/<kid>/calendar/;
+           none;readefries;readefries;rw;True;True;False;False;0;0;;` line per kid
+       Rollout: deploy, run the test with B=http://172.16.3.14:5232, check on a real
+       client (GNOME, phone), then drop the two readefries_mirror_* pairs from
+       /root/.vdirsyncer/config and delete readefries/hannah + readefries/piter (the
+       copies), after a snapshot. Clients will see the shares as new calendars.
+    B. feeds -> a small cron in the caldav jail (or vdirsyncer for just these two), or
+       subscribe to the .ics URLs in the client instead.
+    C. Soverin pairs -> into the caldav jail (Ansible template, vault secrets, Radicale
+       side on 172.16.3.14:5232, COPY the status dir or it re-syncs from scratch) until
+       Soverin is retired; then final export and drop them.
+  Cutover per part: ZFS snapshot + per-collection UID counts, comment out (don't
+  delete) the host cron, deploy, compare, watch a week. Rollback: re-enable the host
+  cron, `zfs rollback` if data went wrong. Cleanup: pkg delete py312-vdirsyncer +
+  autoremove on the host, remove /root/.vdirsyncer and the root cron, caldav README.
 
 DONE:
 - quad9 as default resolver for jails and host — `upstream_resolvers` in group_vars,
