@@ -236,8 +236,10 @@ it's the first step towards not needing mnemonic at all.
 - **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (derived from the
   jail's; its header lists the differences) and
   [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
-- **Images** are pinned to the versions the jails ran: `adguard/adguardhome:v0.107.79`,
-  `eclipse-mosquitto:2.1.2-alpine`.
+- **Images** are pinned: `adguard/adguardhome:v1.0.0` (since 2026-11-20; the jail ran
+  v0.107.79) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27; the jail ran 2.1.2;
+  `-alpine` is the base image, the 2.1 series has no other tags). A daily
+  check alerts when there are newer ones; see [Updating the images](#updating-the-images).
 
 **Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the `dns` and `mqtt`
 jails are stopped with `boot off` (kept for rollback until the cleanup below).
@@ -303,6 +305,61 @@ as the jail did.
 8. **Rollback**, if needed: `/import file=rb5009-containers-rollback.rsc verbose=yes`
    on the router, then on mnemonic `bastille config dns set boot on`,
    `bastille start dns` (and the same for `mqtt`).
+
+### Updating the images
+
+The images are pinned, never `latest`. A new AdGuard can rewrite `AdGuardHome.yaml` to
+a newer schema on its first start, and an older AdGuard won't start on that file
+again, so updates happen when someone is watching, not overnight.
+
+**Knowing there is one**: `check-router-images.sh` on mnemonic (`alerting` role, daily
+at 09:15) compares `router_container_images` in
+`jails/host-config/ansible/group_vars/all/vars.yaml` with Docker Hub. It sends one
+ntfy alert per new release, naming the newest patch release in the pinned series and,
+if there is one, a newer series. A patch release is the usual bump. For a new series
+(AdGuard v0.107 → v1.0), read the release notes for config changes first. The check
+never queries the router, so the group_vars value has to match what it really runs.
+
+**Bumping** works remotely, but not through WireGuard: its clients use AdGuard as
+their DNS, so with AdGuard down the tunnel looks dead (2026-11-20). Disconnect it and go
+in by IP; `ssh router` doesn't work then either, because its ProxyCommand resolves
+`mnemonic.xs4some.nl`:
+`ssh -o ProxyCommand="ssh readefries@86.83.157.220 -W %h:%p" admin@172.16.3.254`.
+Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
+
+1. Read the release notes ([AdGuard Home](https://github.com/AdguardTeam/AdGuardHome/releases),
+   [Mosquitto](https://mosquitto.org/ChangeLog.txt)).
+2. Check that `/ip dns print` on the router lists an upstream (Quad9), not `.7`.
+   Otherwise the router can't resolve the registry to pull from while AdGuard is down.
+3. AdGuard only: save the live config, which is the rollback copy if the new version
+   migrates it: `scp router:usb1/adguard/conf/AdGuardHome.yaml AdGuardHome.yaml.pre-bump`.
+4. On the router, switch the image in place (RouterOS 7.25.1: changing `remote-image`
+   triggers a repull into the same root-dir; config and data are on the `usb1` mounts
+   and aren't touched):
+   ```
+   /container stop adguard
+   /container set [find name=adguard] remote-image=adguard/adguardhome:<new tag>
+   ```
+   It does **not** start again by itself. Watch `/log print where topics~"container"`
+   for `download/extract done` (a few seconds), then `/container start adguard` right
+   away; DNS is down until you do. On 2026-11-20 it took 12 minutes because nobody
+   started it. For Mosquitto, the same with `mosquitto`.
+5. Verify. AdGuard: `dig @172.16.3.7 codeberg.org` and `@2a02:a457:f2c0::7`, a
+   blocklisted name returns `0.0.0.0`, and
+   `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` works (DoH). The web UI's
+   footer shows the version. Mosquitto: zigbee2mqtt's bridge is online
+   (`check-zigbee2mqtt` alerts otherwise) and P1 data reaches Grafana.
+6. AdGuard only: if `schema_version` in the live file changed, bring the migration back
+   into `adguard/AdGuardHome.yaml`. AdGuard drops comments when it rewrites the file,
+   so merge the changes in rather than copying over the repo's commented version, and
+   update the header's version and schema lines.
+7. Bump the tag in all three places: `rb5009-containers.rsc`, `router_container_images`
+   in group_vars, and the **Images** line above. Then run `--tags alerting` so the check
+   knows, and commit.
+
+**Rollback**: the same stop, set and start with the old tag. For AdGuard, put the saved
+config back after the stop:
+`scp AdGuardHome.yaml.pre-bump router:usb1/adguard/conf/AdGuardHome.yaml`.
 
 ### After a few quiet days: repo cleanup
 

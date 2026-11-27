@@ -124,6 +124,16 @@
     inventory_hostname in groups.get('immich_hosts', []) and
     inventory_hostname != immich_active_host
 
+# Daily reminder that the RB5009's pinned container images (router_container_images in
+# group_vars) have newer releases. Runs on every host, since there is only one.
+- name: Deploy router container-image release check
+  ansible.builtin.template:
+    src: check-router-images.sh.j2
+    dest: /usr/local/sbin/check-router-images.sh
+    owner: root
+    group: wheel
+    mode: "0755"
+
 # For mosquitto_sub only; the package's broker (mosquitto_enable) is never enabled
 # on the host.
 - name: Install the MQTT client for the zigbee2mqtt check
@@ -143,7 +153,7 @@
 
 # Staggered so a burst of unrelated problems doesn't arrive as one big wall of
 # notifications. check-backups runs once daily at 08:00 (well after the 03:00
-# backup jobs finish); the rest poll every 30 minutes.
+# backup jobs finish) and check-router-images at 09:15; the rest poll every 30 minutes.
 - name: Install alerting cron entries
   ansible.builtin.blockinfile:
     path: /etc/crontab
@@ -154,6 +164,7 @@
       {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
       */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
       {% endif %}
+      15 9 * * * root /usr/local/sbin/check-router-images.sh >> /var/log/alerting.log 2>&1
       {% if inventory_hostname in groups['backup_hosts'] %}
       0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1
       {% endif %}

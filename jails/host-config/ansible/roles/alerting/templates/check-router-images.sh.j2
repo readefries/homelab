@@ -1,0 +1,74 @@
+#!/bin/sh
+# Daily check for newer releases of the images the RB5009's containers run. The tags
+# come from router_container_images in group_vars (the repo's record of what the router
+# runs; the router itself isn't queried). Docker Hub is asked rather than GitHub
+# releases so a tag only counts once it can actually be pulled.
+#
+# Alerts once per new release, not every day: the newest tags seen are kept in
+# /var/db/alerting/router-image-<name>.seen, and an alert goes out only when they change.
+# Nothing is ever updated automatically; the bump steps are in router/README.md.
+#
+# A failed Docker Hub lookup is only logged: this is a reminder, not an outage, and
+# tomorrow's run tries again.
+set -eu
+. /usr/local/sbin/alert-lib.sh
+
+HUB=https://hub.docker.com/v2/repositories
+
+check_image() {
+  name=$1
+  ref=$2
+  repo=${ref%:*}
+  pinned=${ref##*:}
+  case $repo in
+    */*) hub_repo=$repo ;;
+    *) hub_repo=library/$repo ;; # official images (eclipse-mosquitto)
+  esac
+  seen_file="${STATE_DIR}/router-image-${name}.seen"
+
+  # The 50 most recently pushed tags: plenty, since only the newest releases matter.
+  if ! tags=$(curl -fsS --max-time 60 "${HUB}/${hub_repo}/tags?page_size=50&ordering=last_updated" | jq -r '.results[].name'); then
+    logger -t check-router-images "${name}: Docker Hub lookup for ${hub_repo} failed"
+    return 0
+  fi
+
+  # Same shape as the pinned tag, with every number free: v0.107.79 -> ^v[0-9]+\.[0-9]+\.[0-9]+$,
+  # 2.1.2-alpine -> ^[0-9]+\.[0-9]+\.[0-9]+-alpine$. That leaves out betas (v0.108.0-b.91),
+  # moving tags (latest, edge, 2.1-alpine) and other variants (2.0.23-openssl).
+  pattern="^$(printf '%s' "$pinned" | sed -E -e 's/\./\\./g' -e 's/[0-9]+/[0-9]+/g')\$"
+  # The pinned major.minor, for the newest patch release in the same series (usually
+  # the safe bump), next to the newest release overall (which may be a new series).
+  series=$(printf '%s' "$pinned" | sed -E 's/^([^0-9]*[0-9]+\.[0-9]+\.).*/\1/')
+
+  releases=$(printf '%s\n' "$tags" | grep -E "$pattern" || true)
+  if [ -z "$releases" ]; then
+    logger -t check-router-images "${name}: no tags like ${pinned} in ${hub_repo}"
+    return 0
+  fi
+  latest=$(printf '%s\n%s\n' "$releases" "$pinned" | sort -V | tail -1)
+  latest_series=$(printf '%s\n%s\n' "$releases" "$pinned" | awk -v p="$series" 'index($0, p) == 1' | sort -V | tail -1)
+
+  if [ "$latest" = "$pinned" ]; then
+    rm -f "$seen_file"
+    return 0
+  fi
+
+  current="${latest_series} ${latest}"
+  [ -f "$seen_file" ] && [ "$(cat "$seen_file")" = "$current" ] && return 0
+
+  message="The router runs ${repo}:${pinned}."
+  if [ "$latest_series" != "$pinned" ]; then
+    message="${message} Newest ${series}x: ${latest_series}."
+  fi
+  if [ "$latest" != "$latest_series" ]; then
+    message="${message} Newest overall: ${latest} (a new series, so read the release notes for config changes first)."
+  fi
+  message="${message} Bump steps: router/README.md, Containers."
+
+  /usr/local/sbin/ntfy-alert.sh default "Router ${name}: update available" "$message" || return 0
+  echo "$current" >"$seen_file"
+}
+
+{% for name, ref in router_container_images.items() %}
+check_image {{ name | quote }} {{ ref | quote }}
+{% endfor %}

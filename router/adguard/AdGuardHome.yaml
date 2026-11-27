@@ -2,9 +2,10 @@
 # "Containers"). Successor to jails/dns/files/AdGuardHome.yaml — that file was the
 # source for this one; once the dns jail is retired, THIS is the only copy.
 #
-# Still a COMPLETE schema-v34 config: AdGuard does not merge a partial file with its
-# defaults (it refuses to parse or starts the setup wizard). Image is pinned to the
-# same version the jail ran (adguard/adguardhome:v0.107.79), so the schema matches.
+# Still a COMPLETE schema-v35 config: AdGuard does not merge a partial file with its
+# defaults (it refuses to parse or starts the setup wizard). The schema matches the
+# pinned image (adguard/adguardhome:v1.0.0 since 2026-11-20; its migration from the
+# jail's v0.107.79, schema 34 to 35, changed nothing but schema_version).
 # When bumping the image, let AdGuard migrate the file on the router, then copy the
 # migrated version back here.
 #
@@ -278,4 +279,4 @@ os:
   group: ""
   user: ""
   rlimit_nofile: 0
-schema_version: 34
+schema_version: 35

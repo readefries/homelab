@@ -537,3 +537,13 @@ carp_prefix6: 64
 # (853) from the CARP VIP to the local `dns` jail — these can't go through the
 # `ingress` Caddy jail since they aren't HTTP.
 ext_if: "rge0" # was re0 — see jail_interface comment above for why this changed
+
+# ------------------------------------------------------------- RB5009 container images
+# The image tags the router's containers run (router/rb5009-containers.rsc, router/README.md
+# "Containers"). The router can't be read from here, so this is the repo's record of what's
+# pinned; check-router-images.sh (alerting role) compares it daily with Docker Hub and
+# sends an ntfy alert when a newer release exists. Bump here, in the .rsc and on the
+# router together, then `--tags alerting` so the check knows.
+router_container_images:
+  adguard: "adguard/adguardhome:v1.0.0"
+  mosquitto: "eclipse-mosquitto:2.1.4-alpine"

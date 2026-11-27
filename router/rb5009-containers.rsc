@@ -53,8 +53,11 @@ add list=mosquitto src=usb1/mosquitto/config dst=/mosquitto/config comment="mosq
 add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitto persistence"
 
 # --- Containers ----------------------------------------------------------------------
-# Images are pinned to the versions the jails ran (AdGuard 0.107.79, Mosquitto 2.1.2),
-# so the config schema/behaviour is identical on day one. Bump deliberately.
+# Images were pinned to the versions the jails ran (AdGuard 0.107.79, Mosquitto 2.1.2),
+# so the config schema/behaviour was identical on day one; AdGuard is on v1.0.0 since
+# 2026-11-20 and Mosquitto on 2.1.4 since 2026-11-27. Bump deliberately: a daily
+# check on mnemonic alerts on new releases; the steps are in router/README.md,
+# "Updating the images". The tags are also in router_container_images in group_vars.
 #
 # memory-high is a soft cap (reclaim pressure, not OOM-kill): the jails used ~85 MB
 # (AdGuard) and a few MB (Mosquitto); the router has ~860 MB free. Routing must win.
@@ -62,11 +65,11 @@ add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitt
 # dns= is the container's own /etc/resolv.conf — only used for pulling filter lists
 # before AdGuard's own resolver is up, so point it at Quad9, never at AdGuard itself.
 /container
-add name=adguard remote-image=adguard/adguardhome:v0.107.79 interface=veth-adguard \
+add name=adguard remote-image=adguard/adguardhome:v1.0.0 interface=veth-adguard \
     root-dir=usb1/containers/adguard mountlists=adguard hostname=adguard dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=256M \
     comment="AdGuard Home - see router/README.md Containers"
-add name=mosquitto remote-image=eclipse-mosquitto:2.1.2-alpine interface=veth-mosquitto \
+add name=mosquitto remote-image=eclipse-mosquitto:2.1.4-alpine interface=veth-mosquitto \
     root-dir=usb1/containers/mosquitto mountlists=mosquitto hostname=mosquitto dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=64M \
     comment="Mosquitto - see router/README.md Containers"
