@@ -67,7 +67,9 @@ TODO:
          - files/config: `[sharing]` `type = csv`, `collection_by_map = true`
          - collection-db/sharing.csv (under the collections dir, so already in the
            backup) from Ansible, one `map;/readefries/<kid>-shared/;/<kid>/calendar/;
-           none;readefries;readefries;rw;True;True;False;False;0;0;;` line per kid
+           none;<kid>;readefries;rw;True;True;False;False;0;0;;` line per kid. Owner
+           must be the kid, not readefries: the web UI hides map shares the viewer
+           owns (CollectionsScene.js `_show_collections`), CalDAV clients don't care
        Rollout: deploy, run the test with B=http://172.16.3.14:5232, check on a real
        client (GNOME, phone), then drop the two readefries_mirror_* pairs from
        /root/.vdirsyncer/config and delete readefries/hannah + readefries/piter (the
