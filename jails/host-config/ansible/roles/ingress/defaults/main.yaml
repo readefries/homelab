@@ -3,11 +3,10 @@
 # is every site that lives at home, so mnemonic needs no override; the edge VPS sets
 # its own list in host_vars/edge.yaml. Move a key between the two when a service moves.
 ingress_sites:
-  - vaultwarden
   - staartklok
   - dns
   - syncthing
   - immich
   - grafana
   - zigbee
-# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi (2026-11-28)
+# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi, vaultwarden (2026-11-28)

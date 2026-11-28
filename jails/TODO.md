@@ -72,7 +72,13 @@ TODO:
   for the certificate, served by the edge's ingress only. From outside: 403. This is
   the pattern for every LAN-only service on the edge (wg-home clients route
   10.20.0.0/24 since 2026-11-28; the phone needs its regenerated config).
-  Next: vaultwarden the same way (job moves to host_vars/edge.yaml too).
+  vaultwarden MOVED 2026-11-28: jail on the edge (10.20.0.9), 4 users / 1219 ciphers
+  checked on both sides, backup from the edge, CNAME -> edge, AdGuard rewrite ->
+  10.20.0.11 (home takes the tunnel, so /admin stays LAN-only), served by the edge's
+  ingress only. mnemonic's jail stopped, boot off; extra pre-move copy in
+  /root/vaultwarden-data-premove-20261128.tgz on mnemonic (delete with the cleanup).
+  Left on mnemonic: syncthing, metrics (grafana), zigbee2mqtt, p1meter, automations,
+  immich + redis, the dns/mqtt rollback jails, codeberg runner (not needed).
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.
