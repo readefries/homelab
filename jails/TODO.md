@@ -70,10 +70,13 @@ TODO:
            none;<kid>;readefries;rw;True;True;False;False;0;0;;` line per kid. Owner
            must be the kid, not readefries: the web UI hides map shares the viewer
            owns (CollectionsScene.js `_show_collections`), CalDAV clients don't care
-       Rollout: deploy, run the test with B=http://172.16.3.14:5232, check on a real
-       client (GNOME, phone), then drop the two readefries_mirror_* pairs from
-       /root/.vdirsyncer/config and delete readefries/hannah + readefries/piter (the
-       copies), after a snapshot. Clients will see the shares as new calendars.
+       DONE 2026-11-28: deployed (448a6fb, 8 shares incl. elizabeth/arthur, 89/89 on
+       prod), checked against Soverin (all 8 pairs identical by UID). The two
+       readefries_mirror_* pairs are out of /root/.vdirsyncer/config (backup:
+       config.pre-mirror-removal-20261128, old status in status-removed-20261128/),
+       and the copies readefries/hannah + readefries/piter are deleted. Snapshots
+       caldav/root@pre-sharing-20261128 and @pre-mirror-delete-20261128 can go after
+       a quiet week.
     B. feeds -> a small cron in the caldav jail (or vdirsyncer for just these two), or
        subscribe to the .ics URLs in the client instead.
     C. Soverin pairs -> into the caldav jail (Ansible template, vault secrets, Radicale
