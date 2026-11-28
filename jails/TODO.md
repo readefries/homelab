@@ -12,11 +12,21 @@ TODO:
     | syncthing | VPS? | depends on where the synced devices are; data size? |
     | backup (rclone -> Filen) | VPS | follows the data |
     | immich + redis | VPS? | ~24 GB library + pgdata; VPS storage cost vs keeping a box at home |
-    | codeberg_runner_bsd | VPS | needs FreeBSD, no home dependency |
+    | codeberg_runner_bsd | not moving | not needed (2026-11-28); retire with mnemonic, or earlier |
     | zigbee2mqtt | home | ConBee USB stick: router via USB hub + serial passthrough, or a small device (also blocks on node20 EOL, see below) |
     | p1meter | home | USB cable to the smart meter: same options as zigbee2mqtt |
     | automations | home or VPS | tiny, only needs Mosquitto (router) reachable |
     | unifi | home or VPS | APs must reach the controller (L3 inform URL over WireGuard works); APs keep running without it |
+  Edge status: phase 1 (base) DONE 2026-11-28 — FreeBSD 15.1-p7 (pkgbase), Ansible
+  `--limit edge` (edge_nodes, roles/edge-base): doas only for wheel, root without
+  password, SSH keys only + blocklistd, syslogd off the network, pf (only 22 open)
+  loaded with an automatic rollback, IPv6 gateway (nuageinit left it out), ZFS ARC
+  1 GiB. Reinstalled once that day: a forced `pkg delete` of a lib32 base package took
+  the FreeBSD-set-* metas with it and `pkg autoremove` then wiped the base system.
+  On pkgbase: never `pkg delete -f` a FreeBSD-* package, always `autoremove -n` first.
+  The 201 leftover -dbg/-lib32/-dev/tests packages can be cleaned up deliberately.
+  Next: phase 2 (Bastille, jails on loopback + pf NAT, WireGuard to the RB5009), then
+  pocket_id as the first jail.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.

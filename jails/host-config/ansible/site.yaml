@@ -216,3 +216,13 @@
   tags: [net-recover]
   roles:
     - net-recover
+
+# The off-site VPS (edge.xs4some.nl). Its own base role instead of `bootstrap`, whose
+# roles assume mnemonic's LAN. Run alone with `--tags edge`; becomes root with doas
+# (host_vars/edge.yaml). See the edge_nodes comment in the inventory.
+- name: Edge VPS base setup and hardening
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-base

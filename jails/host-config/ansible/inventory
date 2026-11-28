@@ -113,3 +113,13 @@ mnemonic
 # working, once the admin UI setting was finally set.
 [immich_ml_hosts]
 mnemonic
+
+# ------------------------------------------------------------------------------ edge
+#
+# Off-site FreeBSD VPS (OVH, edge.xs4some.nl) that takes over what the RB5009 can't
+# run, so mnemonic can be retired (jails/TODO.md). Deliberately NOT in freebsd_hosts:
+# those roles assume mnemonic's LAN (rge0, 172.16.3.x, CARP). Named *_nodes, not
+# *_hosts: the alerting role treats every *_hosts group as the name of a Bastille jail
+# that must be running. Connection details are in host_vars/edge.yaml.
+[edge_nodes]
+edge

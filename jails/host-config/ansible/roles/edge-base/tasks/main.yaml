@@ -1,0 +1,208 @@
+---
+# Base setup and hardening for the edge VPS (edge_nodes). Jails and services come in
+# later roles. Mostly undoing the cloud image's defaults: root without a password,
+# SSH passwords allowed, syslogd listening on the internet, no firewall.
+
+# nuageinit (the image's cloud-init, first boot only) wrote the OVH name to
+# /etc/rc.conf.d/hostname, which overrides rc.conf. So set it there; its network and
+# routing files next to it (DHCP v4, static v6) stay as nuageinit wrote them.
+- name: Set the hostname
+  community.general.sysrc:
+    name: hostname
+    value: "{{ edge_hostname }}"
+    path: /etc/rc.conf.d/hostname
+  register: _edge_hostname
+
+- name: Drop the hostname from rc.conf (rc.conf.d wins anyway)
+  community.general.sysrc:
+    name: hostname
+    state: absent
+
+- name: Apply the hostname now
+  ansible.builtin.command: hostname {{ edge_hostname }}
+  when: _edge_hostname is changed
+  changed_when: true
+
+# nuageinit wrote ipv6_static_routes="vtnet0" without the matching ipv6_route_vtnet0,
+# so there was no IPv6 default route. Replace it with the gateway from the metadata.
+- name: Set the IPv6 default gateway
+  community.general.sysrc:
+    name: ipv6_defaultrouter
+    value: "{{ edge_ipv6_gateway }}"
+    path: /etc/rc.conf.d/routing
+  register: _edge_v6gw
+
+- name: Drop nuageinit's incomplete IPv6 static route
+  community.general.sysrc:
+    name: ipv6_static_routes
+    state: absent
+    path: /etc/rc.conf.d/routing
+
+- name: Apply the IPv6 default route now
+  ansible.builtin.shell: >-
+    route -6 change default {{ edge_ipv6_gateway }} 2>/dev/null ||
+    route -6 add default {{ edge_ipv6_gateway }}
+  when: _edge_v6gw is changed
+  changed_when: true
+
+# --------------------------------------------------------------------- privileges
+# Only wheel (the freebsd user) may become root; Ansible needs it without a password.
+- name: Install doas
+  community.general.pkgng:
+    name: doas
+
+- name: Write a minimal doas.conf
+  ansible.builtin.copy:
+    dest: /usr/local/etc/doas.conf
+    content: |
+      # Managed by Ansible (edge-base). Only wheel may become root, without a
+      # password (Ansible's become). Not the package sample, so doas upgrades keep it.
+      permit nopass :wheel
+    mode: "0640"
+    validate: doas -C %s
+
+# The image ships root with an empty password (any wheel member could `su` freely).
+# `-h -` sets it to "*": no password login at all. Recovery is the OVH KVM console in
+# single-user mode.
+- name: Check whether root still has a usable password
+  ansible.builtin.command:
+    argv: [awk, "-F:", '$1 == "root" { print $2 }', /etc/master.passwd]
+  register: _edge_root_pw
+  changed_when: false
+
+- name: Disable root's password
+  ansible.builtin.command: pw usermod root -h -
+  when: _edge_root_pw.stdout != "*"
+  changed_when: true
+
+# --------------------------------------------------------------------------- ssh
+- name: Harden sshd (keys only, no root, report failures to blocklistd)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^#?{{ item.key }} "
+    line: "{{ item.key }} {{ item.value }}"
+    validate: sshd -t -f %s
+  loop:
+    - { key: PasswordAuthentication, value: "no" }
+    - { key: KbdInteractiveAuthentication, value: "no" }
+    - { key: PermitRootLogin, value: "no" }
+    - { key: UseBlocklist, value: "yes" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Reload sshd
+
+- name: Enable blocklistd
+  community.general.sysrc:
+    name: blocklistd_enable
+    value: "YES"
+
+- name: Start blocklistd
+  ansible.builtin.service:
+    name: blocklistd
+    state: started
+
+# ----------------------------------------------------------------------- syslogd
+# The default listens on UDP 514 on every address, i.e. the internet. -ss: no network
+# socket at all, local logging only.
+- name: Keep syslogd off the network
+  community.general.sysrc:
+    name: syslogd_flags
+    value: "-ss"
+  notify: Restart syslogd
+
+# -------------------------------------------------------------------------- pkg
+# Ports on `latest` like mnemonic (pkg_branch in group_vars); base comes from the
+# pkgbase repo of the installed release.
+- name: Point pkg at the latest branch, keep pkgbase enabled
+  ansible.builtin.copy:
+    dest: /usr/local/etc/pkg/repos/FreeBSD.conf
+    content: |
+      # Managed by Ansible (edge-base) — see pkg_branch in group_vars.
+      FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/{{ host_pkg_branch }}" }
+      FreeBSD-ports-kmods: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/kmods_{{ host_pkg_branch }}_${VERSION_MINOR}" }
+      FreeBSD-base: { enabled: yes }
+    mode: "0644"
+
+# -------------------------------------------------------------------------- zfs
+- name: Cap the ZFS ARC (persistent)
+  ansible.posix.sysctl:
+    name: vfs.zfs.arc_max
+    value: "{{ edge_zfs_arc_max }}"
+    sysctl_file: /etc/sysctl.conf
+    reload: true
+
+# --------------------------------------------------------------------------- pf
+# Loading a firewall over the SSH connection it might cut off: a rollback that
+# disables pf after 120 s is armed first, then a FRESH SSH connection from the control
+# node (no ControlMaster reuse) proves the new rules let us in, and only then is the
+# rollback cancelled. If that check fails, the play stops and pf turns itself off.
+# Apply the sshd and syslogd changes now, not at the end: if the pf section below
+# fails, handlers would otherwise be skipped, and a rerun no longer notifies them.
+- name: Run pending handlers before touching the firewall
+  ansible.builtin.meta: flush_handlers
+
+# `pfctl -n` (the validate below) needs the pf module, which isn't loaded until pf is
+# first enabled.
+- name: Load the pf and pflog kernel modules
+  ansible.builtin.command: kldload -n {{ item }}
+  loop: [pf, pflog]
+  changed_when: false
+
+- name: Render pf.conf
+  ansible.builtin.template:
+    src: pf.conf.j2
+    dest: /etc/pf.conf
+    mode: "0600"
+    validate: pfctl -nf %s
+  register: _edge_pf_conf
+
+- name: Enable pf at boot
+  community.general.sysrc:
+    name: pf_enable
+    value: "YES"
+
+- name: Enable pflog at boot (logs the blocked packets, `tcpdump -n -e -i pflog0`)
+  community.general.sysrc:
+    name: pflog_enable
+    value: "YES"
+
+- name: Check whether pf is running
+  ansible.builtin.command: pfctl -s info
+  register: _edge_pf_info
+  changed_when: false
+  failed_when: false
+
+- name: Load the firewall with an automatic rollback
+  when: >-
+    _edge_pf_conf is changed or
+    'Status: Enabled' not in _edge_pf_info.stdout
+  block:
+    - name: Arm the rollback (pf off in 120 s unless cancelled)
+      ansible.builtin.command: >
+        daemon -f -p /var/run/pf-rollback.pid
+        sh -c 'sleep 120; pfctl -d; logger -t edge-base "pf rolled back: new rules were not confirmed"'
+      changed_when: true
+
+    - name: Load the rules and enable pf
+      ansible.builtin.shell: >-
+        pfctl -f /etc/pf.conf &&
+        { pfctl -s info | grep -q 'Status: Enabled' || pfctl -e; }
+      changed_when: true
+
+    - name: Start pflog
+      ansible.builtin.service:
+        name: pflog
+        state: started
+
+    - name: Prove a new SSH connection still gets in
+      ansible.builtin.command: >
+        ssh -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=15
+        -o StrictHostKeyChecking=accept-new
+        {{ ansible_user }}@{{ ansible_host }} true
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Cancel the rollback
+      ansible.builtin.shell: pkill -F /var/run/pf-rollback.pid; rm -f /var/run/pf-rollback.pid
+      changed_when: true
