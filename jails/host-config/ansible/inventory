@@ -25,8 +25,9 @@ edge
 
 # Vaultwarden is stateful and pinned to a single host (no active/passive — it holds the
 # real vault). Stays on mnemonic permanently now that asgard is retired.
+# On the edge VPS since 2026-11-28; mnemonic's vaultwarden jail is stopped (rollback copy).
 [vaultwarden_hosts]
-mnemonic
+edge
 
 # Syncthing is stateful and pinned to a single host, same rationale as vaultwarden
 # above (it holds the real synced data — no active/passive failover story here).

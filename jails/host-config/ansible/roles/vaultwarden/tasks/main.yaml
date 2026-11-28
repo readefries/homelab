@@ -1,9 +1,34 @@
 ---
-- name: Create Vaultwarden jail
+- name: Create Vaultwarden jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create vaultwarden {{ freebsd_release }} {{ vaultwarden_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/vaultwarden
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS (vaultwarden lives there since 2026-11-28): template copied here, jail on
+# bastille0, pinned to the latest pkg branch before its packages go in.
+- name: Copy the vaultwarden Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../vaultwarden/bastille/"
+    dest: "{{ bastille_template_source }}/vaultwarden/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create Vaultwarden jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create vaultwarden {{ freebsd_release }} {{ vaultwarden_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/vaultwarden
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Pin the vaultwarden jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: vaultwarden
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply Vaultwarden Bastille template
   ansible.builtin.command: >

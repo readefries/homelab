@@ -94,7 +94,7 @@ pkg_branch_exclude_jails: []
 # even now there's only one: dns, web, ingress, redis. Everything below is
 # pinned to a single host by the inventory, so it keeps one shared address here. They
 # sit in mnemonic's .3 range because that's where they actually run.
-vaultwarden_jail_ip: "172.16.3.9"
+vaultwarden_jail_ip: "10.20.0.9" # on the edge VPS since 2026-11-28 (was 172.16.3.9 on mnemonic)
 backup_jail_ip: "172.16.3.10"
 syncthing_jail_ip: "172.16.3.13"
 caldav_jail_ip: "10.20.0.14" # on the edge VPS since 2026-11-28 (was 172.16.3.14 on mnemonic)
@@ -445,12 +445,7 @@ host_metrics_interfaces: [rge0, rge1]
 metrics_router_host: "172.16.3.254"
 metrics_router_snmp_user: "metrics"
 backup_jobs:
-  - name: vaultwarden
-    src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
-    mount: "/mnt/vaultwarden"
-    dest: "filen:/backups/vaultwarden"
-    retention_days: 30
-    schedule: "0 3 * * *" # daily 03:00, same as the k3s CronJob
+  # vaultwarden: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
   # caldav: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
   - name: zigbee2mqtt
     src: "/usr/local/bastille/jails/zigbee2mqtt/root/var/db/z2m"

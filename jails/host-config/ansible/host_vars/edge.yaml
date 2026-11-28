@@ -98,3 +98,11 @@ backup_jobs:
     dest: "filen:/backups/unifi"
     retention_days: 30
     schedule: "0 3 * * *"
+  # Vaultwarden's data dir (db.sqlite3 + rsa_key.pem, attachments, config.json). Same
+  # Filen destination as on mnemonic.
+  - name: vaultwarden
+    src: "/usr/local/bastille/jails/vaultwarden/root/usr/local/www/vaultwarden/data"
+    mount: "/mnt/vaultwarden"
+    dest: "filen:/backups/vaultwarden"
+    retention_days: 30
+    schedule: "0 3 * * *"
