@@ -73,8 +73,9 @@ mnemonic
 
 # Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl, LAN-only). Stateful, single
 # host, backed up by the backup jail. See jails/metrics/README.md.
+# On the edge VPS since 2026-11-28; mnemonic's metrics jail is stopped (rollback copy).
 [metrics_hosts]
-mnemonic
+edge
 
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.

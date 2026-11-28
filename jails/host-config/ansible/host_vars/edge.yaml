@@ -107,3 +107,18 @@ backup_jobs:
     dest: "filen:/backups/vaultwarden"
     retention_days: 30
     schedule: "0 3 * * *"
+  # Grafana's own db (users, prefs); dashboards are provisioned from the repo.
+  - name: metrics_grafana
+    src: "/usr/local/bastille/jails/metrics/root/var/db/grafana"
+    mount: "/mnt/metrics_grafana"
+    dest: "filen:/backups/metrics_grafana"
+    retention_days: 30
+    schedule: "0 3 * * *"
+  # VictoriaMetrics' SNAPSHOTS dir (the 02:40 vm-snapshot cron leaves one fresh one),
+  # not its live data. Restore: see jails/metrics/README.md.
+  - name: metrics_vm
+    src: "/usr/local/bastille/jails/metrics/root/var/db/victoria-metrics/snapshots"
+    mount: "/mnt/metrics_vm"
+    dest: "filen:/backups/metrics_vm"
+    retention_days: 30
+    schedule: "0 3 * * *"

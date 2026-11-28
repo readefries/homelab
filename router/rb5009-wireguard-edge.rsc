@@ -39,6 +39,13 @@ add chain=input action=accept in-interface-list=WAN protocol=udp dst-port=51821 
 add chain=forward action=accept in-interface=wg-edge out-interface=bridge dst-address=172.16.3.0/24 comment="fwd: edge VPS -> home jails only" place-before=[find comment="fwd: drop everything else"]
 add chain=forward action=accept in-interface-list=LAN out-interface=wg-edge comment="fwd: LAN/WireGuard -> edge VPS" place-before=[find comment="fwd: drop everything else"]
 
+# SNMP for the metrics jail on the edge (10.20.0.25, since 2026-11-28): the router itself
+# only accepts ICMP from wg-edge, and the SNMPv3 user `metrics` was limited to the old
+# jail address. Applied live.
+/snmp community set [find name=metrics] addresses=172.16.3.25/32,10.20.0.25/32
+/ip firewall filter
+add chain=input action=accept in-interface=wg-edge protocol=udp dst-port=161 src-address=10.20.0.25 comment="in: SNMP from the edge metrics jail" place-before=[find comment="in: drop everything else (WAN)"]
+
 # ------------------------------------------------------------ afterwards
 # Hand the router's public key to the edge, then run the edge play again:
 #   /interface wireguard print where name=wg-edge

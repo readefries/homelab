@@ -2,12 +2,51 @@
 # metrics jail — Telegraf (MQTT) -> VictoriaMetrics -> Grafana. Single host, stateful
 # (time series + Grafana's db, both backed up by the backup jail). Grafana is reached
 # LAN-only through the ingress jail at metrics_grafana_host. See jails/metrics/README.md.
+# On the edge VPS since 2026-11-28 (metrics_hosts).
 
-- name: Create metrics jail
+- name: Create metrics jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create metrics {{ freebsd_release }} {{ metrics_jail_ip }} {{ jail_interface }}
   args:
     creates: "{{ metrics_jail_dir }}"
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS (metrics lives there since 2026-11-28): template + files/ (provisioning,
+# dashboards) copied here, jail on bastille0, pinned to latest before its packages.
+- name: Copy the metrics Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../metrics/{{ item }}/"
+    dest: "{{ bastille_template_source }}/metrics/{{ 'files/' if item == 'files' else '' }}"
+    mode: preserve
+  loop: [bastille, files]
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create metrics jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create metrics {{ freebsd_release }} {{ metrics_jail_ip }}
+  args:
+    creates: "{{ metrics_jail_dir }}"
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Pin the metrics jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: metrics
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+# Hairpin: from a jail on the edge, auth.xs4some.nl (Pocket-ID, Grafana's OIDC) resolves
+# to the edge's own public address, and pf's rdr doesn't apply to traffic the host
+# sends to itself. Grafana's server-side token/userinfo calls would fail; point the
+# name at the edge's ingress jail instead.
+- name: Reach the edge's own ingress directly for auth.xs4some.nl (edge)
+  ansible.builtin.blockinfile:
+    path: "{{ metrics_jail_dir }}/root/etc/hosts"
+    marker: "# {mark} ANSIBLE MANAGED edge hairpin"
+    block: |
+      {{ ingress_jail_ip }} auth.xs4some.nl
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Start metrics jail
   ansible.builtin.command: bastille start metrics
