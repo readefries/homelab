@@ -229,7 +229,7 @@
 # syslog-piped CARP failover alert) — host-level, so it targets every jail host
 # directly rather than a per-service group. See roles/alerting/tasks/main.yaml.
 - name: Deploy jail-host alerting
-  hosts: freebsd_hosts
+  hosts: freebsd_hosts:edge_nodes # the edge: its own jails, ZFS and backups
   become: true
   tags: [alerting]
   roles:

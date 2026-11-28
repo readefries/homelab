@@ -45,6 +45,7 @@ mnemonic
 
 [backup_hosts]
 mnemonic
+edge
 
 # Empty since 2026-11-12: Mosquitto runs as a container on the RB5009 (router/README.md,
 # "Containers"). The `mqtt` jail is stopped with boot off and kept only for rollback.

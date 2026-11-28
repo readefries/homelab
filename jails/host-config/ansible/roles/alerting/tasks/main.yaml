@@ -14,6 +14,11 @@
     mode: "0600"
   no_log: true
 
+# ntfy-alert.sh posts with curl. mnemonic always had it; the edge VPS image doesn't.
+- name: Install curl for ntfy-alert.sh
+  community.general.pkgng:
+    name: curl
+
 - name: Deploy shared alerting scripts
   ansible.builtin.copy:
     src: "{{ item }}"
@@ -133,6 +138,7 @@
     owner: root
     group: wheel
     mode: "0755"
+  when: inventory_hostname in groups['freebsd_hosts'] # once, not on the edge too
 
 # For mosquitto_sub only; the package's broker (mosquitto_enable) is never enabled
 # on the host.
@@ -164,7 +170,9 @@
       {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
       */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
       {% endif %}
+      {% if inventory_hostname in groups['freebsd_hosts'] %}
       15 9 * * * root /usr/local/sbin/check-router-images.sh >> /var/log/alerting.log 2>&1
+      {% endif %}
       {% if inventory_hostname in groups['backup_hosts'] %}
       0 8 * * * root /usr/local/sbin/check-backups.sh >> /var/log/alerting.log 2>&1
       {% endif %}
@@ -190,4 +198,5 @@
     line: 'kern.notice                                    |/usr/local/sbin/carp-alert.sh'
     insertafter: '^!\*$'
   notify: restart syslogd
+  when: inventory_hostname in groups['freebsd_hosts'] # CARP is mnemonic-only
 

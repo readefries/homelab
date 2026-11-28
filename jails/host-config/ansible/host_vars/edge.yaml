@@ -63,3 +63,20 @@ ingress_jail_ip6: "fd00:20::11"
 ingress_sites:
   - edge
   - auth # pocket_id, moved 2026-11-28
+
+# ------------------------------------------------------------------------- backup
+# The edge's own backup jail (same role, rclone -> the same Filen account). This list
+# REPLACES group_vars' backup_jobs on the edge; a job moves here with its service.
+backup_jail_ip: "10.20.0.10"
+# Also replaces group_vars' backup_sync_jobs (the immich library sync): without this the
+# edge inherited it and mounted/cron'd an empty /zroot/immich/library (2026-11-28).
+backup_sync_jobs: []
+backup_jobs:
+  # Pocket-ID's data dir: pocket-id.db (jail-backup.sh's sqlite check globs for it) and
+  # uploads/. Same Filen destination as when it ran on mnemonic.
+  - name: pocket_id
+    src: "/usr/local/bastille/jails/pocket_id/root/var/db/pocket-id/data"
+    mount: "/mnt/pocket_id"
+    dest: "filen:/backups/pocket_id"
+    retention_days: 30
+    schedule: "0 3 * * *"

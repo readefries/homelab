@@ -1,9 +1,36 @@
 ---
-- name: Create backup jail
+# Runs on mnemonic and on the edge VPS (backup_hosts); each backs up its own jails,
+# listed in its own backup_jobs (group_vars for mnemonic, host_vars/edge.yaml for the
+# edge), to the same Filen account.
+- name: Create backup jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create backup {{ freebsd_release }} {{ backup_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/backup
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge: template copied here (mnemonic's are synced by bastille-install), jail on
+# bastille0 like the edge's other jails.
+- name: Copy the backup Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../backup/bastille/"
+    dest: "{{ bastille_template_source }}/backup/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Copy the backup scripts to the edge's template (CP'd by the Bastillefile)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../backup/files/"
+    dest: "{{ bastille_template_source }}/backup/files/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create backup jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create backup {{ freebsd_release }} {{ backup_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/backup
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply backup Bastille template
   ansible.builtin.command: >
