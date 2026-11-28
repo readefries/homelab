@@ -15,6 +15,11 @@
 #   explicitly (jails/host-config/ansible/roles/ingress/templates/Caddyfile.j2,
 #   jails/dns/files/AdGuardHome.yaml).
 # - SPLIT tunnel: clients route only the LAN, the tunnel range and the /48 through home.
+#   Plus the edge VPS's jail range 10.20.0.0/24 (since 2026-11-28): LAN-only services
+#   that moved there (unifi, ...) are reached over wg-home -> router -> wg-edge, so
+#   their AdGuard rewrite points at the edge's ingress jail 10.20.0.11. Changed live with
+#   `peers set [find name=...] client-allowed-address=...`; existing devices need their
+#   config regenerated (router/wg-client-config.sh).
 #   Everything else goes out directly, so internet on the phone keeps working while home
 #   is down. DNS is the dns jail, so filtering and the LAN-only names (immich, grafana,
 #   syncthing, ...) work through the tunnel.
@@ -51,11 +56,11 @@ add chain=forward action=accept in-interface=wg-home out-interface=bridge commen
 add interface=wg-home name=hendrik-phone private-key=auto allowed-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
 add interface=wg-home name=hendrik-laptop private-key=auto allowed-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
 
 # ------------------------------------------------------- later: Back To Home
 # Only once every device is on wg-home and Tailscale is retired. Not run by this import.
