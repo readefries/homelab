@@ -5,7 +5,6 @@
 ingress_sites:
   - vaultwarden
   - caldav
-  - auth
   - staartklok
   - dns
   - syncthing
@@ -13,3 +12,4 @@ ingress_sites:
   - unifi
   - grafana
   - zigbee
+# Moved to the edge VPS (host_vars/edge.yaml): auth (2026-11-28)

@@ -31,8 +31,22 @@ TODO:
   and the edge's own ingress (same `ingress` role, per-host `ingress_sites`; pf rdr
   80/443 + 443/udp on both families; test page https://edge.xs4some.nl). Jails use
   Cloudflare/OVH DNS: Quad9 answers REFUSED to this OVH address.
-  Next: pocket_id on the edge (jail + data, `auth` into the edge's ingress_sites,
-  auth.xs4some.nl A/AAAA to the edge at deSEC). Then service by service.
+  pocket_id MOVED 2026-11-28: jail on the edge (10.20.0.20), data copied (3 users),
+  auth.xs4some.nl CNAME -> edge.xs4some.nl, Grafana login verified; `auth` is only in
+  the edge's ingress_sites now. Left over:
+    - pocket_id has NO Filen backup (it never had one after zrepl/asgard went). Needs a
+      backup on the edge: a backup jail there, or a small job first. Do this before
+      moving vaultwarden/caldav, which do have backups at home.
+    - mnemonic: the stopped pocket_id jail (rollback copy) and its rc.conf alias
+      (ifconfig_rge0_alias3, 172.16.3.20). Don't run the pocket_id role on mnemonic to
+      remove it: as standby it drops alias3, and a gap in the aliasN numbering stops
+      netif at boot (immich_ml is alias4). Renumber or remove deliberately.
+    - the moving recipe that worked: role made edge-aware (template copy + loopback
+      create), stop on mnemonic, sqlite WAL checkpoint + integrity check, tar across,
+      chown inside the jail; key in the edge's ingress_sites and mnemonic's Caddy
+      pointed at the edge jail over wg-edge for the DNS TTL; then the CNAME. Restart
+      Caddy on the edge if it tried ACME before DNS moved (it backs off to ZeroSSL).
+  Next: a backup on the edge, then vaultwarden / caldav the same way.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.
