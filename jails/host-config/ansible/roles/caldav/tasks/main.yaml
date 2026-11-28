@@ -101,6 +101,66 @@
   when: _caldav_shares_written is changed
   changed_when: true
 
+# .ics feeds (caldav_feeds): vdirsyncer in this jail (PKG in the Bastillefile), run
+# from cron as root, talking to Radicale on the jail IP — not through ingress.
+- name: Create vdirsyncer config and status directories
+  ansible.builtin.file:
+    path: "{{ caldav_jail_root }}{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - /usr/local/etc/vdirsyncer
+    - /var/db/vdirsyncer/status
+
+- name: Write vdirsyncer config (feeds into Radicale)
+  ansible.builtin.template:
+    src: vdirsyncer.config.j2
+    dest: "{{ caldav_jail_root }}/usr/local/etc/vdirsyncer/config"
+    mode: "0600"
+  no_log: true
+
+# One-time move from the host, where these pairs ran from root's crontab until
+# 2026-11. Only the .items databases: they map each feed event to its Radicale item,
+# so the first run here updates in place instead of re-uploading everything. The
+# .collections files hold a hash of the old storage config and are rebuilt. Harmless
+# once the host copies are gone (the source test skips it).
+- name: Carry over feed sync status from the host's old vdirsyncer
+  ansible.builtin.shell: >
+    test -f /root/.vdirsyncer/status/{{ item.name }}.items &&
+    cp -p /root/.vdirsyncer/status/{{ item.name }}.items
+    {{ caldav_jail_root }}/var/db/vdirsyncer/status/{{ item.name }}.items || true
+  args:
+    creates: "{{ caldav_jail_root }}/var/db/vdirsyncer/status/{{ item.name }}.items"
+  loop: "{{ caldav_feeds }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# vdirsyncer refuses to sync a pair until `discover` has written its .collections
+# file ("Please run `vdirsyncer discover <pair>`"), so do it here for new feeds
+# instead of letting the hourly cron fail. With `collections = null` it creates
+# nothing; stdin is closed so it can never wait on a prompt.
+- name: Discover new feed pairs
+  ansible.builtin.shell: >
+    jexec caldav vdirsyncer -c /usr/local/etc/vdirsyncer/config
+    discover {{ item.name }} < /dev/null
+  args:
+    creates: "{{ caldav_jail_root }}/var/db/vdirsyncer/status/{{ item.name }}.collections"
+  loop: "{{ caldav_feeds }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Ensure the jail has a cron.d directory
+  ansible.builtin.file:
+    path: "{{ caldav_jail_root }}/etc/cron.d"
+    state: directory
+    mode: "0755"
+
+- name: Install the hourly feed sync cron
+  ansible.builtin.template:
+    src: vdirsyncer.cron.j2
+    dest: "{{ caldav_jail_root }}/etc/cron.d/vdirsyncer"
+    mode: "0644"
+
 - name: Restart Radicale if config, users or shares changed
   ansible.builtin.command: bastille service caldav radicale restart
   when: >-

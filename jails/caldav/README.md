@@ -68,6 +68,25 @@ the collections in a user's own tree. Two ways around that:
 The shares replace an older `vdirsyncer` mirror (host-local, not in this repo) of the
 kids' calendars into `readefries/hannah` and `readefries/piter`; see `jails/TODO.md`.
 
+## Feeds
+
+Two public `.ics` feeds are pulled into readefries's collections, so they show up on
+every device without subscribing per client: Dutch holidays (`/readefries/holidays/`)
+and the Breda trash collection days (`/readefries/trash/`). `vdirsyncer` in this jail
+does it (`caldav_feeds` in `vars.yaml`; config `/usr/local/etc/vdirsyncer/config`,
+status `/var/db/vdirsyncer/status/`, both rendered/created by the caldav role). Cron
+runs it hourly at :23 (`/etc/cron.d/vdirsyncer`), one-way with the feed winning:
+events removed from the feed are deleted. Only warnings and errors are logged, in
+`/var/log/vdirsyncer.log`; a failed fetch just retries the next hour.
+
+```sh
+jexec caldav vdirsyncer -c /usr/local/etc/vdirsyncer/config sync   # run by hand
+jexec caldav tail /var/log/vdirsyncer.log
+```
+
+To add a feed: create the collection (as its owner, MKCALENDAR or the web UI), then
+add it to `caldav_feeds` and run `--tags caldav`.
+
 ## Users
 
 Five users, each with their own login and principal: `readefries`, `elizabeth`,

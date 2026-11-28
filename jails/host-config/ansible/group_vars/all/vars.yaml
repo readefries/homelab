@@ -329,6 +329,21 @@ caldav_calendar_shares:
   - { owner: piter, source: /piter/calendar/, user: arthur, path: /arthur/piter-shared/, permissions: rw }
   - { owner: elizabeth, source: /elizabeth/personal/, user: arthur, path: /arthur/elizabeth-shared/, permissions: rw }
 
+# .ics feeds pulled one-way into Radicale collections by vdirsyncer in the caldav jail
+# (the feed always wins; events dropped from the feed are deleted). The collection
+# must exist already and belong to `user` (vault password from caldav_user_passwords).
+# `name` is also the vdirsyncer pair name, which keys its sync status — renaming one
+# makes it start over. Moved from the host's /root/.vdirsyncer (jails/TODO.md).
+caldav_feeds:
+  - name: readefries_holidays
+    url: https://www.thunderbird.net/media/caldata/autogen/DutchHolidaysEnglish.ics
+    user: readefries
+    collection: /readefries/holidays/
+  - name: readefries_trash
+    url: https://www.breda.nl/trash-calendar/download/4817SJ/112?year
+    user: readefries
+    collection: /readefries/trash/
+
 # Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
 # is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once
 # by the syncthing role to seed config.xml non-interactively on first deploy.

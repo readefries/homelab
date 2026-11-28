@@ -1,0 +1,22 @@
+# Managed by Ansible (caldav role, caldav_feeds in group_vars). One-way: each .ics
+# feed is mirrored into a Radicale collection, the feed always wins.
+[general]
+status_path = "/var/db/vdirsyncer/status/"
+{% for f in caldav_feeds %}
+
+[pair {{ f.name }}]
+a = "{{ f.name }}_feed"
+b = "{{ f.name }}_radicale"
+collections = null
+conflict_resolution = "a wins"
+
+[storage {{ f.name }}_feed]
+type = "http"
+url = "{{ f.url }}"
+
+[storage {{ f.name }}_radicale]
+type = "caldav"
+url = "http://{{ caldav_jail_ip }}:5232{{ f.collection }}"
+username = "{{ f.user }}"
+password = "{{ caldav_user_passwords[f.user] }}"
+{% endfor %}

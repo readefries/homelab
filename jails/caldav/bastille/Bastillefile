@@ -16,6 +16,10 @@
 CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
 PKG py312-radicale
 SYSRC radicale_enable=YES
+# Pulls the .ics feeds (holidays, trash collection) into Radicale collections; config
+# and cron are rendered by the caldav role (caldav_feeds in group_vars). Same Python
+# flavour as Radicale, so it adds no second interpreter to the jail.
+PKG py312-vdirsyncer
 
 # files/config and files/rights are static (no other jail's IP/vars needed in them —
 # unlike ingress's Caddyfile.j2). The htpasswd `users` file is NOT CP'd here: it's

@@ -79,6 +79,11 @@ TODO:
        a quiet week.
     B. feeds -> a small cron in the caldav jail (or vdirsyncer for just these two), or
        subscribe to the .ics URLs in the client instead.
+       DONE 2026-11-28: vdirsyncer in the caldav jail, hourly, `caldav_feeds` in
+       group_vars (jails/caldav/README.md "Feeds"). Sync status carried over, counts
+       unchanged (33 holidays, 42 trash days). The feed pairs are out of the host
+       config (backup: config.pre-feeds-removal-20261128). Snapshot
+       caldav/root@pre-feeds-20261128 can go after a quiet week.
     C. Soverin pairs -> into the caldav jail (Ansible template, vault secrets, Radicale
        side on 172.16.3.14:5232, COPY the status dir or it re-syncs from scratch) until
        Soverin is retired; then final export and drop them.

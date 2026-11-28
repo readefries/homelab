@@ -1,0 +1,6 @@
+# Managed by Ansible (caldav role). Pulls the caldav_feeds .ics feeds into Radicale.
+# Hourly is plenty for holidays and trash days. Only warnings and errors are logged
+# (a failed fetch, e.g. breda.nl returning 500, just retries next hour).
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+23 * * * * root vdirsyncer -c /usr/local/etc/vdirsyncer/config -v WARNING sync >> /var/log/vdirsyncer.log 2>&1
