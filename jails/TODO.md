@@ -77,8 +77,15 @@ TODO:
   10.20.0.11 (home takes the tunnel, so /admin stays LAN-only), served by the edge's
   ingress only. mnemonic's jail stopped, boot off; extra pre-move copy in
   /root/vaultwarden-data-premove-20261128.tgz on mnemonic (delete with the cleanup).
-  Left on mnemonic: syncthing, metrics (grafana), zigbee2mqtt, p1meter, automations,
-  immich + redis, the dns/mqtt rollback jails, codeberg runner (not needed).
+  metrics MOVED 2026-11-28: jail on the edge (10.20.0.25) with VictoriaMetrics +
+  Grafana data, Telegraf reading MQTT (router) and the router's SNMP over wg-edge,
+  mnemonic's host Telegraf pushing there; grafana.xs4some.nl like unifi (AdGuard ->
+  10.20.0.11, CNAME -> edge for the cert, edge ingress only). The jail's /etc/hosts maps
+  auth.xs4some.nl to the edge ingress (hairpin: jails can't reach the host's own
+  public address through pf rdr). mnemonic's metrics jail stopped, boot off.
+  Left on mnemonic: syncthing, zigbee2mqtt, p1meter, automations, immich + redis, the
+  stopped rollback jails (dns, mqtt, pocket_id, caldav, unifi, vaultwarden, metrics),
+  codeberg runner (not needed). The edge has no host-metrics Telegraf yet.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.
