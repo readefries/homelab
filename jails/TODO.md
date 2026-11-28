@@ -49,7 +49,15 @@ TODO:
       chown inside the jail; key in the edge's ingress_sites and mnemonic's Caddy
       pointed at the edge jail over wg-edge for the DNS TTL; then the CNAME. Restart
       Caddy on the edge if it tried ACME before DNS moved (it backs off to ZeroSSL).
-  Next: vaultwarden / caldav the same way (job moves to host_vars/edge.yaml too).
+  caldav MOVED 2026-11-28: jail on the edge (10.20.0.14), 8680 items, sharing-test
+  89/89, feeds + Soverin sync working, backup from the edge; caldav.xs4some.nl CNAME ->
+  edge.xs4some.nl. mnemonic's caldav jail stopped, boot off (rollback copy).
+  STILL VIA MNEMONIC: AdGuard rewrites caldav.xs4some.nl -> 172.16.3.5 (home ingress),
+  so home devices and the host vdirsyncer go home -> wg-edge -> edge. When the AdGuard
+  rewrites are reworked: drop that rewrite (router/adguard/AdGuardHome.yaml, upload +
+  restart the container), THEN remove `caldav` from mnemonic's ingress_sites
+  (roles/ingress/defaults). `auth` never had a rewrite.
+  Next: vaultwarden the same way (job moves to host_vars/edge.yaml too).
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.
