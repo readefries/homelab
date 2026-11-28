@@ -61,6 +61,14 @@
     creates: /usr/local/bastille/jails/ingress
   when: inventory_hostname in groups.get('edge_nodes', [])
 
+- name: Pin the ingress jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: ingress
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
 # Bastille's create takes one interface; the edge jail's IPv6 is a ULA on the same
 # bastille0 (pf rdr/NAT66 in edge-base). Replace Bastille's `ip6 = disable;`.
 - name: Give the edge ingress jail its IPv6 (ULA on bastille0)

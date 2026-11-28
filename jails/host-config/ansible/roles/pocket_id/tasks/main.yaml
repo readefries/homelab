@@ -103,6 +103,14 @@
     creates: /usr/local/bastille/jails/pocket_id
   when: _pocket_id_active and _pocket_id_on_edge
 
+- name: Pin the pocket_id jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: pocket_id
+  when: _pocket_id_active and _pocket_id_on_edge
+
 - name: Apply the pocket_id Bastille template (active host only)
   ansible.builtin.command: >
     bastille template pocket_id {{ bastille_template_source }}/pocket-id

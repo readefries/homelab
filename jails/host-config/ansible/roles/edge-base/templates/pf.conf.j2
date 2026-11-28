@@ -58,5 +58,11 @@ pass quick on bastille0
 # WireGuard to the RB5009 (the edge dials out, so no inbound UDP rule on $ext_if).
 # Home may reach the host and the jails; what the edge may reach at home is enforced
 # on the router (wg-edge forward rules), not here.
+{% if inventory_hostname in groups.get('unifi_hosts', []) %}
+# UniFi's embedded mongod binds 127.0.0.1:27117, unauthenticated; in a jail that bind
+# becomes the jail's own address, which home could reach over the tunnel. The app's
+# own connection is jail-to-self on bastille0 and isn't affected.
+block in quick on $wg_if proto tcp to {{ unifi_jail_ip }} port 27117
+{% endif %}
 pass in on $wg_if from $home to { ($wg_if), $jail_net } keep state
 pass in on $wg_if inet proto icmp keep state

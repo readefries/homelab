@@ -28,6 +28,14 @@
     creates: /usr/local/bastille/jails/caldav
   when: inventory_hostname in groups.get('edge_nodes', [])
 
+- name: Pin the caldav jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: caldav
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
 - name: Apply caldav Bastille template
   ansible.builtin.command: >
     bastille template caldav {{ bastille_template_source }}/caldav

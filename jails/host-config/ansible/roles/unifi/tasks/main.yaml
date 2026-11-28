@@ -1,13 +1,39 @@
 ---
 # UniFi Network Application jail (AP controller). Stateful (device adoption keys, site
 # config), single host — same rationale as caldav/vaultwarden, no CARP/active-passive
-# story. See jails/unifi/README.md.
+# story. See jails/unifi/README.md. On the edge VPS since 2026-11-28 (unifi_hosts).
 
-- name: Create unifi jail
+- name: Create unifi jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create unifi {{ freebsd_release }} {{ unifi_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/unifi
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS: template copied here, jail on bastille0. The APs at home reach it over
+# wg-edge (the RB5009 routes the edge's jail range). Its MongoDB block lives in the
+# edge's pf.conf template (edge-base), not in the tasks at the end of this file.
+- name: Copy the unifi Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../unifi/bastille/"
+    dest: "{{ bastille_template_source }}/unifi/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create unifi jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create unifi {{ freebsd_release }} {{ unifi_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/unifi
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Pin the unifi jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: unifi
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply unifi Bastille template
   ansible.builtin.command: >
@@ -34,14 +60,15 @@
     block: |
       block in quick on {{ ext_if }} inet proto tcp to {{ unifi_jail_ip }} port 27117
   register: _unifi_pf
+  when: inventory_hostname in groups['freebsd_hosts'] # the edge's pf.conf is edge-base's template
 
 # Validate before loading. A bad pf.conf on this host takes DNS and ingress with it.
 - name: Validate pf.conf before loading
   ansible.builtin.command: pfctl -n -f /etc/pf.conf
-  when: _unifi_pf is changed
+  when: _unifi_pf is changed # skipped (never registered as changed) on the edge
   changed_when: false
 
 - name: Reload pf
   ansible.builtin.command: pfctl -f /etc/pf.conf
-  when: _unifi_pf is changed
+  when: _unifi_pf is changed # skipped (never registered as changed) on the edge
   changed_when: true

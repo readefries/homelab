@@ -102,7 +102,7 @@ mqtt_jail_ip: "172.16.3.15"
 zigbee2mqtt_jail_ip: "172.16.3.16"
 # .22, not authdns's freed .12: APs cache their inform address, and reusing a recently
 # retired address invites stale-ARP confusion for no gain — the range has room.
-unifi_jail_ip: "172.16.3.22"
+unifi_jail_ip: "10.20.0.22" # on the edge VPS since 2026-11-28 (was 172.16.3.22 on mnemonic)
 automations_jail_ip: "172.16.3.23"
 p1meter_jail_ip: "172.16.3.24"
 metrics_jail_ip: "172.16.3.25"
@@ -480,12 +480,7 @@ backup_jobs:
   # mongod's files gives an inconsistent snapshot, while a .unf restores directly through
   # the setup wizard. Set the autobackup schedule to daily in the UI (Settings -> System
   # -> Backups) so this picks up something fresh each night.
-  - name: unifi
-    src: "/usr/local/bastille/jails/unifi/root/usr/local/share/java/unifi/data/backup/autobackup"
-    mount: "/mnt/unifi"
-    dest: "filen:/backups/unifi"
-    retention_days: 30
-    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # unifi: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
 
 # Sync-style backups — same jail, same rclone remote, same heartbeat, DIFFERENT runner.
 # backup_jobs above use jail-backup.sh, which cp -a's the source to a tmpdir, tars it and

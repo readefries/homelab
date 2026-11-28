@@ -1,0 +1,22 @@
+---
+# Included right after `bastille create <jail>` on the edge, BEFORE the jail's
+# Bastillefile installs packages: a new thin jail doesn't pick up the release
+# skeleton's /usr/local, so without this its first PKG lines come from quarterly
+# (the edge's first caldav got Radicale 3.8.1, unifi an older MongoDB than mnemonic).
+# Usage: include_role name=edge-bastille tasks_from=pin-jail, vars pin_jail=<name>.
+- name: Ensure {{ pin_jail }} has a pkg repo override directory
+  ansible.builtin.file:
+    path: "/usr/local/bastille/jails/{{ pin_jail }}/root/usr/local/etc/pkg/repos"
+    state: directory
+    mode: "0755"
+
+- name: Pin {{ pin_jail }} to the jail pkg branch
+  ansible.builtin.copy:
+    dest: "/usr/local/bastille/jails/{{ pin_jail }}/root/usr/local/etc/pkg/repos/FreeBSD.conf"
+    content: |
+      # Managed by Ansible (edge-bastille) — see pkg_branch in group_vars.
+      FreeBSD-ports: {
+        url: "pkg+http://pkg.FreeBSD.org/${ABI}/{{ jail_pkg_branch }}"
+      }
+      FreeBSD-ports-kmods: { enabled: no }
+    mode: "0644"

@@ -89,3 +89,11 @@ backup_jobs:
     dest: "filen:/backups/caldav"
     retention_days: 30
     schedule: "0 3 * * *"
+  # UniFi's own .unf autobackups (not the live MongoDB). Same Filen destination as on
+  # mnemonic. Needs the autobackup directory, which the unifi Bastillefile creates.
+  - name: unifi
+    src: "/usr/local/bastille/jails/unifi/root/usr/local/share/java/unifi/data/backup/autobackup"
+    mount: "/mnt/unifi"
+    dest: "filen:/backups/unifi"
+    retention_days: 30
+    schedule: "0 3 * * *"

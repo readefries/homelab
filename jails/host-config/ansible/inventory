@@ -77,8 +77,10 @@ mnemonic
 
 # UniFi Network Application (AP controller) — stateful (adoption keys, site config),
 # pinned to a single host, same rationale as caldav. See jails/unifi/README.md.
+# On the edge VPS since 2026-11-28; the APs reach it over wg-edge. mnemonic's unifi jail
+# is stopped (rollback copy).
 [unifi_hosts]
-mnemonic
+edge
 
 # FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
 # jails/codeberg-runner/README.md. Stateless CI compute, no failover story needed.
