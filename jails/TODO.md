@@ -57,6 +57,19 @@ TODO:
   For later moves: a service on the edge needs no AdGuard rewrite; drop its rewrite
   (live via the UI, and in router/adguard/AdGuardHome.yaml), wait out the TTL, then
   take it off mnemonic's ingress_sites.
+  unifi MOVED 2026-11-28: jail on the edge (10.20.0.22), data dir copied cold (same
+  unifi10/mongodb70 versions), 2 APs + the Flex Mini switch adopted there, informing
+  and STUN to 10.20.0.22 over wg-edge; backup from the edge. mnemonic's unifi jail is
+  stopped, boot off, unifi_enable=NO in its rc.conf (rollback copy).
+  Gotchas for next time: the controller stores its inform host in the db
+  (setting super_mgmt.override_inform_host_location, super_identity.hostname) and
+  pushes it on every re-provision, so set those to the new address FIRST; then
+  `set-inform` per AP. A device that can't be ssh'd (Flex Mini) only re-provisions on
+  an "inform ip changed": a temporary socat on the old address + marking the device's
+  inform_ip as new in the db did it. "Load Configuration" in the UI is NOT provision.
+  Still to do: AdGuard rewrite unifi.xs4some.nl -> 10.20.0.11 (edge ingress over the
+  tunnel; @lan sees the real 172.16.x / 172.16.30.x source), CNAME unifi -> edge for the
+  certificate, `unifi` into the edge's ingress_sites, then off mnemonic's.
   Next: vaultwarden the same way (job moves to host_vars/edge.yaml too).
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
