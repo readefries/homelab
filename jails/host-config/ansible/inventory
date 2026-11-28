@@ -40,8 +40,9 @@ mnemonic
 # failover story here). ZFS itself doesn't span hosts (unlike Longhorn on k3s); with
 # only one host now, resiliency for this data rests on the `backup` jail's Filen job
 # alone — no send/receive or HAST story to revisit anymore.
+# On the edge VPS since 2026-11-28; mnemonic's caldav jail is stopped (rollback copy).
 [caldav_hosts]
-mnemonic
+edge
 
 [backup_hosts]
 mnemonic

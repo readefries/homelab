@@ -1,12 +1,32 @@
 ---
 # Radicale (CalDAV/CardDAV) jail. Stateful (real calendar data), single host - same
-# rationale as vaultwarden/syncthing, no CARP/active-passive story needed.
+# rationale as vaultwarden/syncthing, no CARP/active-passive story needed. Runs on the
+# edge VPS since 2026-11-28 (caldav_hosts); the role still works on mnemonic.
 
-- name: Create caldav jail
+- name: Create caldav jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create caldav {{ freebsd_release }} {{ caldav_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/caldav
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS (caldav lives there since 2026-11-28): the Bastille template and its files/
+# (config, rights) copied here, since mnemonic's bastille-install sync doesn't reach
+# the edge; jail on bastille0 like the edge's other jails.
+- name: Copy the caldav Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../caldav/{{ item }}/"
+    dest: "{{ bastille_template_source }}/caldav/{{ 'files/' if item == 'files' else '' }}"
+    mode: preserve
+  loop: [bastille, files]
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create caldav jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create caldav {{ freebsd_release }} {{ caldav_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/caldav
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply caldav Bastille template
   ansible.builtin.command: >

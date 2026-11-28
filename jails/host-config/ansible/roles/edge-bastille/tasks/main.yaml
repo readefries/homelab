@@ -74,3 +74,77 @@
   ansible.builtin.command: bastille bootstrap {{ edge_bastille_release }}
   args:
     creates: /usr/local/bastille/releases/{{ edge_bastille_release }}/bin/sh
+
+# ------------------------------------------------- jail packages: latest + nightly
+# Same as mnemonic's bastille-install: jails track jail_pkg_branch (latest), not the
+# release's quarterly default. Without this the first edge caldav jail got Radicale
+# 3.8.1 instead of mnemonic's 3.9.2, which lacks the map sharing the config uses.
+- name: Ensure the release skeleton has a pkg repo override directory
+  ansible.builtin.file:
+    path: "/usr/local/bastille/releases/{{ edge_bastille_release }}/usr/local/etc/pkg/repos"
+    state: directory
+    mode: "0755"
+
+- name: Pin the jail pkg branch in the release skeleton (new jails inherit it)
+  ansible.builtin.copy:
+    dest: "/usr/local/bastille/releases/{{ edge_bastille_release }}/usr/local/etc/pkg/repos/FreeBSD.conf"
+    content: &edge_jail_pkg_repo |
+      # Managed by Ansible (edge-bastille) — see pkg_branch in group_vars.
+      FreeBSD-ports: {
+        url: "pkg+http://pkg.FreeBSD.org/${ABI}/{{ jail_pkg_branch }}"
+      }
+      FreeBSD-ports-kmods: { enabled: no }
+    mode: "0644"
+
+- name: Find existing jails
+  ansible.builtin.find:
+    paths: /usr/local/bastille/jails
+    file_type: directory
+    recurse: false
+  register: _edge_jails
+
+- name: Ensure every existing jail has a pkg repo override directory
+  ansible.builtin.file:
+    path: "{{ item.path }}/root/usr/local/etc/pkg/repos"
+    state: directory
+    mode: "0755"
+  loop: "{{ _edge_jails.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: item.path | basename not in pkg_branch_exclude_jails
+
+- name: Pin the jail pkg branch in every existing jail
+  ansible.builtin.copy:
+    dest: "{{ item.path }}/root/usr/local/etc/pkg/repos/FreeBSD.conf"
+    content: *edge_jail_pkg_repo
+    mode: "0644"
+  loop: "{{ _edge_jails.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: item.path | basename not in pkg_branch_exclude_jails
+
+# The nightly snapshotted upgrade from mnemonic (roles/bastille-install/files), with
+# its ntfy alert on failure (ntfy-alert.sh comes from the alerting role).
+- name: Install the jail package upgrade wrapper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/roles/bastille-install/files/jail-pkg-upgrade.sh"
+    dest: /usr/local/sbin/jail-pkg-upgrade.sh
+    mode: "0755"
+
+- name: Render the upgrade exclusion list
+  ansible.builtin.copy:
+    dest: /usr/local/etc/jail-pkg-upgrade.exclude
+    content: |
+      # Managed by Ansible — see pkg_branch_exclude_jails in group_vars.
+      {% for jail in pkg_branch_exclude_jails %}
+      {{ jail }}
+      {% endfor %}
+    mode: "0644"
+
+- name: Schedule daily jail package upgrades
+  ansible.builtin.cron:
+    name: "bastille pkg upgrade (all jails)"
+    minute: "0"
+    hour: "3"
+    user: root
+    job: "/usr/local/sbin/jail-pkg-upgrade.sh zroot 7 >> /var/log/bastille-pkg-upgrade.log 2>&1"

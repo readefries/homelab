@@ -97,7 +97,7 @@ pkg_branch_exclude_jails: []
 vaultwarden_jail_ip: "172.16.3.9"
 backup_jail_ip: "172.16.3.10"
 syncthing_jail_ip: "172.16.3.13"
-caldav_jail_ip: "172.16.3.14"
+caldav_jail_ip: "10.20.0.14" # on the edge VPS since 2026-11-28 (was 172.16.3.14 on mnemonic)
 mqtt_jail_ip: "172.16.3.15"
 zigbee2mqtt_jail_ip: "172.16.3.16"
 # .22, not authdns's freed .12: APs cache their inform address, and reusing a recently
@@ -451,12 +451,7 @@ backup_jobs:
     dest: "filen:/backups/vaultwarden"
     retention_days: 30
     schedule: "0 3 * * *" # daily 03:00, same as the k3s CronJob
-  - name: caldav
-    src: "/usr/local/bastille/jails/caldav/root/var/db/radicale/collections"
-    mount: "/mnt/caldav"
-    dest: "filen:/backups/caldav"
-    retention_days: 30
-    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # caldav: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
   - name: zigbee2mqtt
     src: "/usr/local/bastille/jails/zigbee2mqtt/root/var/db/z2m"
     mount: "/mnt/zigbee2mqtt"

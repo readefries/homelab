@@ -63,6 +63,7 @@ ingress_jail_ip6: "fd00:20::11"
 ingress_sites:
   - edge
   - auth # pocket_id, moved 2026-11-28
+  - caldav # moved 2026-11-28
 
 # ------------------------------------------------------------------------- backup
 # The edge's own backup jail (same role, rclone -> the same Filen account). This list
@@ -78,5 +79,13 @@ backup_jobs:
     src: "/usr/local/bastille/jails/pocket_id/root/var/db/pocket-id/data"
     mount: "/mnt/pocket_id"
     dest: "filen:/backups/pocket_id"
+    retention_days: 30
+    schedule: "0 3 * * *"
+  # Radicale's collections (incl. collection-db/sharing.csv). Same Filen destination
+  # as when it ran on mnemonic.
+  - name: caldav
+    src: "/usr/local/bastille/jails/caldav/root/var/db/radicale/collections"
+    mount: "/mnt/caldav"
+    dest: "filen:/backups/caldav"
     retention_days: 30
     schedule: "0 3 * * *"
