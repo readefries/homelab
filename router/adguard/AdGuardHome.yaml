@@ -219,11 +219,12 @@ filtering:
   # subdomains below are safe precisely because their MX/TXT live at the apex, not on them.
   #
   # Add a line here only when a new LAN-only route is added to the ingress Caddyfile.
+  # Only for services still served by mnemonic's ingress: a service on the edge VPS
+  # needs NO rewrite (the public name already points there). caldav's rewrite was
+  # dropped when it moved (2026-11-28), along with photos.xs4some.nl (old Immich name);
+  # grafana.xs4some.nl had been added in the UI and is now recorded here.
   rewrites:
     - domain: byld.readefries.nl
-      answer: 172.16.3.5
-      enabled: true
-    - domain: photos.xs4some.nl
       answer: 172.16.3.5
       enabled: true
     - domain: syncthing.xs4some.nl
@@ -238,7 +239,7 @@ filtering:
     - domain: dns.xs4some.nl
       answer: 172.16.3.5
       enabled: true
-    - domain: caldav.xs4some.nl
+    - domain: grafana.xs4some.nl
       answer: 172.16.3.5
       enabled: true
 

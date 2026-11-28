@@ -4,7 +4,6 @@
 # its own list in host_vars/edge.yaml. Move a key between the two when a service moves.
 ingress_sites:
   - vaultwarden
-  - caldav
   - staartklok
   - dns
   - syncthing
@@ -12,4 +11,4 @@ ingress_sites:
   - unifi
   - grafana
   - zigbee
-# Moved to the edge VPS (host_vars/edge.yaml): auth (2026-11-28)
+# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav (2026-11-28)

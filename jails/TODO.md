@@ -52,11 +52,11 @@ TODO:
   caldav MOVED 2026-11-28: jail on the edge (10.20.0.14), 8680 items, sharing-test
   89/89, feeds + Soverin sync working, backup from the edge; caldav.xs4some.nl CNAME ->
   edge.xs4some.nl. mnemonic's caldav jail stopped, boot off (rollback copy).
-  STILL VIA MNEMONIC: AdGuard rewrites caldav.xs4some.nl -> 172.16.3.5 (home ingress),
-  so home devices and the host vdirsyncer go home -> wg-edge -> edge. When the AdGuard
-  rewrites are reworked: drop that rewrite (router/adguard/AdGuardHome.yaml, upload +
-  restart the container), THEN remove `caldav` from mnemonic's ingress_sites
-  (roles/ingress/defaults). `auth` never had a rewrite.
+  AdGuard rewrite dropped and `caldav` removed from mnemonic's ingress_sites
+  (2026-11-28): home devices and the Soverin sync go straight to the edge now.
+  For later moves: a service on the edge needs no AdGuard rewrite; drop its rewrite
+  (live via the UI, and in router/adguard/AdGuardHome.yaml), wait out the TTL, then
+  take it off mnemonic's ingress_sites.
   Next: vaultwarden the same way (job moves to host_vars/edge.yaml too).
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
