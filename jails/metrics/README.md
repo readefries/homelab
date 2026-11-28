@@ -57,7 +57,7 @@ mnemonic host: Telegraf ──────────┘ (cpu, mem, zfs, smart,
 - **Home:** outside, hallway and switch temperatures, on/off timelines for every switch
   (the hallway's inside and outside lights separately), the hallway switch's power and
   energy per day, the motion sensor's battery, and outside humidity and wind.
-- **Homelab:** status of the shell checks, CPU, load, memory, temperatures, network,
+- **Homelab** (a `host` dropdown: mnemonic or edge): status of the shell checks, CPU, load, memory, temperatures, network,
   disk I/O, pool usage, space per jail, SMART health and NVMe wear.
 - **Router:** internet up/down, WAN traffic, traffic per port and for guest Wi-Fi, CPU,
   temperature, memory, DHCP leases, uptime, and interface errors (only when there are

@@ -1,0 +1,5 @@
+---
+# Hardware-specific inputs. On by default (mnemonic: AMD CPU, real disks); the edge VPS
+# turns both off in host_vars (virtual Intel CPU, QEMU disk without SMART data).
+host_metrics_amdtemp: true
+host_metrics_smart: true

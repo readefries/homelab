@@ -111,7 +111,7 @@
     - metrics
 
 - name: Host metrics (Telegraf on each FreeBSD host -> the metrics jail)
-  hosts: freebsd_hosts
+  hosts: freebsd_hosts:edge_nodes
   become: true
   tags: [host-metrics]
   roles:

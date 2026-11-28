@@ -123,3 +123,9 @@ backup_jobs:
     dest: "filen:/backups/metrics_vm"
     retention_days: 30
     schedule: "0 3 * * *"
+
+# ------------------------------------------------------------------- host metrics
+# Telegraf on the edge host itself -> VictoriaMetrics in the edge's metrics jail.
+host_metrics_interfaces: [vtnet0, wg0, bastille0]
+host_metrics_amdtemp: false # virtual Intel CPU
+host_metrics_smart: false # QEMU disk, no SMART data

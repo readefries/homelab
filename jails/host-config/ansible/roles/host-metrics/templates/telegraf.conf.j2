@@ -26,8 +26,10 @@
   poolMetrics = true
   datasetMetrics = true
 
+{% if host_metrics_smart %}
 [[inputs.smart]]
   attributes = true
+{% endif %}
 
 [[inputs.exec]]
   commands = ["/usr/local/libexec/host-metrics/cpu-temp.sh"]

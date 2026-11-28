@@ -45,6 +45,20 @@
   when: _edge_v6gw is changed
   changed_when: true
 
+# ------------------------------------------------------------------------- time
+# The cloud image ships with ntpd off. Metrics, logs, TLS and the ACME clients all want
+# a correct clock; sync_on_start steps it once at boot instead of slewing for hours.
+- name: Enable ntpd (and a clock step at boot)
+  community.general.sysrc:
+    name: "{{ item }}"
+    value: "YES"
+  loop: [ntpd_enable, ntpd_sync_on_start]
+
+- name: Start ntpd
+  ansible.builtin.service:
+    name: ntpd
+    state: started
+
 # --------------------------------------------------------------------- privileges
 # Only wheel (the freebsd user) may become root; Ansible needs it without a password.
 - name: Install doas

@@ -3,9 +3,9 @@
 # metrics jail's VictoriaMetrics (see jails/metrics/README.md). Complements, doesn't
 # replace, the alerting role's shell checks.
 
-- name: Install Telegraf and smartmontools on the host
+- name: Install Telegraf (and smartmontools where SMART is collected) on the host
   community.general.pkgng:
-    name: [telegraf, smartmontools]
+    name: "{{ ['telegraf'] + (['smartmontools'] if host_metrics_smart else []) }}"
     state: present
 
 # CPU temperature sensors. Not loaded by default on FreeBSD; without it the cpu-temp
@@ -16,10 +16,12 @@
     value: "YES"
     path: /boot/loader.conf
 
+  when: host_metrics_amdtemp
 - name: Load amdtemp now
   ansible.builtin.command: kldload -n amdtemp
   changed_when: false
 
+  when: host_metrics_amdtemp
 - name: Install Telegraf exec helpers
   ansible.builtin.copy:
     src: "{{ item }}"

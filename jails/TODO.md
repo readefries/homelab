@@ -85,7 +85,8 @@ TODO:
   public address through pf rdr). mnemonic's metrics jail stopped, boot off.
   Left on mnemonic: syncthing, zigbee2mqtt, p1meter, automations, immich + redis, the
   stopped rollback jails (dns, mqtt, pocket_id, caldav, unifi, vaultwarden, metrics),
-  codeberg runner (not needed). The edge has no host-metrics Telegraf yet.
+  codeberg runner (not needed). The edge reports its own host metrics too (host-metrics
+  role, `host` dropdown on the Homelab dashboard) and runs ntpd.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.

@@ -105,7 +105,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_uptime{host=\"mnemonic\"}",
+          "expr": "system_uptime{host=\"$host\"}",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -387,7 +387,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 - cpu_usage_idle{host=\"mnemonic\",cpu=\"cpu-total\"}",
+          "expr": "100 - cpu_usage_idle{host=\"$host\",cpu=\"cpu-total\"}",
           "legendFormat": "busy",
           "refId": "A",
           "instant": false,
@@ -398,7 +398,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "cpu_usage_iowait{host=\"mnemonic\",cpu=\"cpu-total\"}",
+          "expr": "cpu_usage_iowait{host=\"$host\",cpu=\"cpu-total\"}",
           "legendFormat": "iowait",
           "refId": "B",
           "instant": false,
@@ -453,14 +453,14 @@
     {
       "type": "timeseries",
       "title": "Load",
-      "description": "16 cores \u2014 sustained load above 16 means work is queueing.",
+      "description": "16 cores — sustained load above 16 means work is queueing.",
       "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load1{host=\"mnemonic\"}",
+          "expr": "system_load1{host=\"$host\"}",
           "legendFormat": "1m",
           "refId": "A",
           "instant": false,
@@ -471,7 +471,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load5{host=\"mnemonic\"}",
+          "expr": "system_load5{host=\"$host\"}",
           "legendFormat": "5m",
           "refId": "B",
           "instant": false,
@@ -482,7 +482,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_load15{host=\"mnemonic\"}",
+          "expr": "system_load15{host=\"$host\"}",
           "legendFormat": "15m",
           "refId": "C",
           "instant": false,
@@ -543,7 +543,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_wired{host=\"mnemonic\"}",
+          "expr": "mem_wired{host=\"$host\"}",
           "legendFormat": "wired",
           "refId": "A",
           "instant": false,
@@ -554,7 +554,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_active{host=\"mnemonic\"}",
+          "expr": "mem_active{host=\"$host\"}",
           "legendFormat": "active",
           "refId": "B",
           "instant": false,
@@ -565,7 +565,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_inactive{host=\"mnemonic\"}",
+          "expr": "mem_inactive{host=\"$host\"}",
           "legendFormat": "inactive",
           "refId": "C",
           "instant": false,
@@ -576,7 +576,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_laundry{host=\"mnemonic\"}",
+          "expr": "mem_laundry{host=\"$host\"}",
           "legendFormat": "laundry",
           "refId": "D",
           "instant": false,
@@ -587,7 +587,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "mem_free{host=\"mnemonic\"}",
+          "expr": "mem_free{host=\"$host\"}",
           "legendFormat": "free",
           "refId": "E",
           "instant": false,
@@ -720,7 +720,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(net_bytes_recv{host=\"mnemonic\"}[5m]) * 8",
+          "expr": "rate(net_bytes_recv{host=\"$host\"}[5m]) * 8",
           "legendFormat": "{{interface}} in",
           "refId": "A",
           "instant": false,
@@ -731,7 +731,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-rate(net_bytes_sent{host=\"mnemonic\"}[5m]) * 8",
+          "expr": "-rate(net_bytes_sent{host=\"$host\"}[5m]) * 8",
           "legendFormat": "{{interface}} out",
           "refId": "B",
           "instant": false,
@@ -792,7 +792,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum(rate(diskio_read_bytes{host=\"mnemonic\"}[5m]))",
+          "expr": "sum(rate(diskio_read_bytes{host=\"$host\"}[5m]))",
           "legendFormat": "read",
           "refId": "A",
           "instant": false,
@@ -803,7 +803,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-sum(rate(diskio_write_bytes{host=\"mnemonic\"}[5m]))",
+          "expr": "-sum(rate(diskio_write_bytes{host=\"$host\"}[5m]))",
           "legendFormat": "write",
           "refId": "B",
           "instant": false,
@@ -980,7 +980,32 @@
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "host",
+        "label": "Host",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "definition": "label_values(mem_used_percent, host)",
+        "query": {
+          "query": "label_values(mem_used_percent, host)",
+          "refId": "HostVar"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {
+          "text": "mnemonic",
+          "value": "mnemonic"
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
   },
   "annotations": {
     "list": []
