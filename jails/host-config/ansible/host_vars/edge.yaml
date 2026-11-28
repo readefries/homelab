@@ -64,6 +64,7 @@ ingress_sites:
   - edge
   - auth # pocket_id, moved 2026-11-28
   - caldav # moved 2026-11-28
+  - unifi # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
 
 # ------------------------------------------------------------------------- backup
 # The edge's own backup jail (same role, rclone -> the same Filen account). This list

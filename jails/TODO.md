@@ -67,9 +67,11 @@ TODO:
   `set-inform` per AP. A device that can't be ssh'd (Flex Mini) only re-provisions on
   an "inform ip changed": a temporary socat on the old address + marking the device's
   inform_ip as new in the db did it. "Load Configuration" in the UI is NOT provision.
-  Still to do: AdGuard rewrite unifi.xs4some.nl -> 10.20.0.11 (edge ingress over the
-  tunnel; @lan sees the real 172.16.x / 172.16.30.x source), CNAME unifi -> edge for the
-  certificate, `unifi` into the edge's ingress_sites, then off mnemonic's.
+  UI DONE: AdGuard rewrite unifi.xs4some.nl -> 10.20.0.11 (edge ingress over the
+  tunnel; AdGuard returns no AAAA for it, so clients take the tunnel), CNAME -> edge
+  for the certificate, served by the edge's ingress only. From outside: 403. This is
+  the pattern for every LAN-only service on the edge (wg-home clients route
+  10.20.0.0/24 since 2026-11-28; the phone needs its regenerated config).
   Next: vaultwarden the same way (job moves to host_vars/edge.yaml too).
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be

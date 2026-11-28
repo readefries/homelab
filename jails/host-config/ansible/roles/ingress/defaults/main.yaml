@@ -8,7 +8,6 @@ ingress_sites:
   - dns
   - syncthing
   - immich
-  - unifi
   - grafana
   - zigbee
-# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav (2026-11-28)
+# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi (2026-11-28)
