@@ -1,5 +1,6 @@
 ---
-# Runs on both freebsd_hosts (active/passive via CARP). Unlike the README's original
+# Runs on mnemonic and on the edge VPS (ingress_hosts); each serves its own
+# `ingress_sites`. On mnemonic it was built for CARP active/passive. Unlike the README's original
 # sketch, ingress is a NORMAL shared-IP jail on its own address (ingress_jail_ip) — it
 # does NOT bind the CARP VIP directly. Instead `ingress-pf-redirect` sends
 # carp_vip:80,443 to this jail via pf, exactly like `dns-pf-redirect` does for 53/853.
@@ -21,11 +22,12 @@
 # a subnet the host interface already has a route for; see the per-jail IP block in
 # group_vars/all/vars.yaml).
 
-- name: Create ingress jail
+- name: Create ingress jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create ingress {{ freebsd_release }} "{{ ingress_jail_ip }} {{ ingress_jail_ip6 }}" {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/ingress
+  when: inventory_hostname in groups['freebsd_hosts']
 
 # The create task above is a no-op for a jail that already exists (its `creates:`
 # guard), so it alone never changes the addresses of a jail that's already built —
@@ -39,6 +41,40 @@
     ja_jail: ingress
     ja_ip4: "{{ ingress_jail_ip }}"
     ja_ip6: "{{ ingress_jail_ip6 }}"
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS: no interface argument, so Bastille puts the jail on its loopback clone
+# (bastille0) and adds the address to pf's <jails> table (NAT out; edge-base's pf.conf
+# redirects 80/443 in). IPv4 only for now: the VPS's IPv6 isn't routed to jails yet.
+# mnemonic's templates are synced by bastille-install; the edge copies its own here.
+- name: Copy the ingress Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../ingress/bastille/"
+    dest: "{{ bastille_template_source }}/ingress/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create ingress jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create ingress {{ freebsd_release }} {{ ingress_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/ingress
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+# Bastille's create takes one interface; the edge jail's IPv6 is a ULA on the same
+# bastille0 (pf rdr/NAT66 in edge-base). Replace Bastille's `ip6 = disable;`.
+- name: Give the edge ingress jail its IPv6 (ULA on bastille0)
+  ansible.builtin.lineinfile:
+    path: /usr/local/bastille/jails/ingress/jail.conf
+    regexp: '^\s*ip6( = disable|\.addr = .*);'
+    line: "  ip6.addr = bastille0|{{ ingress_jail_ip6 }};"
+  register: _ingress_edge_ip6
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Restart the edge ingress jail for its new address
+  ansible.builtin.command: bastille restart ingress
+  when: _ingress_edge_ip6 is changed
+  changed_when: true
 
 - name: Apply ingress Bastille template
   ansible.builtin.command: >

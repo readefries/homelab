@@ -25,8 +25,14 @@ TODO:
   the FreeBSD-set-* metas with it and `pkg autoremove` then wiped the base system.
   On pkgbase: never `pkg delete -f` a FreeBSD-* package, always `autoremove -n` first.
   The 201 leftover -dbg/-lib32/-dev/tests packages can be cleaned up deliberately.
-  Next: phase 2 (Bastille, jails on loopback + pf NAT, WireGuard to the RB5009), then
-  pocket_id as the first jail.
+  Phase 2 DONE 2026-11-28: Bastille (jails on bastille0, 10.20.0.0/24 + ULA
+  fd00:20::/64, NAT/NAT66 out: OVH routes only the VPS's single IPv6 address), the
+  wg-edge tunnel (router/rb5009-wireguard-edge.rsc; edge reaches only the home jails),
+  and the edge's own ingress (same `ingress` role, per-host `ingress_sites`; pf rdr
+  80/443 + 443/udp on both families; test page https://edge.xs4some.nl). Jails use
+  Cloudflare/OVH DNS: Quad9 answers REFUSED to this OVH address.
+  Next: pocket_id on the edge (jail + data, `auth` into the edge's ingress_sites,
+  auth.xs4some.nl A/AAAA to the edge at deSEC). Then service by service.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
   gone or moved first.

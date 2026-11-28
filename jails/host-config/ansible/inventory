@@ -11,8 +11,11 @@
 [freebsd_hosts]
 mnemonic carp_advskew=0
 
+# edge: the VPS's own ingress (Caddy jail on bastille0, pf rdr 80/443). Each host serves
+# only its own `ingress_sites`; see roles/ingress/templates/Caddyfile.j2.
 [ingress_hosts]
 mnemonic
+edge
 
 # Empty since 2026-11-12: AdGuard runs as a container on the RB5009 (router/README.md,
 # "Containers"). The `dns` jail is stopped with boot off and kept only for rollback.

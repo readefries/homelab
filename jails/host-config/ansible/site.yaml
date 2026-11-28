@@ -7,6 +7,31 @@
     - bastille-install
     - carp
 
+# The off-site VPS (edge.xs4some.nl). Before the ingress play: on a fresh VPS, pf and
+# Bastille have to exist before the edge's ingress jail is created. Its own base role instead of `bootstrap`, whose
+# roles assume mnemonic's LAN. Run alone with `--tags edge`; becomes root with doas
+# (host_vars/edge.yaml). See the edge_nodes comment in the inventory.
+- name: Edge VPS base setup and hardening
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-base
+
+- name: Edge VPS WireGuard tunnel to the RB5009
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-wireguard
+
+- name: Edge VPS Bastille
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-bastille
+
 - name: Deploy ingress jail (active/passive via CARP — single-host since asgard's
     2026-09 decommission, CARP machinery left in place rather than ripped out)
   hosts: ingress_hosts
@@ -14,7 +39,10 @@
   tags: [ingress]
   roles:
     - ingress
-    - ingress-pf-redirect
+    # CARP VIP -> jail redirect: mnemonic only. The edge's pf.conf (edge-base) does its
+    # own 80/443 redirect to its ingress jail.
+    - role: ingress-pf-redirect
+      when: inventory_hostname in groups['freebsd_hosts']
 
 - name: Deploy DNS jail (active/passive via CARP — single-host since asgard's
     2026-09 decommission)
@@ -216,27 +244,3 @@
   tags: [net-recover]
   roles:
     - net-recover
-
-# The off-site VPS (edge.xs4some.nl). Its own base role instead of `bootstrap`, whose
-# roles assume mnemonic's LAN. Run alone with `--tags edge`; becomes root with doas
-# (host_vars/edge.yaml). See the edge_nodes comment in the inventory.
-- name: Edge VPS base setup and hardening
-  hosts: edge_nodes
-  become: true
-  tags: [edge]
-  roles:
-    - edge-base
-
-- name: Edge VPS WireGuard tunnel to the RB5009
-  hosts: edge_nodes
-  become: true
-  tags: [edge]
-  roles:
-    - edge-wireguard
-
-- name: Edge VPS Bastille
-  hosts: edge_nodes
-  become: true
-  tags: [edge]
-  roles:
-    - edge-bastille

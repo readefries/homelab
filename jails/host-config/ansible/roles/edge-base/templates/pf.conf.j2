@@ -3,8 +3,14 @@
 ext_if = "{{ edge_ext_if }}"
 tcp_in = "{ {{ edge_tcp_ports_open | join(', ') }} }"
 jail_net = "{{ edge_jail_net }}"
+jail_net6 = "{{ edge_jail_net6 }}"
+ext_ip6 = "{{ edge_ipv6_address }}"
 wg_if = "wg0"
 home = "{ {{ edge_wg_allowed_ips | join(', ') }} }"
+{% if ingress_jail_ip is defined %}
+ingress = "{{ ingress_jail_ip }}"
+ingress6 = "{{ ingress_jail_ip6 }}"
+{% endif %}
 
 set skip on lo0
 set block-policy drop
@@ -12,8 +18,17 @@ set block-policy drop
 # Bastille adds each jail's address to <jails>; `bastille rdr` publishes jail ports
 # through the rdr anchor. Translation rules must come before the filter rules.
 table <jails> persist
-nat on $ext_if from <jails> to any -> ($ext_if:0)
+nat on $ext_if inet from <jails> to any -> ($ext_if:0)
+# NAT66 for the jails' ULA addresses: OVH routes only the one public IPv6 address.
+nat on $ext_if inet6 from $jail_net6 to any -> $ext_ip6
 rdr-anchor "rdr/*"
+{% if ingress_jail_ip is defined %}
+# Public web traffic to the ingress jail (Caddy). 443/udp is HTTP/3.
+rdr on $ext_if inet proto tcp to ($ext_if) port { 80, 443 } -> $ingress
+rdr on $ext_if inet proto udp to ($ext_if) port 443 -> $ingress
+rdr on $ext_if inet6 proto tcp to $ext_ip6 port { 80, 443 } -> $ingress6
+rdr on $ext_if inet6 proto udp to $ext_ip6 port 443 -> $ingress6
+{% endif %}
 
 block in log all
 pass out all keep state
@@ -29,6 +44,13 @@ pass in on $ext_if inet proto icmp icmp-type { echoreq, unreach } keep state
 pass in on $ext_if inet6 proto icmp6 keep state
 
 pass in on $ext_if proto tcp to ($ext_if) port $tcp_in keep state
+{% if ingress_jail_ip is defined %}
+# After the rdr above, the destination is the jail address.
+pass in on $ext_if inet proto tcp to $ingress port { 80, 443 } keep state
+pass in on $ext_if inet proto udp to $ingress port 443 keep state
+pass in on $ext_if inet6 proto tcp to $ingress6 port { 80, 443 } keep state
+pass in on $ext_if inet6 proto udp to $ingress6 port 443 keep state
+{% endif %}
 
 # Jails talk to each other and to the host over bastille0.
 pass quick on bastille0

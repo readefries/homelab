@@ -1,0 +1,15 @@
+---
+# Site blocks (keys in templates/Caddyfile.j2) this host's ingress serves. The default
+# is every site that lives at home, so mnemonic needs no override; the edge VPS sets
+# its own list in host_vars/edge.yaml. Move a key between the two when a service moves.
+ingress_sites:
+  - vaultwarden
+  - caldav
+  - auth
+  - staartklok
+  - dns
+  - syncthing
+  - immich
+  - unifi
+  - grafana
+  - zigbee

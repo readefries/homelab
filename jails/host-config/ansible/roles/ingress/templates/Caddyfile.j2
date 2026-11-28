@@ -1,5 +1,10 @@
 # Rendered by the `ingress` Ansible role from group_vars (backend jail IPs).
 #
+# Serves on mnemonic AND on the edge VPS: each host only gets the site blocks listed in
+# its `ingress_sites` (roles/ingress/defaults: every home site; host_vars/edge.yaml: the
+# ones moved there). Moving a service = move its key from one host's list to the other's
+# and point its DNS at that host. Backend IPs resolve per host (host_vars override).
+#
 # The single front door: TLS termination + hostname routing for the jail-backed
 # services — the job Traefik + cert-manager did on the retired k3s cluster. Backends speak
 # plain HTTP on their private jail IPs; Caddy gets/renews Let's Encrypt certs
@@ -55,6 +60,7 @@
 # here anymore: they moved to Codeberg Pages (2026-11-12), built and published from
 # codeberg.org/readefries/web, including security.txt and the BIMI logo.
 
+{% if 'vaultwarden' in ingress_sites %}
 vaultwarden.xs4some.nl {
 	@admin_wan {
 		path /admin /admin/*
@@ -67,11 +73,14 @@ vaultwarden.xs4some.nl {
 		reverse_proxy {{ vaultwarden_jail_ip }}:8080
 	}
 }
+{% endif %}
 
+{% if 'caldav' in ingress_sites %}
 caldav.xs4some.nl {
 	import security_headers
 	reverse_proxy {{ caldav_jail_ip }}:5232
 }
+{% endif %}
 
 # Pocket-ID. Public because it was built as Tailscale's custom-OIDC identity provider,
 # whose login flow had to reach it before a device was on the tailnet. Tailscale is
@@ -79,22 +88,27 @@ caldav.xs4some.nl {
 # this could now be gated @lan like the blocks below. See jails/pocket-id/README.md.
 # The backend is pocket_id_jail_ip, a FLOATING alias on pocket_id_active_host, same
 # mechanism as immich_jail_ip above.
+{% if 'auth' in ingress_sites %}
 auth.xs4some.nl {
 	import security_headers_no_csp
 	reverse_proxy {{ pocket_id_jail_ip }}:1411
 }
+{% endif %}
 
 # Marketing/redirect-only domains: both "staartklok" spellings just 301 to the real
 # site, klokreparatiejoure.nl (itself hosted externally on GitHub Pages, not on this
 # jail — DNS authority for this zone moved off authdns along with its retirement).
 # No backend jail involved, Caddy handles the redirect directly.
+{% if 'staartklok' in ingress_sites %}
 frieschestaartklok.com, www.frieschestaartklok.com, friesestaartklok.com, www.friesestaartklok.com {
 	redir https://klokreparatiejoure.nl{uri} permanent
 }
+{% endif %}
 
 # DNS-over-HTTPS only. AdGuard Home serves both its (open, unauthenticated) admin UI
 # and the DoH handler on :3000, so expose ONLY the /dns-query path publicly, admin UI
 # is only available on the LAN or over WireGuard; anything else gets a 403.
+{% if 'dns' in ingress_sites %}
 dns.xs4some.nl {
 	@doh path /dns-query /dns-query/*
 	handle @doh {
@@ -108,6 +122,7 @@ dns.xs4some.nl {
 		respond "Not Found" 403
 	}
 }
+{% endif %}
 
 
 # Syncthing GUI. No forward-auth here (Pocket-ID/forward-auth hasn't been ported to
@@ -117,6 +132,7 @@ dns.xs4some.nl {
 # middleware) since there's no reason for this GUI to be internet-reachable at all —
 # only the P2P sync ports need to cross the WAN, and those are direct on the jail's
 # IP, not proxied through here.
+{% if 'syncthing' in ingress_sites %}
 syncthing.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
@@ -126,6 +142,7 @@ syncthing.xs4some.nl {
 		respond "Forbidden" 403
 	}
 }
+{% endif %}
 
 # Immich. LAN-only, and deliberately NOT internet-facing like Vaultwarden/Radicale are:
 # this is a large Node/TypeScript app with a correspondingly large dependency tree, and
@@ -154,6 +171,7 @@ syncthing.xs4some.nl {
 # /api and does not reliably follow a 301 on API calls, so a redirect would break backup
 # rather than migrate it. Drop the second hostname once every client is re-pointed —
 # that is the whole change, this block otherwise stays as is.
+{% if 'immich' in ingress_sites %}
 byld.readefries.nl, photos.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
@@ -163,6 +181,7 @@ byld.readefries.nl, photos.xs4some.nl {
 		respond "Forbidden" 403
 	}
 }
+{% endif %}
 
 # MTA-STS policy hosts (mta-sts.xs4some.nl, mta-sts.readefries.nl) are not served here
 # anymore either: they moved to Codeberg Pages (2026-11-12) with the sites, published from
@@ -181,6 +200,7 @@ byld.readefries.nl, photos.xs4some.nl {
 # on /api/cmd/cloudaccess, which the setup wizard shows as "There was a problem logging
 # into your account". Confirmed with curl through this proxy: Origin
 # https://172.16.3.22:8443 -> 200, https://unifi.xs4some.nl -> 403.
+{% if 'unifi' in ingress_sites %}
 unifi.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
@@ -195,8 +215,10 @@ unifi.xs4some.nl {
 		respond "Forbidden" 403
 	}
 }
+{% endif %}
 
 # Grafana (metrics jail) — LAN-only, login via Pocket-ID. See jails/metrics/README.md.
+{% if 'grafana' in ingress_sites %}
 {{ metrics_grafana_host }} {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
@@ -206,8 +228,10 @@ unifi.xs4some.nl {
 		respond "Forbidden" 403
 	}
 }
+{% endif %}
 
 # Expose zigbee2mqtt over lan
+{% if 'zigbee' in ingress_sites %}
 zigbee.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
@@ -217,3 +241,13 @@ zigbee.xs4some.nl {
 		respond "Forbidden" 403
 	}
 }
+{% endif %}
+
+# Edge VPS only: a plain test page for the edge ingress itself (certificate, pf
+# redirect), see host_vars/edge.yaml.
+{% if 'edge' in ingress_sites %}
+edge.xs4some.nl {
+	import security_headers
+	respond "edge ingress OK" 200
+}
+{% endif %}

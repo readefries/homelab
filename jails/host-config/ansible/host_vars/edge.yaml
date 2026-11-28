@@ -23,7 +23,16 @@ edge_zfs_arc_max: 1073741824 # 1 GiB
 # Jails live on the loopback clone bastille0 in this range, NATed out by pf (the VPS
 # has a single IPv4). The RB5009 routes the range over wg-edge, so home reaches them.
 edge_jail_net: "10.20.0.0/24"
+# IPv6 for jails the same way: a ULA range on bastille0, NAT66 out, rdr in. OVH only
+# routes the VPS's single assigned address (a second address from the /64 got nothing
+# in or out, tested 2026-11-28), so jails can't get public IPv6 addresses of their own.
+edge_jail_net6: "fd00:20::/64"
+edge_ipv6_address: "2001:41d0:305:2100::1:a504"
 edge_bastille_release: "15.1-RELEASE"
+# Resolvers for the jails. NOT Quad9 (upstream_resolvers in group_vars): it answers
+# REFUSED to this OVH address (checked 2026-11-28, UDP and TCP, any name). Cloudflare
+# first, OVH's own resolver as fallback.
+edge_jail_resolvers: ["1.1.1.1", "1.0.0.1", "213.186.33.99"]
 
 # ----------------------------------------------------------------------- WireGuard
 # Site-to-site tunnel to the RB5009 (router/rb5009-wireguard-edge.rsc). Its own router
@@ -43,3 +52,13 @@ edge_wg_allowed_ips:
   - 172.16.31.254/32
   - 172.16.0.0/22
   - 172.16.30.0/24
+
+# ------------------------------------------------------------------------ ingress
+# Caddy jail on bastille0; pf (edge-base) redirects the public 80/443 (and 443/udp for
+# HTTP/3) to it. Sites this ingress serves: keys from roles/ingress/templates/
+# Caddyfile.j2, moved here from mnemonic's default list as services move. `edge` is a
+# test page on edge.xs4some.nl.
+ingress_jail_ip: "10.20.0.11"
+ingress_jail_ip6: "fd00:20::11"
+ingress_sites:
+  - edge

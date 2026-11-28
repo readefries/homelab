@@ -30,8 +30,8 @@
   loop:
     - { key: bastille_zfs_enable, value: "YES" }
     - { key: bastille_zfs_zpool, value: "zroot" }
-    # Jails resolve through Quad9 directly (upstream_resolvers in group_vars), like the
-    # host. Only affects jails created after this is set.
+    # Jails resolve through edge_jail_resolvers (host_vars: not Quad9, which refuses
+    # this VPS). Only affects jails created after this is set.
     - { key: bastille_resolv_conf, value: "/usr/local/etc/bastille/jail-resolv.conf" }
   loop_control:
     label: "{{ item.key }}"
@@ -40,8 +40,8 @@
   ansible.builtin.copy:
     dest: /usr/local/etc/bastille/jail-resolv.conf
     content: |
-      # Managed by Ansible (edge-bastille) — upstream_resolvers in group_vars.
-      {% for r in upstream_resolvers %}
+      # Managed by Ansible (edge-bastille) — edge_jail_resolvers in host_vars/edge.yaml.
+      {% for r in edge_jail_resolvers %}
       nameserver {{ r }}
       {% endfor %}
     mode: "0644"
