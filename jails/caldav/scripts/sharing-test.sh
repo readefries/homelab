@@ -74,4 +74,32 @@ check "piter: hannah's calendar" "$(code piter GET /hannah/calendar/)" 403
 check "elizabeth still sees hannah (unchanged rights)" "$(code elizabeth PROPFIND /hannah/calendar/ 0 "$PROPS" application/xml)" 207
 check "hannah cannot create shares" "$(printf 'user = "hannah:%s"\n' "$(pw hannah)" | curl -s -K - -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"PathMapped":"/hannah/calendar/","PathOrToken":"/hannah/x/","User":"piter","Permissions":"rw"}' $B/.sharing/v1/map/create)" 403
 
+echo "== 8. every share in caldav_calendar_shares: listed, same content, writable both ways"
+# recipient path owner source (keep in sync with group_vars caldav_calendar_shares)
+SHARES="readefries /readefries/hannah-shared/ hannah /hannah/calendar/
+readefries /readefries/piter-shared/ piter /piter/calendar/
+elizabeth /elizabeth/hannah-shared/ hannah /hannah/calendar/
+elizabeth /elizabeth/piter-shared/ piter /piter/calendar/
+elizabeth /elizabeth/arthur-shared/ arthur /arthur/calendar/
+arthur /arthur/hannah-shared/ hannah /hannah/calendar/
+arthur /arthur/piter-shared/ piter /piter/calendar/
+arthur /arthur/elizabeth-shared/ elizabeth /elizabeth/personal/"
+while read -r u p o s; do
+  check "$u: $p listed in /$u/" "$(body "$u" PROPFIND "/$u/" 1 "$PROPS" application/xml | grep -o "<[a-zA-Z:]*href>$p<" | wc -l)" 1
+  check "$u: $p same item count as $s" "$(count "$u" "$p")" "$(count "$o" "$s")"
+  U="sharing-test-$(date +%s)-$u-$o"; I=${ICS1//$UID1/$U}
+  check "$u: PUT via $p" "$(code "$u" PUT "$p$U.ics" '' "$I" text/calendar)" 201
+  check "$o: sees it in $s" "$(code "$o" GET "$s$U.ics")" 200
+  check "$o: DELETE in $s" "$(code "$o" DELETE "$s$U.ics")" 200
+  check "$u: gone via $p" "$(code "$u" GET "$p$U.ics")" 404
+  check "$u: cannot delete the shared collection $p" "$(code "$u" DELETE "$p")" 403
+done <<<"$SHARES"
+
+echo "== 9. shares that must NOT exist"
+check "readefries gets no arthur/elizabeth shares" "$(body readefries PROPFIND /readefries/ 1 "$PROPS" application/xml | grep -oE -- '(arthur|elizabeth)-shared' | wc -l)" 0
+check "hannah sees nothing of the others in her tree" "$(body hannah PROPFIND /hannah/ 1 "$PROPS" application/xml | grep -oE -- '-shared/' | wc -l)" 0
+check "piter: elizabeth's share path" "$(code piter GET /elizabeth/arthur-shared/)" 403
+check "hannah: arthur's share path" "$(code hannah GET /arthur/elizabeth-shared/)" 403
+check "readefries: elizabeth's calendar" "$(code readefries GET /elizabeth/personal/)" 403
+
 echo; echo "passed $ok, failed $bad"

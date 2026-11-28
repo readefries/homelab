@@ -25,5 +25,17 @@ file = /usr/local/etc/radicale/rights
 [storage]
 filesystem_folder = /var/db/radicale/collections
 
+# Map sharing (Radicale >= 3.9): a share makes one user's collection show up inside
+# another user's tree as a virtual collection, so normal client discovery finds it
+# (no second account, no copy). The shares themselves live in the default database,
+# <filesystem_folder>/collection-db/sharing.csv, which the caldav role renders from
+# caldav_calendar_shares in group_vars. Creating shares through the API/web UI stays
+# off (permit_create_map defaults to false and no rights rule grants M/S), so the
+# repo is the only source of shares. A share never grants more than `rights` already
+# does: the recipient needs access to the source collection there as well.
+[sharing]
+type = csv
+collection_by_map = true
+
 [logging]
 level = warning

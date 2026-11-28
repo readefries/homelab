@@ -46,13 +46,27 @@ bottom) — not real per-collection ACLs/ownership:
   `/` for `current-user-principal`) — without it, discovery gets a blanket 403 from
   the `[default]` deny-all fallback before it ever reaches a per-user rule.
 
-Once rights are granted, a person sees the shared collection in their own client only
-by adding it as an **explicit second CalDAV account** pointing at the collection's
-full URL (e.g. `https://caldav.xs4some.nl/hannah/calendar/`), still authenticating as
-themselves — client auto-discovery only ever surfaces a user's own principal
-collections. readefries's own client instead uses a live bidirectional `vdirsyncer`
-mirror (host-local, not in this repo) so the kids' calendars show up automatically
-without a second account.
+Rights alone don't make a collection show up in a client: auto-discovery only lists
+the collections in a user's own tree. Two ways around that:
+
+- **Map shares** (Radicale 3.9's `[sharing]`, enabled in [`files/config`](files/config)):
+  the collection appears inside the recipient's tree as a virtual collection, so normal
+  discovery finds it. Same data, not a copy. The shares are `caldav_calendar_shares` in
+  `vars.yaml`, rendered by the caldav role into
+  `/var/db/radicale/collections/collection-db/sharing.csv` (inside the backed-up
+  storage). Today: hannah's and piter's calendars for readefries, elizabeth and
+  arthur (`/<user>/hannah-shared/`, `/<user>/piter-shared/`), arthur's for elizabeth
+  (`/elizabeth/arthur-shared/`) and elizabeth's for arthur
+  (`/arthur/elizabeth-shared/`), all read/write. The owner is always the collection's
+  owner, not the recipient: Radicale's web UI hides shares the viewer owns. A share never grants more than `rights` does, users
+  can't create shares themselves, and deleting a shared collection as the recipient is
+  refused (403). Tested with [`scripts/sharing-test.sh`](scripts/sharing-test.sh).
+- **An explicit second CalDAV account** pointing at the collection's full URL (e.g.
+  `https://caldav.xs4some.nl/hannah/calendar/`), still authenticating as themselves.
+  Not needed for anything covered by a share.
+
+The shares replace an older `vdirsyncer` mirror (host-local, not in this repo) of the
+kids' calendars into `readefries/hannah` and `readefries/piter`; see `jails/TODO.md`.
 
 ## Users
 

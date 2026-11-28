@@ -302,14 +302,32 @@ vip_redirect_ifs:
 
 # caldav (Radicale) users — plain usernames only (not sensitive on their own); each
 # gets its own htpasswd entry + collection. Passwords are vaulted (see
-# caldav_user_passwords in vault.yaml), keyed by these same names. Sharing between
-# users is handled separately by jails/caldav/files/rights, not by anything here.
+# caldav_user_passwords in vault.yaml), keyed by these same names. Who may access
+# whose collections is jails/caldav/files/rights; caldav_calendar_shares below only
+# makes collections show up in another user's tree.
 caldav_users:
   - readefries
   - elizabeth
   - arthur
   - hannah
   - piter
+
+# Radicale map shares, rendered into collection-db/sharing.csv by the caldav role.
+# Each makes `owner`'s collection `source` appear to `user` at `path` (inside the
+# user's own tree, so normal client discovery finds it). `permissions` must not
+# exceed what jails/caldav/files/rights already grants `user` on `source`. The
+# readefries ones replace the vdirsyncer mirrors readefries/hannah and
+# readefries/piter (jails/TODO.md); the elizabeth/arthur ones are ready for when
+# they move from Soverin to Radicale.
+caldav_calendar_shares:
+  - { owner: hannah, source: /hannah/calendar/, user: readefries, path: /readefries/hannah-shared/, permissions: rw }
+  - { owner: piter, source: /piter/calendar/, user: readefries, path: /readefries/piter-shared/, permissions: rw }
+  - { owner: hannah, source: /hannah/calendar/, user: elizabeth, path: /elizabeth/hannah-shared/, permissions: rw }
+  - { owner: piter, source: /piter/calendar/, user: elizabeth, path: /elizabeth/piter-shared/, permissions: rw }
+  - { owner: arthur, source: /arthur/calendar/, user: elizabeth, path: /elizabeth/arthur-shared/, permissions: rw }
+  - { owner: hannah, source: /hannah/calendar/, user: arthur, path: /arthur/hannah-shared/, permissions: rw }
+  - { owner: piter, source: /piter/calendar/, user: arthur, path: /arthur/piter-shared/, permissions: rw }
+  - { owner: elizabeth, source: /elizabeth/personal/, user: arthur, path: /arthur/elizabeth-shared/, permissions: rw }
 
 # Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
 # is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once

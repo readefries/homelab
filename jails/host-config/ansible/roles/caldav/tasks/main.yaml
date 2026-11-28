@@ -74,7 +74,36 @@
   when: caldav_users | length > 0
   changed_when: true
 
-- name: Restart Radicale if config or users changed
+# Map shares (files/config [sharing]): Radicale reads collection-db/sharing.csv under
+# its storage folder, so it is part of the data the backup jail already picks up.
+# Rendered from caldav_calendar_shares; Radicale only rewrites this file when a share
+# is changed through its API/web UI (hide/enable toggles), which the next run undoes.
+# An empty list still renders the header line, which Radicale loads as zero shares.
+- name: Create Radicale's sharing database directory
+  ansible.builtin.command: >
+    jexec caldav install -d -o radicale -g radicale -m 0750
+    /var/db/radicale/collections/collection-db
+  args:
+    creates: "{{ caldav_jail_root }}/var/db/radicale/collections/collection-db"
+
+- name: Write Radicale map shares
+  ansible.builtin.template:
+    src: sharing.csv.j2
+    dest: "{{ caldav_jail_root }}/var/db/radicale/collections/collection-db/sharing.csv"
+    mode: "0640"
+  register: _caldav_shares_written
+
+# Same reason as for the htpasswd file: the radicale user only exists inside the jail.
+- name: Ensure the sharing database is owned by radicale inside the jail
+  ansible.builtin.command: >
+    jexec caldav chown radicale:radicale
+    /var/db/radicale/collections/collection-db/sharing.csv
+  when: _caldav_shares_written is changed
+  changed_when: true
+
+- name: Restart Radicale if config, users or shares changed
   ansible.builtin.command: bastille service caldav radicale restart
-  when: _caldav_config_bound is changed or _caldav_htpasswd_written is changed
+  when: >-
+    _caldav_config_bound is changed or _caldav_htpasswd_written is changed or
+    _caldav_shares_written is changed
   changed_when: true
