@@ -84,19 +84,23 @@ add chain=forward action=accept connection-nat-state=dstnat comment="fwd: port f
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"
 add chain=forward action=drop comment="fwd: drop everything else"
 
-# Port forwards, mirroring the UCG's. dst-address-type=local matches the router's own
-# public address without hard-coding 86.83.157.220, and also catches LAN clients
-# connecting to the public IP (hairpin) — the srcnat rule after it makes those replies
-# come back through the router. The !172.16.0.0/22 keeps the router's own LAN
-# address (ssh/winbox on .254) out of it. TCP only, except 443/udp for HTTP/3 (Caddy
-# speaks QUIC); the UCG's UDP forwards on 80 and 22 never had a listener behind them.
+# Port forwards, mirroring the UCG's. They match the fixed public IPv4 86.83.157.220,
+# which also covers LAN clients connecting to the public IP (hairpin) — the srcnat rule
+# after it makes those replies come back through the router. Until 2026-11-28 they
+# matched `dst-address-type=local dst-address=!172.16.0.0/22`, i.e. EVERY router address
+# outside the LAN: the guest VLAN gateway, wg-home and wg-edge included. So guest
+# devices and the edge VPS could reach mnemonic's ssh through the router's own address,
+# and "fwd: port forwards" comes before the guest isolation rules. Applied live with
+# `set [find comment=...] dst-address=86.83.157.220 !dst-address-type`.
+# TCP only, except 443/udp for HTTP/3 (Caddy speaks QUIC); the UCG's UDP forwards on 80
+# and 22 never had a listener behind them.
 /ip firewall nat
 add chain=srcnat action=masquerade out-interface-list=WAN comment="masquerade to KPN"
 add chain=srcnat action=masquerade src-address=172.16.0.0/22 dst-address=172.16.0.0/22 out-interface=bridge comment="hairpin"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=80 to-addresses=172.16.3.11 comment="http -> ingress"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=443 to-addresses=172.16.3.11 comment="https -> ingress"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=udp dst-port=443 to-addresses=172.16.3.11 comment="http/3 -> ingress"
-add chain=dstnat action=dst-nat dst-address-type=local dst-address=!172.16.0.0/22 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> mnemonic"
+add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=80 to-addresses=172.16.3.11 comment="http -> ingress"
+add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=443 to-addresses=172.16.3.11 comment="https -> ingress"
+add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=udp dst-port=443 to-addresses=172.16.3.11 comment="http/3 -> ingress"
+add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> mnemonic"
 
 # UPnP IGD, for gaming consoles and Syncthing (its jail, 172.16.3.13, maps 22000 itself).
 # Any LAN device can open IPv4 ports with this; the dynamic dstnat rules it creates are

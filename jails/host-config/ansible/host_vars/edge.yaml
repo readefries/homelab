@@ -35,7 +35,7 @@ edge_wg_address: "172.16.31.1/24"
 edge_wg_router_endpoint: "86.83.157.220:51821"
 # Public key of the router's wg-edge interface (/interface wireguard print). Empty
 # until the router script is applied; edge-wireguard then only creates the edge's key.
-edge_wg_router_pubkey: ""
+edge_wg_router_pubkey: "pOUv1WFqeewk1zqDL/8tpEGKAhsId3w0bo2TcNd/vyI="
 # What the edge routes into the tunnel: the router's tunnel address, the home jail
 # range (all the edge may reach, enforced on the router), and the LAN + wg-home client
 # ranges so replies to home clients go back through the tunnel.
