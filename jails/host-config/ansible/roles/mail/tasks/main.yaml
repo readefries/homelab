@@ -1,0 +1,197 @@
+---
+# Mail jail on the edge VPS, phase A (see jails/mail/README.md): Dovecot (IMAPS, LMTP,
+# sieve, ManageSieve), getmail6 pulling the Soverin catch-all, postfix-sasl submission
+# relaying through Soverin. Tasks needing the two vault secrets (mail_soverin_password,
+# mail_user_password) are skipped until both exist, so the jail can be built first.
+
+- name: Check for the mail secrets
+  ansible.builtin.set_fact:
+    _mail_secrets: "{{ mail_soverin_password is defined and mail_user_password is defined }}"
+
+# ------------------------------------------------------------------------ the jail
+- name: Copy the mail Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../mail/bastille/"
+    dest: "{{ bastille_template_source }}/mail/"
+    mode: preserve
+
+- name: Create the mail jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create mail {{ freebsd_release }} {{ mail_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/mail
+
+- name: Pin the mail jail to the latest pkg branch before its packages go in
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: mail
+
+# Bastille's create takes one interface; the IPv6 is a ULA on the same bastille0
+# (pf rdr/NAT66 in edge-base), same as the ingress jail.
+- name: Give the mail jail its IPv6 (ULA on bastille0)
+  ansible.builtin.lineinfile:
+    path: /usr/local/bastille/jails/mail/jail.conf
+    regexp: '^\s*ip6( = disable|\.addr = .*);'
+    line: "  ip6.addr = bastille0|{{ mail_jail_ip6 }};"
+  register: _mail_ip6
+
+- name: Restart the mail jail for its new address
+  ansible.builtin.command: bastille restart mail
+  when: _mail_ip6 is changed
+  changed_when: true
+
+- name: Start the mail jail
+  ansible.builtin.command: bastille start mail
+  changed_when: false
+  failed_when: false
+
+- name: Apply the mail Bastille template
+  ansible.builtin.command: bastille template mail {{ bastille_template_source }}/mail
+  changed_when: true
+
+# --------------------------------------------------------------------- TLS (Caddy)
+# The edge's Caddy (ingress jail) holds the certificate for mail_hostname (its `mail`
+# site). Its certificate store is mounted read-only; mail-cert-sync.sh copies the
+# current pair into place and reloads Dovecot/Postfix when it changes.
+- name: Read the mail jail fstab
+  ansible.builtin.command: cat /usr/local/bastille/jails/mail/fstab
+  register: _mail_fstab
+  changed_when: false
+  failed_when: false
+
+- name: Mount Caddy's certificate store read-only
+  ansible.builtin.command: >
+    bastille mount mail
+    /usr/local/bastille/jails/ingress/root/var/db/caddy/data/caddy/certificates
+    /mnt/caddy-certs nullfs ro 0 0
+  when: "'/mnt/caddy-certs' not in _mail_fstab.stdout"
+  changed_when: true
+
+- name: Install the certificate sync script
+  ansible.builtin.copy:
+    src: mail-cert-sync.sh
+    dest: /usr/local/bastille/jails/mail/root/usr/local/sbin/mail-cert-sync.sh
+    mode: "0755"
+
+- name: Sync the certificate now
+  ansible.builtin.command: jexec mail /usr/local/sbin/mail-cert-sync.sh {{ mail_hostname }}
+  register: _mail_cert
+  changed_when: "'installed' in _mail_cert.stderr or _mail_cert.rc != 0"
+  failed_when: false
+
+- name: Report a missing certificate (Caddy hasn't obtained it yet)
+  ansible.builtin.debug:
+    msg: "No certificate for {{ mail_hostname }} yet: {{ _mail_cert.stderr }}"
+  when: _mail_cert.rc != 0
+
+# ------------------------------------------------------------------------ Dovecot
+- name: Render dovecot.conf
+  ansible.builtin.template:
+    src: dovecot.conf.j2
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/dovecot.conf
+    mode: "0644"
+  notify: Reload dovecot
+
+# passwd-file with a bcrypt hash of mail_user_password. Hashes are salted, so only
+# regenerate when the stored one no longer verifies (doveadm pw -t).
+- name: Check the stored mailbox password hash
+  ansible.builtin.shell: >
+    h=$(cut -d: -f2 /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users 2>/dev/null) &&
+    [ -n "$h" ] && jexec mail doveadm pw -t "$h" -p "$MAILPW" >/dev/null 2>&1
+  environment:
+    MAILPW: "{{ mail_user_password }}"
+  register: _mail_pw_ok
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: _mail_secrets
+
+- name: Write the mailbox password hash (passwd-file)
+  ansible.builtin.shell: >
+    umask 077;
+    h=$(jexec mail doveadm pw -s BLF-CRYPT -p "$MAILPW") &&
+    printf '%s:%s\n' '{{ mail_user }}' "$h" >
+    /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users &&
+    jexec mail chown root:dovecot /usr/local/etc/dovecot/users &&
+    jexec mail chmod 0640 /usr/local/etc/dovecot/users
+  environment:
+    MAILPW: "{{ mail_user_password }}"
+  no_log: true
+  when: _mail_secrets and (_mail_pw_ok.rc | default(1)) != 0
+  changed_when: true
+
+# ------------------------------------------------------------------------ Postfix
+- name: Render Postfix main.cf and master.cf
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/bastille/jails/mail/root/usr/local/etc/postfix/{{ item }}"
+    mode: "0644"
+  loop: [main.cf, master.cf]
+  notify: Reload postfix
+
+- name: Install the submission header checks
+  ansible.builtin.copy:
+    src: submission_header_checks
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/postfix/submission_header_checks
+    mode: "0644"
+  notify: Reload postfix
+
+- name: Write the Soverin relay login (sasl_passwd)
+  ansible.builtin.copy:
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/postfix/sasl_passwd
+    content: "[{{ mail_relay_host }}]:{{ mail_relay_port }} {{ mail_user }}:{{ mail_soverin_password }}\n"
+    mode: "0600"
+  no_log: true
+  register: _mail_sasl
+  when: _mail_secrets
+
+- name: Build the sasl_passwd map
+  ansible.builtin.command: jexec mail postmap lmdb:/usr/local/etc/postfix/sasl_passwd
+  when: _mail_secrets and _mail_sasl is changed
+  changed_when: true
+  notify: Reload postfix
+
+# ------------------------------------------------------------------------- getmail
+- name: Render getmailrc
+  ansible.builtin.template:
+    src: getmailrc.j2
+    dest: /usr/local/bastille/jails/mail/root/var/db/getmail/getmailrc
+    mode: "0600"
+  no_log: true
+  when: _mail_secrets
+
+- name: Own getmail's state by vmail
+  ansible.builtin.command: jexec mail chown -R vmail:vmail /var/db/getmail
+  when: _mail_secrets
+  changed_when: false
+
+- name: Install the cron jobs (getmail every 5 minutes, certificate sync daily)
+  ansible.builtin.copy:
+    dest: /usr/local/bastille/jails/mail/root/etc/cron.d/mail
+    content: |
+      # Managed by Ansible (mail role).
+      SHELL=/bin/sh
+      PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin
+      {% if _mail_secrets %}
+      */5 * * * * vmail getmail --quiet --getmaildir /var/db/getmail --rcfile getmailrc >> /var/log/getmail-cron.log 2>&1
+      {% endif %}
+      17 4 * * * root /usr/local/sbin/mail-cert-sync.sh {{ mail_hostname }}
+    mode: "0644"
+
+- name: Create getmail's log files, writable by vmail
+  ansible.builtin.command: >
+    jexec mail sh -c 'touch /var/log/getmail.log /var/log/getmail-cron.log &&
+    chown vmail:vmail /var/log/getmail.log /var/log/getmail-cron.log'
+  changed_when: false
+
+# ------------------------------------------------------------------------ services
+- name: Start Dovecot and Postfix when the certificate is in place
+  ansible.builtin.shell: >
+    jexec mail test -f /usr/local/etc/ssl/mail/fullchain.pem &&
+    for s in dovecot postfix; do
+    jexec mail service $s status >/dev/null 2>&1 || jexec mail service $s start; done
+  register: _mail_start
+  changed_when: "'Starting' in _mail_start.stdout"
+  failed_when: false

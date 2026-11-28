@@ -25,4 +25,5 @@ SYSRC unifi_enable=YES
 # fails if the source doesn't exist — so create it up front.
 CMD mkdir -p /usr/local/share/java/unifi/data/backup/autobackup
 CMD chown -R unifi:unifi /usr/local/share/java/unifi/data
-SERVICE unifi start
+# Start only when not running yet: a plain `SERVICE unifi start` fails on every re-run.
+CMD service unifi status >/dev/null 2>&1 || service unifi start

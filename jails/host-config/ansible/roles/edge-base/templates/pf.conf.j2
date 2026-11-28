@@ -7,6 +7,11 @@ jail_net6 = "{{ edge_jail_net6 }}"
 ext_ip6 = "{{ edge_ipv6_address }}"
 wg_if = "wg0"
 home = "{ {{ edge_wg_allowed_ips | join(', ') }} }"
+{% if mail_jail_ip is defined %}
+mailj = "{{ mail_jail_ip }}"
+mailj6 = "{{ mail_jail_ip6 }}"
+mail_ports = "{ {{ mail_tcp_ports | join(', ') }} }"
+{% endif %}
 {% if ingress_jail_ip is defined %}
 ingress = "{{ ingress_jail_ip }}"
 ingress6 = "{{ ingress_jail_ip6 }}"
@@ -28,6 +33,11 @@ rdr on $ext_if inet proto tcp to ($ext_if) port { 80, 443 } -> $ingress
 rdr on $ext_if inet proto udp to ($ext_if) port 443 -> $ingress
 rdr on $ext_if inet6 proto tcp to $ext_ip6 port { 80, 443 } -> $ingress6
 rdr on $ext_if inet6 proto udp to $ext_ip6 port 443 -> $ingress6
+{% if mail_jail_ip is defined %}
+# Mail jail (roles/mail): IMAPS, submission, ManageSieve.
+rdr on $ext_if inet proto tcp to ($ext_if) port $mail_ports -> $mailj
+rdr on $ext_if inet6 proto tcp to $ext_ip6 port $mail_ports -> $mailj6
+{% endif %}
 {% endif %}
 
 block in log all
@@ -50,6 +60,10 @@ pass in on $ext_if inet proto tcp to $ingress port { 80, 443 } keep state
 pass in on $ext_if inet proto udp to $ingress port 443 keep state
 pass in on $ext_if inet6 proto tcp to $ingress6 port { 80, 443 } keep state
 pass in on $ext_if inet6 proto udp to $ingress6 port 443 keep state
+{% if mail_jail_ip is defined %}
+pass in on $ext_if inet proto tcp to $mailj port $mail_ports keep state
+pass in on $ext_if inet6 proto tcp to $mailj6 port $mail_ports keep state
+{% endif %}
 {% endif %}
 
 # Jails talk to each other and to the host over bastille0.

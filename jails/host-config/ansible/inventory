@@ -133,3 +133,8 @@ mnemonic
 # that must be running. Connection details are in host_vars/edge.yaml.
 [edge_nodes]
 edge
+
+# Mail (phase A: IMAP/sieve/submission, fetching from and relaying via Soverin) on the
+# edge VPS. See jails/mail/README.md.
+[mail_hosts]
+edge

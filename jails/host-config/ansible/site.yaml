@@ -126,6 +126,13 @@
   roles:
     - unifi
 
+- name: Deploy the mail jail (edge VPS; see jails/mail/README.md)
+  hosts: mail_hosts
+  become: true
+  tags: [mail]
+  roles:
+    - mail
+
 - name: Deploy backup jail (backs up other jails' data to Filen via rclone — see
     backup_jobs in group_vars)
   hosts: backup_hosts

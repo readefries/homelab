@@ -1,0 +1,18 @@
+# Mail jail (edge VPS), phase A: Dovecot (IMAPS, LMTP, sieve, ManageSieve), getmail6
+# pulling from Soverin, postfix-sasl as submission server relaying via Soverin. All
+# configs carry secrets or the jail's own address, so the `mail` role renders them;
+# this only installs packages and creates the delivery user. See jails/mail/README.md.
+#
+# Disable the FreeBSD-ports-kmods repo first (useless in a jail) — same as the others.
+CMD mkdir -p /usr/local/etc/pkg/repos && printf 'FreeBSD-ports-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/kmods.conf
+# postfix-sasl, not postfix: logging in to Soverin as an SMTP *client* needs Cyrus SASL.
+PKG dovecot dovecot-pigeonhole postfix-sasl py312-getmail6
+# One system user owns every maildir (virtual users, uid/gid 5000).
+CMD pw groupshow vmail >/dev/null 2>&1 || pw groupadd vmail -g 5000
+CMD pw usershow vmail >/dev/null 2>&1 || pw useradd vmail -u 5000 -g vmail -c "Virtual mail" -d /var/mail/vhosts -s /usr/sbin/nologin
+CMD mkdir -p /var/mail/vhosts /var/db/getmail && chown vmail:vmail /var/mail/vhosts /var/db/getmail && chmod 0750 /var/mail/vhosts /var/db/getmail
+# The base system's sendmail must not grab the mailer: Postfix replaces it.
+SYSRC sendmail_enable=NONE
+SYSRC dovecot_enable=YES
+SYSRC postfix_enable=YES
+SYSRC cron_enable=YES

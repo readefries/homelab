@@ -1,0 +1,41 @@
+# Managed by Ansible (mail role). Postfix as a submission server only (phase A): it
+# accepts mail from logged-in clients on 587 and relays all of it, logged in, through
+# Soverin. No port 25, no local delivery (incoming mail is fetched by getmail).
+compatibility_level = 3.11
+myhostname = {{ mail_hostname }}
+mydomain = {{ mail_domain }}
+myorigin = $mydomain
+inet_interfaces = all
+inet_protocols = ipv4, ipv6
+mydestination =
+local_transport = error:local delivery is disabled
+mynetworks = 127.0.0.0/8 [::1]/128
+
+# Everything goes out through Soverin with the readefries account.
+relayhost = [{{ mail_relay_host }}]:{{ mail_relay_port }}
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = lmdb:/usr/local/etc/postfix/sasl_passwd
+smtp_sasl_security_options = noanonymous
+smtp_sasl_tls_security_options = noanonymous
+smtp_tls_security_level = encrypt
+smtp_tls_CAfile = /usr/local/share/certs/ca-root-nss.crt
+
+# Submission (master.cf): TLS + Dovecot SASL; only logged-in users may send.
+smtpd_tls_cert_file = /usr/local/etc/ssl/mail/fullchain.pem
+smtpd_tls_key_file = /usr/local/etc/ssl/mail/key.pem
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtpd_tls_mandatory_protocols = >=TLSv1.2
+smtpd_tls_protocols = >=TLSv1.2
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_relay_restrictions = permit_sasl_authenticated, reject
+smtpd_recipient_restrictions = permit_sasl_authenticated, reject
+
+# Keep the client's IP out of the headers Soverin forwards.
+header_checks = regexp:/usr/local/etc/postfix/submission_header_checks
+
+message_size_limit = 52428800
+mailbox_size_limit = 0
+alias_maps =
+alias_database =

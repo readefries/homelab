@@ -1,0 +1,24 @@
+# Managed by Ansible (mail role). Pulls {{ mail_user }} (the Soverin catch-all) and
+# delivers into Dovecot over LMTP, so the user's sieve rules run on every message.
+# Trial phase: delete = false, Soverin keeps everything; getmail remembers what it has
+# fetched in /var/db/getmail (oldmail file), so nothing is delivered twice.
+[retriever]
+type = SimpleIMAPSSLRetriever
+server = {{ mail_fetch_host }}
+port = 993
+username = {{ mail_user }}
+password = {{ mail_soverin_password }}
+mailboxes = ("INBOX",)
+
+[destination]
+type = MDA_lmtp
+host = /var/run/dovecot/lmtp
+# Deliver to the account itself, whatever the original To: (catch-all).
+override = {{ mail_user }}
+
+[options]
+read_all = false
+delete = false
+delivered_to = false
+received = false
+message_log = /var/log/getmail.log

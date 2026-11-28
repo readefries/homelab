@@ -1,0 +1,105 @@
+# Managed by Ansible (mail role). Dovecot 2.3: IMAPS for clients, LMTP for getmail's
+# deliveries (sieve runs there), ManageSieve so Thunderbird can edit the rules, and the
+# auth socket Postfix's submission service logs users in with.
+protocols = imap lmtp sieve
+listen = *, ::
+
+# TLS: Caddy's certificate for {{ mail_hostname }}, copied in by mail-cert-sync.sh.
+ssl = required
+ssl_cert = </usr/local/etc/ssl/mail/fullchain.pem
+ssl_key = </usr/local/etc/ssl/mail/key.pem
+ssl_min_protocol = TLSv1.2
+ssl_prefer_server_ciphers = yes
+
+# Virtual users: logins are full addresses, every maildir is owned by vmail.
+auth_mechanisms = plain login
+auth_username_format = %Lu
+disable_plaintext_auth = yes
+passdb {
+  driver = passwd-file
+  args = scheme=BLF-CRYPT username_format=%Lu /usr/local/etc/dovecot/users
+}
+userdb {
+  driver = static
+  args = uid=vmail gid=vmail home=/var/mail/vhosts/%d/%n
+}
+mail_location = maildir:~/Maildir
+mail_privileged_group = vmail
+first_valid_uid = 5000
+
+namespace inbox {
+  inbox = yes
+  separator = /
+  mailbox Drafts {
+    special_use = \Drafts
+    auto = subscribe
+  }
+  mailbox Sent {
+    special_use = \Sent
+    auto = subscribe
+  }
+  mailbox Junk {
+    special_use = \Junk
+    auto = subscribe
+  }
+  mailbox Trash {
+    special_use = \Trash
+    auto = subscribe
+  }
+  mailbox Archive {
+    special_use = \Archive
+    auto = create
+  }
+}
+
+# IMAPS only: no plain IMAP listener.
+service imap-login {
+  inet_listener imap {
+    port = 0
+  }
+  inet_listener imaps {
+    port = 993
+    ssl = yes
+  }
+}
+
+# getmail delivers here (MDA_lmtp); local socket only.
+service lmtp {
+  unix_listener lmtp {
+    mode = 0660
+    user = vmail
+    group = vmail
+  }
+}
+
+# ManageSieve for the Thunderbird Sieve add-on (STARTTLS, required by ssl = required).
+service managesieve-login {
+  inet_listener sieve {
+    port = 4190
+  }
+}
+
+# Postfix's submission service authenticates against this socket (in its chroot).
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
+    mode = 0660
+    user = postfix
+    group = postfix
+  }
+}
+
+protocol lmtp {
+  postmaster_address = {{ mail_user }}
+  mail_plugins = $mail_plugins sieve
+}
+
+protocol imap {
+  mail_max_userip_connections = 30
+}
+
+plugin {
+  # The user's scripts (managed over ManageSieve); the active one is a symlink.
+  sieve = file:~/sieve;active=~/.dovecot.sieve
+}
+
+log_path = /var/log/dovecot.log

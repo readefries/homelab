@@ -251,3 +251,11 @@ edge.xs4some.nl {
 	respond "edge ingress OK" 200
 }
 {% endif %}
+
+# Edge VPS only: mail.xs4some.nl exists so Caddy obtains (and renews) the certificate
+# the mail jail reads (roles/mail, mail-cert-sync.sh). There's no web content.
+{% if 'mail' in ingress_sites %}
+mail.xs4some.nl {
+	respond "Not Found" 404
+}
+{% endif %}

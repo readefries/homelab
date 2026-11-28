@@ -67,6 +67,7 @@ ingress_sites:
   - unifi # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - vaultwarden # moved 2026-11-28; AdGuard points home at this jail too (/admin is LAN-only)
   - grafana # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
+  - mail # only so Caddy obtains the certificate the mail jail uses (roles/mail)
 
 # ------------------------------------------------------------------------- backup
 # The edge's own backup jail (same role, rclone -> the same Filen account). This list
@@ -123,9 +124,31 @@ backup_jobs:
     dest: "filen:/backups/metrics_vm"
     retention_days: 30
     schedule: "0 3 * * *"
+  # The mailbox (maildirs incl. sieve scripts) of the mail jail.
+  - name: mail
+    src: "/usr/local/bastille/jails/mail/root/var/mail/vhosts"
+    mount: "/mnt/mail"
+    dest: "filen:/backups/mail"
+    retention_days: 30
+    schedule: "0 3 * * *"
 
 # ------------------------------------------------------------------- host metrics
 # Telegraf on the edge host itself -> VictoriaMetrics in the edge's metrics jail.
 host_metrics_interfaces: [vtnet0, wg0, bastille0]
 host_metrics_amdtemp: false # virtual Intel CPU
 host_metrics_smart: false # QEMU disk, no SMART data
+
+# --------------------------------------------------------------------------- mail
+# Phase A (jails/mail/README.md): IMAPS/ManageSieve/submission in the mail jail, mail
+# fetched from Soverin, sent through Soverin. Secrets: mail_soverin_password and
+# mail_user_password in the vault.
+mail_jail_ip: "10.20.0.30"
+mail_jail_ip6: "fd00:20::30"
+mail_hostname: "mail.xs4some.nl"
+mail_domain: "xs4some.nl"
+mail_user: "readefries@xs4some.nl"
+mail_fetch_host: "imap.soverin.net"
+mail_relay_host: "smtp.soverin.net"
+mail_relay_port: 587
+# Published by pf (edge-base) to the mail jail, both address families.
+mail_tcp_ports: [993, 587, 4190]

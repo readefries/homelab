@@ -1,4 +1,17 @@
 TODO:
+- mail on the edge, phase A (started 2026-11-28): a `mail` jail (10.20.0.30) with
+  Dovecot 2.3 (IMAPS 993, LMTP, Pigeonhole sieve on delivery, ManageSieve 4190 for
+  Thunderbird's Sieve add-on), getmail6 pulling readefries@xs4some.nl (the Soverin
+  catch-all) over IMAP every few minutes WITHOUT deleting (trial) and delivering over
+  LMTP, and postfix-sasl as submission server (587, auth via Dovecot) relaying through
+  smtp.soverin.net:587 with that account. MX stays at Soverin, port 25 stays closed.
+  TLS: the edge's Caddy gets the cert for mail.xs4some.nl; the mail jail reads Caddy's
+  certificate dir read-only and reloads on change. Secrets in the vault:
+  mail_soverin_password, mail_user_password. Backup: the maildirs, from the edge.
+  Later: imapsync of the existing mail; phase B = Postfix on 25, MX to the edge, Rspamd
+  (spam + DKIM), getmail gone.
+- automations: NOT to the edge (the hallway motion light must work without internet).
+  Router container later, together with zigbee2mqtt + p1meter once the USB hub is in.
 - retire mnemonic (the machine in the utility closet): what the RB5009 can't take
   moves to a FreeBSD VPS ("edge node"). Planned in another session; the split below
   is a first draft by service — correct it where that session decided otherwise.
