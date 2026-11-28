@@ -160,8 +160,10 @@ immich_ml_alias_index: 4
 # real Bastille jail (www/pocket-id is a real FreeBSD port), so it follows the
 # floating-alias pattern but does NOT need immich's from-scratch ZFS dataset carve-out
 # — see jails/pocket-id/README.md and the zrepl role below.
-pocket_id_active_host: mnemonic
-pocket_id_jail_ip: "172.16.3.20"
+# Moved to the edge VPS 2026-11-28 (jail on bastille0). mnemonic's old jail
+# (172.16.3.20, stopped) is kept for rollback until the mnemonic cleanup.
+pocket_id_active_host: edge
+pocket_id_jail_ip: "10.20.0.20"
 # Continues the immich_alias_index contiguous slot sequence (0-1 CARP, 2 immich).
 # This is only safe while pocket_id_active_host == immich_active_host — see the
 # pocket_id role's own comment on this coupling. immich_ml_alias_index (4) continues

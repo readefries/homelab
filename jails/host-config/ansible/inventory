@@ -107,6 +107,7 @@ mnemonic
 # immich_hosts above. See jails/pocket-id/README.md.
 [pocket_id_hosts]
 mnemonic
+edge
 
 # The ML container does not float — it's stateless, so pinning is arbitrary either way.
 # Used to live on asgard (asymmetric RAM/disk split); moved to mnemonic 2026-09 as part

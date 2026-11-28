@@ -27,8 +27,11 @@
 - name: Set active/standby fact for this host
   ansible.builtin.set_fact:
     _pocket_id_active: "{{ inventory_hostname == pocket_id_active_host }}"
+    _pocket_id_on_edge: "{{ inventory_hostname in groups.get('edge_nodes', []) }}"
 
 # ---------------------------------------------------------------- the floating alias
+# mnemonic only (freebsd_hosts): the edge VPS puts its jail on bastille0 instead, and
+# has no rge0/CARP alias slots. See the "edge" tasks below.
 #
 # rc.conf alias slots 0-3 are the CARP VIPs, 4 is immich's (see group_vars). pocket_id
 # takes 5, immediately after — contiguous IS load-bearing (FreeBSD's netif stops at the
@@ -45,23 +48,25 @@
     marker: "# {mark} ANSIBLE MANAGED POCKET_ID ALIAS"
     block: |
       ifconfig_{{ ext_if }}_alias{{ pocket_id_alias_index }}="inet {{ pocket_id_jail_ip }}/32"
-  when: _pocket_id_active
+  when: _pocket_id_active and not _pocket_id_on_edge
 
 - name: Remove the floating pocket_id alias from rc.conf (standby host)
   ansible.builtin.blockinfile:
     path: /etc/rc.conf
     marker: "# {mark} ANSIBLE MANAGED POCKET_ID ALIAS"
     state: absent
-  when: not _pocket_id_active
+  when: not _pocket_id_active and not _pocket_id_on_edge
 
 - name: Read current addresses on the external interface
   ansible.builtin.command: ifconfig {{ ext_if }}
   register: _pocket_id_ifconfig
   changed_when: false
+  when: not _pocket_id_on_edge
 
 - name: Bring the alias up now (active host)
   ansible.builtin.command: ifconfig {{ ext_if }} alias {{ pocket_id_jail_ip }}/32
   when:
+    - not _pocket_id_on_edge
     - _pocket_id_active
     - "'inet ' ~ pocket_id_jail_ip ~ ' ' not in _pocket_id_ifconfig.stdout"
   changed_when: true
@@ -69,17 +74,34 @@
 - name: Tear the alias down now (standby host) — enforces the one-host invariant
   ansible.builtin.command: ifconfig {{ ext_if }} -alias {{ pocket_id_jail_ip }}
   when:
+    - not _pocket_id_on_edge
     - not _pocket_id_active
     - "'inet ' ~ pocket_id_jail_ip ~ ' ' in _pocket_id_ifconfig.stdout"
   changed_when: true
 
 # ---------------------------------------------------------------- the jail (active host only)
-- name: Create the pocket_id jail (active host only)
+- name: Create the pocket_id jail (active host only, mnemonic)
   ansible.builtin.command: >
     bastille create pocket_id {{ freebsd_release }} {{ pocket_id_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/pocket_id
-  when: _pocket_id_active
+  when: _pocket_id_active and not _pocket_id_on_edge
+
+# Edge VPS: Bastille template copied here (mnemonic's are synced by bastille-install),
+# jail on bastille0 (no interface argument), same as the edge's ingress jail.
+- name: Copy the pocket-id Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../pocket-id/bastille/"
+    dest: "{{ bastille_template_source }}/pocket-id/"
+    mode: preserve
+  when: _pocket_id_active and _pocket_id_on_edge
+
+- name: Create the pocket_id jail (active host only, edge)
+  ansible.builtin.command: >
+    bastille create pocket_id {{ freebsd_release }} {{ pocket_id_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/pocket_id
+  when: _pocket_id_active and _pocket_id_on_edge
 
 - name: Apply the pocket_id Bastille template (active host only)
   ansible.builtin.command: >
