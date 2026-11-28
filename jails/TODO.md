@@ -1,4 +1,25 @@
 TODO:
+- retire mnemonic (the machine in the utility closet): what the RB5009 can't take
+  moves to a FreeBSD VPS ("edge node"). Planned in another session; the split below
+  is a first draft by service — correct it where that session decided otherwise.
+  Already off mnemonic: AdGuard + Mosquitto (router containers), websites/MTA-STS
+  (Codeberg Pages), remote access (WireGuard on the router).
+    | service | where | why / open question |
+    |---|---|---|
+    | ingress (Caddy) | VPS | public entry + LE certs; LAN-only routes (@lan) need a WireGuard path back home |
+    | vaultwarden, pocket_id, caldav | VPS | small, stateful, internet-facing already |
+    | metrics (Grafana/VM/Telegraf) | VPS | ~1.2 GB RAM, too big for the router; scrapes home over WireGuard |
+    | syncthing | VPS? | depends on where the synced devices are; data size? |
+    | backup (rclone -> Filen) | VPS | follows the data |
+    | immich + redis | VPS? | ~24 GB library + pgdata; VPS storage cost vs keeping a box at home |
+    | codeberg_runner_bsd | VPS | needs FreeBSD, no home dependency |
+    | zigbee2mqtt | home | ConBee USB stick: router via USB hub + serial passthrough, or a small device (also blocks on node20 EOL, see below) |
+    | p1meter | home | USB cable to the smart meter: same options as zigbee2mqtt |
+    | automations | home or VPS | tiny, only needs Mosquitto (router) reachable |
+    | unifi | home or VPS | APs must reach the controller (L3 inform URL over WireGuard works); APs keep running without it |
+  Also: the host-side checks (alerting role), net-recover and host-metrics go with
+  mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be
+  gone or moved first.
 - mnemonic's NIC (rge0, Realtek 2.5G) stops passing traffic after EVERY router reboot:
   link up on both ends, but no ARP answers until the interface is bounced. Seen
   2026-11-12 three times (device-mode reboot, the 7.25.1 upgrade, the firmware reboot),
