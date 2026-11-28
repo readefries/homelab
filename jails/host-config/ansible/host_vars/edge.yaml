@@ -18,3 +18,28 @@ edge_tcp_ports_open: [22]
 
 # ZFS ARC cap: the VPS has 8 GB and the jails need most of it.
 edge_zfs_arc_max: 1073741824 # 1 GiB
+
+# ------------------------------------------------------------------- jails (Bastille)
+# Jails live on the loopback clone bastille0 in this range, NATed out by pf (the VPS
+# has a single IPv4). The RB5009 routes the range over wg-edge, so home reaches them.
+edge_jail_net: "10.20.0.0/24"
+edge_bastille_release: "15.1-RELEASE"
+
+# ----------------------------------------------------------------------- WireGuard
+# Site-to-site tunnel to the RB5009 (router/rb5009-wireguard-edge.rsc). Its own router
+# interface wg-edge, NOT a peer on wg-home: wg-home is in the router's LAN list, and an
+# internet-facing VPS shouldn't get the whole LAN. The edge dials out; the router only
+# accepts it from ansible_host. The edge's private key is generated on the edge
+# (/usr/local/etc/wireguard/wg0.key) and never leaves it.
+edge_wg_address: "172.16.31.1/24"
+edge_wg_router_endpoint: "86.83.157.220:51821"
+# Public key of the router's wg-edge interface (/interface wireguard print). Empty
+# until the router script is applied; edge-wireguard then only creates the edge's key.
+edge_wg_router_pubkey: ""
+# What the edge routes into the tunnel: the router's tunnel address, the home jail
+# range (all the edge may reach, enforced on the router), and the LAN + wg-home client
+# ranges so replies to home clients go back through the tunnel.
+edge_wg_allowed_ips:
+  - 172.16.31.254/32
+  - 172.16.0.0/22
+  - 172.16.30.0/24

@@ -1,0 +1,76 @@
+---
+# Bastille on the edge: ZFS-backed, jails on the loopback clone bastille0 in
+# edge_jail_net, NATed by pf (edge-base's pf.conf has the <jails> table and the nat
+# rule; Bastille's defaults already use bastille0, ext_if and that table name). Kept
+# apart from mnemonic's bastille-install, which also carries mnemonic's LAN, CARP and
+# template sync.
+
+- name: Install Bastille
+  community.general.pkgng:
+    name: bastille
+
+- name: Check for the Bastille dataset
+  ansible.builtin.command: zfs list -H -o name zroot/bastille
+  register: _edge_bastille_ds
+  changed_when: false
+  failed_when: false
+
+- name: Create the Bastille dataset
+  ansible.builtin.command: zfs create -o mountpoint=/usr/local/bastille zroot/bastille
+  when: _edge_bastille_ds.rc != 0
+  changed_when: true
+
+# Without these, `bastille bootstrap` stops at an interactive "ZFS is enabled in
+# rc.conf but not bastille.conf" prompt (same as on mnemonic).
+- name: Enable ZFS in bastille.conf
+  ansible.builtin.lineinfile:
+    path: /usr/local/etc/bastille/bastille.conf
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - { key: bastille_zfs_enable, value: "YES" }
+    - { key: bastille_zfs_zpool, value: "zroot" }
+    # Jails resolve through Quad9 directly (upstream_resolvers in group_vars), like the
+    # host. Only affects jails created after this is set.
+    - { key: bastille_resolv_conf, value: "/usr/local/etc/bastille/jail-resolv.conf" }
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Write the jails' resolv.conf
+  ansible.builtin.copy:
+    dest: /usr/local/etc/bastille/jail-resolv.conf
+    content: |
+      # Managed by Ansible (edge-bastille) — upstream_resolvers in group_vars.
+      {% for r in upstream_resolvers %}
+      nameserver {{ r }}
+      {% endfor %}
+    mode: "0644"
+
+# The loopback clone the jails' addresses live on. `cloned_interfaces` may already
+# list other clones later (wg0 is not one: wg-quick creates it).
+- name: Create bastille0 at boot
+  community.general.sysrc:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+  loop:
+    - { name: cloned_interfaces, value: "lo1" }
+    - { name: ifconfig_lo1_name, value: "bastille0" }
+    - { name: bastille_enable, value: "YES" }
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check for bastille0
+  ansible.builtin.command: ifconfig bastille0
+  register: _edge_bastille0
+  changed_when: false
+  failed_when: false
+
+- name: Create bastille0 now
+  ansible.builtin.shell: ifconfig lo1 create && ifconfig lo1 name bastille0
+  when: _edge_bastille0.rc != 0
+  changed_when: true
+
+- name: Bootstrap the jail release
+  ansible.builtin.command: bastille bootstrap {{ edge_bastille_release }}
+  args:
+    creates: /usr/local/bastille/releases/{{ edge_bastille_release }}/bin/sh

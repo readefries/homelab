@@ -1,0 +1,55 @@
+---
+# Site-to-site WireGuard from the edge to the RB5009's wg-edge interface. Two passes:
+# the first only creates the edge's key pair and prints the public key (for
+# router/rb5009-wireguard-edge.rsc); once edge_wg_router_pubkey is set in
+# host_vars/edge.yaml, the second brings the tunnel up.
+
+- name: Install wireguard-tools (wg-quick + rc.d script; wg and if_wg are in base)
+  community.general.pkgng:
+    name: wireguard-tools
+
+- name: Create the WireGuard config directory
+  ansible.builtin.file:
+    path: /usr/local/etc/wireguard
+    state: directory
+    mode: "0700"
+
+# The private key is made here and never leaves the edge: wg0.conf only references
+# the file (PostUp), so it isn't in Ansible's templates or output either.
+- name: Generate the edge's private key (once)
+  ansible.builtin.shell: umask 077 && wg genkey > /usr/local/etc/wireguard/wg0.key
+  args:
+    creates: /usr/local/etc/wireguard/wg0.key
+
+- name: Read the edge's public key
+  ansible.builtin.shell: wg pubkey < /usr/local/etc/wireguard/wg0.key
+  register: _edge_wg_pubkey
+  changed_when: false
+
+- name: Show the edge's public key (goes into router/rb5009-wireguard-edge.rsc)
+  ansible.builtin.debug:
+    msg: "edge wg0 public key: {{ _edge_wg_pubkey.stdout }}"
+
+- name: Bring up the tunnel
+  when: edge_wg_router_pubkey | length > 0
+  block:
+    - name: Write wg0.conf
+      ansible.builtin.template:
+        src: wg0.conf.j2
+        dest: /usr/local/etc/wireguard/wg0.conf
+        mode: "0600"
+      register: _edge_wg_conf
+
+    - name: Enable WireGuard at boot
+      community.general.sysrc:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+      loop:
+        - { name: wireguard_enable, value: "YES" }
+        - { name: wireguard_interfaces, value: "wg0" }
+
+    - name: (Re)start wg0
+      ansible.builtin.service:
+        name: wireguard
+        state: restarted
+      when: _edge_wg_conf is changed

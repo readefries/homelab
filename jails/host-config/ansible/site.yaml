@@ -226,3 +226,17 @@
   tags: [edge]
   roles:
     - edge-base
+
+- name: Edge VPS WireGuard tunnel to the RB5009
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-wireguard
+
+- name: Edge VPS Bastille
+  hosts: edge_nodes
+  become: true
+  tags: [edge]
+  roles:
+    - edge-bastille

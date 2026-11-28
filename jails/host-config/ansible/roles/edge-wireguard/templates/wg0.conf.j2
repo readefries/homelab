@@ -1,0 +1,15 @@
+# Managed by Ansible (edge-wireguard). Tunnel to the RB5009's wg-edge interface; see
+# host_vars/edge.yaml and router/rb5009-wireguard-edge.rsc.
+[Interface]
+Address = {{ edge_wg_address }}
+# The key stays in its own file, generated on this host.
+PostUp = wg set %i private-key /usr/local/etc/wireguard/wg0.key
+
+[Peer]
+# RB5009 wg-edge
+PublicKey = {{ edge_wg_router_pubkey }}
+Endpoint = {{ edge_wg_router_endpoint }}
+AllowedIPs = {{ edge_wg_allowed_ips | join(', ') }}
+# The edge dials out and keeps the tunnel open, so home can reach it without the
+# router ever initiating.
+PersistentKeepalive = 25

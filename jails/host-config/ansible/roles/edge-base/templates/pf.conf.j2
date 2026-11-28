@@ -2,9 +2,18 @@
 # edge_tcp_ports_open in host_vars/edge.yaml.
 ext_if = "{{ edge_ext_if }}"
 tcp_in = "{ {{ edge_tcp_ports_open | join(', ') }} }"
+jail_net = "{{ edge_jail_net }}"
+wg_if = "wg0"
+home = "{ {{ edge_wg_allowed_ips | join(', ') }} }"
 
 set skip on lo0
 set block-policy drop
+
+# Bastille adds each jail's address to <jails>; `bastille rdr` publishes jail ports
+# through the rdr anchor. Translation rules must come before the filter rules.
+table <jails> persist
+nat on $ext_if from <jails> to any -> ($ext_if:0)
+rdr-anchor "rdr/*"
 
 block in log all
 pass out all keep state
@@ -20,3 +29,12 @@ pass in on $ext_if inet proto icmp icmp-type { echoreq, unreach } keep state
 pass in on $ext_if inet6 proto icmp6 keep state
 
 pass in on $ext_if proto tcp to ($ext_if) port $tcp_in keep state
+
+# Jails talk to each other and to the host over bastille0.
+pass quick on bastille0
+
+# WireGuard to the RB5009 (the edge dials out, so no inbound UDP rule on $ext_if).
+# Home may reach the host and the jails; what the edge may reach at home is enforced
+# on the router (wg-edge forward rules), not here.
+pass in on $wg_if from $home to { ($wg_if), $jail_net } keep state
+pass in on $wg_if inet proto icmp keep state
