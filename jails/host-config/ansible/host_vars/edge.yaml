@@ -152,3 +152,44 @@ mail_relay_host: "smtp.soverin.net"
 mail_relay_port: 587
 # Published by pf (edge-base) to the mail jail, both address families.
 mail_tcp_ports: [993, 587, 4190]
+# The mailboxes on the edge. Soverin only knows readefries@ (the others become aliases
+# there); getmail fetches that one account and Postfix splits it up by the original
+# recipient. Per mailbox:
+#   login       the IMAP/submission login, and the address the mailbox delivers to
+#   password    vault variable with the login password
+#   aliases     extra addresses delivered here; +labels work on every address
+#   subdomains  catch-all subdomains (anything@<sub>) delivered here
+#   copy_to     other mailboxes that also get a copy of everything
+# Adding/removing an alias: edit the list, run `--tags mail --limit edge`.
+# Anything addressed to an address not listed here lands in readefries' Unknown
+# folder (emptied after mail_unknown_expunge).
+mail_mailboxes:
+  - login: readefries@xs4some.nl
+    password: mail_user_password
+    aliases:
+      - hbruinsma@xs4some.nl
+      - hendrik@xs4some.nl
+      - hindrik@xs4some.nl
+      - glitch@xs4some.nl
+      - abnamro@xs4some.nl
+      - admin@xs4some.nl
+      - hostmaster@xs4some.nl
+      - de@readefries.nl
+    subdomains: [readefries.xs4some.nl]
+  - login: piter@xs4some.nl
+    password: mail_password_piter
+    aliases: [piterbruinsma@xs4some.nl]
+    copy_to: [readefries@xs4some.nl]
+  - login: hannah@xs4some.nl
+    password: mail_password_hannah
+    aliases: [hannahbruinsma@xs4some.nl]
+    copy_to: [readefries@xs4some.nl]
+  - login: obe@xs4some.nl
+    password: mail_password_obe
+    aliases: [obebruinsma@xs4some.nl, obruinsma@xs4some.nl, sjonger@xs4some.nl]
+  - login: geertje@xs4some.nl
+    password: mail_password_geertje
+    aliases: [geertjeharingsma@xs4some.nl, gharingsma@xs4some.nl, gaharingsma@xs4some.nl]
+# Where unknown recipients go, and how long they stay.
+mail_unknown_mailbox: readefries@xs4some.nl
+mail_unknown_expunge: 30d

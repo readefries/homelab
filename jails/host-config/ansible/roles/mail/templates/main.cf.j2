@@ -1,6 +1,8 @@
-# Managed by Ansible (mail role). Postfix as a submission server only (phase A): it
-# accepts mail from logged-in clients on 587 and relays all of it, logged in, through
-# Soverin. No port 25, no local delivery (incoming mail is fetched by getmail).
+# Managed by Ansible (mail role). Phase A: no port 25. Postfix does two things:
+#  - submission (587): logged-in clients, relayed through Soverin;
+#  - routing of the mail getmail fetches (handed in with sendmail by mail-route):
+#    virtual_alias_maps splits it over the mailboxes (mail_mailboxes in host_vars) and
+#    it goes to Dovecot over LMTP. Unknown recipients go to the Unknown folder.
 compatibility_level = 3.11
 myhostname = {{ mail_hostname }}
 mydomain = {{ mail_domain }}
@@ -21,6 +23,16 @@ smtp_sasl_tls_security_options = noanonymous
 # CA bundle from FreeBSD base (certctl); the jail has no ca_root_nss package.
 smtp_tls_security_level = secure
 smtp_tls_CAfile = /etc/ssl/cert.pem
+
+# Our mailboxes. Every address is in virtual_alias_maps (also those mapping to
+# themselves), so the per-domain catch-alls only get what isn't listed.
+virtual_mailbox_domains = {{ _mail_domains | join(' ') }}
+virtual_mailbox_maps = lmdb:/usr/local/etc/postfix/vmailbox
+virtual_alias_maps = lmdb:/usr/local/etc/postfix/virtual
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+recipient_delimiter = +
+# Which login may send as which address (submission: reject_sender_login_mismatch).
+smtpd_sender_login_maps = lmdb:/usr/local/etc/postfix/sender_logins
 
 # Submission (master.cf): TLS + Dovecot SASL; only logged-in users may send.
 smtpd_tls_cert_file = /usr/local/etc/ssl/mail/fullchain.pem

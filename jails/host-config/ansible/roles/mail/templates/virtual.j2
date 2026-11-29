@@ -1,0 +1,14 @@
+# Managed by Ansible (mail role) from mail_mailboxes. Address -> mailbox(es).
+{% for mb in mail_mailboxes %}
+{% for addr in [mb.login] + mb.aliases | default([]) %}
+{{ addr }} {{ ([mb.login] + mb.copy_to | default([])) | join(', ') }}
+{% endfor %}
+{% for sub in mb.subdomains | default([]) %}
+@{{ sub }} {{ ([mb.login] + mb.copy_to | default([])) | join(', ') }}
+{% endfor %}
+{% endfor %}
+# Catch-alls: anything not listed above goes to the Unknown folder.
+{% set _subs = mail_mailboxes | map(attribute='subdomains', default=[]) | flatten %}
+{% for d in _mail_domains if d not in _subs %}
+@{{ d }} {{ mail_unknown_mailbox | regex_replace('@', '+unknown@') }}
+{% endfor %}

@@ -50,7 +50,15 @@ namespace inbox {
     special_use = \Archive
     auto = create
   }
+  # Mail to addresses that aren't ours (the catch-all); not created up front, the
+  # sieve rule creates it. Emptied automatically.
+  mailbox Unknown {
+    autoexpunge = {{ mail_unknown_expunge }}
+  }
 }
+
+# +labels: piter+school@ is the mailbox piter@ (the sieve rules see the label).
+recipient_delimiter = +
 
 # IMAPS only: no plain IMAP listener.
 service imap-login {
@@ -63,12 +71,17 @@ service imap-login {
   }
 }
 
-# getmail delivers here (MDA_lmtp); local socket only.
+# Postfix delivers here (virtual_transport); the plain socket is for local tools.
 service lmtp {
   unix_listener lmtp {
     mode = 0660
     user = vmail
     group = vmail
+  }
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    mode = 0600
+    user = postfix
+    group = postfix
   }
 }
 

@@ -1,5 +1,6 @@
-# Managed by Ansible (mail role). Pulls {{ mail_user }} (the Soverin catch-all) and
-# delivers into Dovecot over LMTP, so the user's sieve rules run on every message.
+# Managed by Ansible (mail role). Pulls {{ mail_user }} (the Soverin catch-all, with
+# the family's addresses as aliases) and hands every message to mail-route -> Postfix
+# -> Dovecot LMTP, so each mailbox's sieve rules run on delivery.
 # Trial phase: delete = false, Soverin keeps everything; getmail remembers what it has
 # fetched in /var/db/getmail (oldmail file), so nothing is delivered twice.
 [retriever]
@@ -11,10 +12,12 @@ password = {{ mail_soverin_password }}
 mailboxes = ("INBOX",)
 
 [destination]
-type = MDA_lmtp
-host = /var/run/dovecot/lmtp
-# Deliver to the account itself, whatever the original To: (catch-all).
-override = {{ mail_user }}
+# mail-route hands each message to Postfix, addressed to the original recipient
+# (Soverin's Delivered-To); Postfix splits it over the mailboxes.
+type = MDA_external
+path = /usr/local/libexec/mail-route
+arguments = ("%(sender)",)
+unixfrom = false
 
 [options]
 read_all = false

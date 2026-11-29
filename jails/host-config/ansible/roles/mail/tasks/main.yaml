@@ -6,7 +6,16 @@
 
 - name: Check for the mail secrets
   ansible.builtin.set_fact:
-    _mail_secrets: "{{ mail_soverin_password is defined and mail_user_password is defined }}"
+    _mail_secrets: >-
+      {{ mail_soverin_password is defined and
+         (mail_mailboxes | map(attribute='password') | reject('in', vars) | list | length == 0) }}
+    # Every domain we take mail for: the logins', the aliases', and the subdomains.
+    _mail_domains: >-
+      {{ (((mail_mailboxes | map(attribute='login') | list)
+           + (mail_mailboxes | map(attribute='aliases', default=[]) | flatten))
+          | map('split', '@') | map('last') | list
+          + (mail_mailboxes | map(attribute='subdomains', default=[]) | flatten))
+         | unique }}
 
 # ------------------------------------------------------------------------ the jail
 - name: Copy the mail Bastille template to the edge
@@ -94,32 +103,41 @@
     mode: "0644"
   notify: Reload dovecot
 
-# passwd-file with a bcrypt hash of mail_user_password. Hashes are salted, so only
-# regenerate when the stored one no longer verifies (doveadm pw -t).
-- name: Check the stored mailbox password hash
+# passwd-file with a bcrypt hash per mailbox (mail_mailboxes). Hashes are salted, so
+# a stored hash is kept as long as it still verifies against the vault password
+# (doveadm pw -t); only new or changed passwords get a new hash.
+- name: Hash the mailbox passwords (keeping hashes that still verify)
   ansible.builtin.shell: >
-    h=$(cut -d: -f2 /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users 2>/dev/null) &&
-    [ -n "$h" ] && jexec mail doveadm pw -t "$h" -p "$MAILPW" >/dev/null 2>&1
+    h=$(grep "^${LOGIN}:" /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users 2>/dev/null | cut -d: -f2);
+    if [ -n "$h" ] && jexec mail doveadm pw -t "$h" -p "$MAILPW" >/dev/null 2>&1;
+    then echo "keep $h"; else echo "new $(jexec mail doveadm pw -s BLF-CRYPT -p "$MAILPW")"; fi
   environment:
-    MAILPW: "{{ mail_user_password }}"
-  register: _mail_pw_ok
+    LOGIN: "{{ item.login }}"
+    MAILPW: "{{ lookup('vars', item.password) }}"
+  loop: "{{ mail_mailboxes }}"
+  loop_control:
+    label: "{{ item.login }}"
+  register: _mail_hashes
   changed_when: false
-  failed_when: false
+  check_mode: false   # only reads and hashes; the users file below honours --check
   no_log: true
   when: _mail_secrets
 
-- name: Write the mailbox password hash (passwd-file)
-  ansible.builtin.shell: >
-    umask 077;
-    h=$(jexec mail doveadm pw -s BLF-CRYPT -p "$MAILPW") &&
-    printf '%s:%s\n' '{{ mail_user }}' "$h" >
-    /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users &&
-    jexec mail chown root:dovecot /usr/local/etc/dovecot/users &&
-    jexec mail chmod 0640 /usr/local/etc/dovecot/users
-  environment:
-    MAILPW: "{{ mail_user_password }}"
+- name: Write the Dovecot users file (passwd-file)
+  ansible.builtin.copy:
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/users
+    content: |
+      {% for r in _mail_hashes.results %}
+      {{ r.item.login }}:{{ r.stdout.split(' ', 1)[1] }}
+      {% endfor %}
+    mode: "0640"
+  register: _mail_users
   no_log: true
-  when: _mail_secrets and (_mail_pw_ok.rc | default(1)) != 0
+  when: _mail_secrets
+
+- name: Let Dovecot read the users file
+  ansible.builtin.command: jexec mail chown root:dovecot /usr/local/etc/dovecot/users
+  when: _mail_secrets and _mail_users is changed
   changed_when: true
 
 # -------------------------------------------------------------------------- sieve
@@ -160,6 +178,23 @@
   loop: [main.cf, master.cf]
   notify: Reload postfix
 
+# The address tables, generated from mail_mailboxes (see host_vars/edge.yaml).
+- name: Render the Postfix address tables
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/bastille/jails/mail/root/usr/local/etc/postfix/{{ item }}"
+    mode: "0644"
+  loop: [virtual, vmailbox, sender_logins]
+  register: _mail_maps
+
+- name: Build the Postfix address tables
+  ansible.builtin.command: jexec mail postmap lmdb:/usr/local/etc/postfix/{{ item.item }}
+  loop: "{{ _mail_maps.results | selectattr('changed') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: true
+  notify: Reload postfix
+
 - name: Install the submission header checks
   ansible.builtin.copy:
     src: submission_header_checks
@@ -190,6 +225,12 @@
     mode: "0600"
   no_log: true
   when: _mail_secrets
+
+- name: Install mail-route (getmail -> Postfix, by original recipient)
+  ansible.builtin.template:
+    src: mail-route.j2
+    dest: /usr/local/bastille/jails/mail/root/usr/local/libexec/mail-route
+    mode: "0755"
 
 - name: Own getmail's state by vmail
   ansible.builtin.command: jexec mail chown -R vmail:vmail /var/db/getmail

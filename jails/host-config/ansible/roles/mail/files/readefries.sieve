@@ -1,12 +1,19 @@
 # Managed by Ansible (mail role, files/readefries.sieve); edits over ManageSieve are
 # overwritten on the next run. Ported from the Soverin rules, 2026-11-29.
 #
-# getmail delivers everything with the envelope recipient overridden to
-# readefries@xs4some.nl, so `envelope` is useless here: match headers. Delivered-To
-# carries Soverin's recipient (e.g. piter@xs4some.nl, readefries+label@xs4some.nl) next
-# to our own LMTP's readefries@xs4some.nl; for subdomain addresses
-# (x@readefries.xs4some.nl) Soverin writes readefries@xs4some.nl, so To/Cc decide there.
-require ["fileinto", "mailbox", "regex"];
+# The envelope recipient is the mailbox (Postfix resolved the alias), so apart from
+# the Unknown marker the rules match headers. Delivered-To carries Soverin's original
+# recipient (e.g. piter@xs4some.nl, readefries+label@xs4some.nl); for subdomain
+# addresses (x@readefries.xs4some.nl) Soverin writes readefries@xs4some.nl, so To/Cc
+# decide there.
+require ["fileinto", "mailbox", "regex", "envelope", "subaddress"];
+
+# Addresses that aren't ours: Postfix's catch-all delivers them as readefries+unknown@
+# (virtual.j2). Out of sight; Dovecot empties the folder (mail_unknown_expunge).
+if envelope :detail :matches "to" "unknown*" {
+  fileinto :create "Unknown";
+  stop;
+}
 
 # Calendar reminders (Soverin's calendar sends them; Radicale doesn't).
 if header :regex "subject" "^Reminder: event.*(will start|starts at).*$" {

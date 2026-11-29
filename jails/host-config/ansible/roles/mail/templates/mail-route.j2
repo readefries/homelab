@@ -1,0 +1,53 @@
+#!/usr/local/bin/python3.12
+# Managed by Ansible (mail role). getmail's MDA (MDA_external): hands one message fetched
+# from Soverin to Postfix, addressed to its original recipient, so Postfix's
+# virtual_alias_maps can deliver it to the right mailbox(es).
+#
+# Soverin writes the address it received the mail for in Delivered-To; when it passes a
+# message on internally (an alias or a forward to readefries@) it stacks another one ON
+# TOP. So the original is the bottom-most Delivered-To in one of our domains; foreign
+# ones further down (mail forwarded from elsewhere) are ignored. Subdomain mail only
+# carries readefries@ there; it ends up in that mailbox anyway.
+#
+# Usage (getmailrc): arguments = ("%(sender)",)
+import os
+import sys
+from email.parser import BytesHeaderParser
+from email.utils import getaddresses
+
+OUR_DOMAINS = {{ _mail_domains | to_json }}
+FALLBACK = "{{ mail_user }}"
+SENDMAIL = "/usr/local/sbin/sendmail"
+
+
+def ours(addr):
+    return addr.rpartition("@")[2].lower() in OUR_DOMAINS
+
+
+def main():
+    sender = sys.argv[1] if len(sys.argv) > 1 else ""
+    if sender in ("<>", "MAILER-DAEMON"):
+        sender = ""
+    raw = sys.stdin.buffer.read()
+    headers = BytesHeaderParser().parsebytes(raw)
+    delivered = [a.strip().lower() for _, a in getaddresses(headers.get_all("Delivered-To", []))]
+    candidates = [a for a in delivered if "@" in a and ours(a)]
+    rcpt = candidates[-1] if candidates else FALLBACK
+
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(w)
+        os.dup2(r, 0)
+        os.execv(SENDMAIL, [SENDMAIL, "-i", "-f", sender, "--", rcpt])
+    os.close(r)
+    with os.fdopen(w, "wb") as f:
+        f.write(raw)
+    _, status = os.waitpid(pid, 0)
+    code = os.waitstatus_to_exitcode(status)
+    print(f"mail-route: {rcpt}", file=sys.stderr if code else sys.stdout)
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

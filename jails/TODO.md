@@ -4,8 +4,19 @@ TODO:
   Soverin (tls=secure). The test message arrived in Soverin's INBOX/net-oan-my
   via a Soverin mail rule: getmail only fetches INBOX, so mail that Soverin's rules
   move never reaches the new mailbox. The rules are ported (roles/mail/files/readefries.sieve,
-  tested with sieve-test, 2026-11-29). Next: switch the rules off at Soverin; what they
-  already filed out of INBOX comes over with imapsync. Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
+  tested with sieve-test, 2026-11-29). Next: switch the rules off at Soverin (except the
+  forward of the kids' mail to their mum, with "keep a copy"); what they already filed
+  out of INBOX comes over with imapsync.
+  Family mailboxes DONE 2026-11-29: piter, hannah, obe, geertje on the edge
+  (mail_mailboxes in host_vars/edge.yaml, passwords in the vault + .env.secrets),
+  getmail -> mail-route -> Postfix virtual -> Dovecot; Unknown folder for addresses
+  that aren't listed; sender check per login. Per person, still to do: imapsync their
+  Soverin mailbox, delete the Soverin account, add their addresses as aliases on
+  readefries@ at Soverin, set up their phone. Arthur + Elizabeth (calendar only):
+  calendars to Radicale, then drop those Soverin accounts too. Open questions: mail
+  sent through the edge to our own domains is delivered locally (no Soverin forward to
+  Hotmail for the kids' mail sent from here; addresses that exist only at Soverin would
+  land in Unknown); postmaster@/abuse@ are not listed (Unknown). Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
   Dovecot 2.3 (IMAPS 993, LMTP, Pigeonhole sieve on delivery, ManageSieve 4190 for
   Thunderbird's Sieve add-on), getmail6 pulling readefries@xs4some.nl (the Soverin
   catch-all) over IMAP every few minutes WITHOUT deleting (trial) and delivering over
