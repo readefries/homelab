@@ -3,4 +3,8 @@
 # (a failed fetch, e.g. breda.nl returning 500, just retries next hour).
 SHELL=/bin/sh
 PATH=/usr/local/bin:/usr/bin:/bin
-23 * * * * root vdirsyncer -c /usr/local/etc/vdirsyncer/config -v WARNING sync >> /var/log/vdirsyncer.log 2>&1
+23 * * * * root vdirsyncer -c /usr/local/etc/vdirsyncer/config -v WARNING sync{% for f in caldav_feeds %} {{ f.name }}{% endfor %} >> /var/log/vdirsyncer.log 2>&1
+{% if caldav_soverin_relays | length > 0 %}
+# caldav_soverin_relays: two-way with Soverin, so phones there see the edits quickly.
+*/10 * * * * root vdirsyncer -c /usr/local/etc/vdirsyncer/config -v WARNING sync{% for r in caldav_soverin_relays %} {{ r.name }}{% endfor %} >> /var/log/vdirsyncer.log 2>&1
+{% endif %}

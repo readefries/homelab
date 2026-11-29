@@ -1,5 +1,6 @@
 # Managed by Ansible (caldav role, caldav_feeds in group_vars). One-way: each .ics
-# feed is mirrored into a Radicale collection, the feed always wins.
+# feed is mirrored into a Radicale collection, the feed always wins. The relays
+# (caldav_soverin_relays) are two-way, Radicale wins conflicts.
 [general]
 status_path = "/var/db/vdirsyncer/status/"
 {% for f in caldav_feeds %}
@@ -19,4 +20,24 @@ type = "caldav"
 url = "http://{{ caldav_jail_ip }}:5232{{ f.collection }}"
 username = "{{ f.user }}"
 password = "{{ caldav_user_passwords[f.user] }}"
+{% endfor %}
+{% for r in caldav_soverin_relays %}
+
+[pair {{ r.name }}]
+a = "{{ r.name }}_radicale"
+b = "{{ r.name }}_soverin"
+collections = null
+conflict_resolution = "a wins"
+
+[storage {{ r.name }}_radicale]
+type = "caldav"
+url = "http://{{ caldav_jail_ip }}:5232{{ r.collection }}"
+username = "{{ r.user }}"
+password = "{{ caldav_user_passwords[r.user] }}"
+
+[storage {{ r.name }}_soverin]
+type = "caldav"
+url = "{{ r.soverin_url }}"
+username = "{{ caldav_soverin_accounts[r.account].username }}"
+password = "{{ caldav_soverin_accounts[r.account].password }}"
 {% endfor %}

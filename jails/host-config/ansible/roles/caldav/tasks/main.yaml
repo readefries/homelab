@@ -129,7 +129,7 @@
   when: _caldav_shares_written is changed
   changed_when: true
 
-# .ics feeds (caldav_feeds): vdirsyncer in this jail (PKG in the Bastillefile), run
+# .ics feeds (caldav_feeds) and Soverin relays (caldav_soverin_relays): vdirsyncer in this jail (PKG in the Bastillefile), run
 # from cron as root, talking to Radicale on the jail IP — not through ingress.
 - name: Create vdirsyncer config and status directories
   ansible.builtin.file:
@@ -173,7 +173,7 @@
     discover {{ item.name }} < /dev/null
   args:
     creates: "{{ caldav_jail_root }}/var/db/vdirsyncer/status/{{ item.name }}.collections"
-  loop: "{{ caldav_feeds }}"
+  loop: "{{ caldav_feeds + caldav_soverin_relays }}"
   loop_control:
     label: "{{ item.name }}"
 

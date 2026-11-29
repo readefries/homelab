@@ -1,4 +1,9 @@
 TODO:
+- Elizabeth's phone to Radicale (2026-11-29): until then the caldav jail on the edge relays
+  hannah's and piter's calendars two-way into new calendars in her Soverin account
+  (`caldav_soverin_relays`, jails/caldav/README.md "Soverin relay"). Then drop the relays
+  and her Soverin account (license fee). The old mnemonic root cron of Soverin pairs stays
+  disabled; Arthur's and the other personal pairs still need a home or a final export.
 - mail on the edge, phase A LIVE 2026-11-29: secrets in the vault, IMAPS login from
   outside works, getmail fetched the 13 INBOX messages, a test send went out through
   Soverin (tls=secure). The test message arrived in Soverin's INBOX/net-oan-my

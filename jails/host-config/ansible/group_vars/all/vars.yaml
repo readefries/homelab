@@ -346,6 +346,24 @@ caldav_feeds:
     user: readefries
     collection: /readefries/trash/
 
+# Bidirectional relay of Radicale calendars into a calendar of a Soverin account that
+# still exists (credentials: caldav_soverin_accounts in the vault). For phones that
+# can't be moved to Radicale yet: the calendar shows up in that account on its own.
+# Radicale wins conflicts. The Soverin calendar must be created empty by hand first
+# (a leftover share of a deleted account has the same display name, so pin the id).
+# `name` keys the sync status, like caldav_feeds.
+caldav_soverin_relays:
+  - name: hannah_via_elizabeth
+    account: elizabeth
+    soverin_url: https://caldav.soverin.net/calendars/3dab5368-afeb-4e54-b0c1-fe47597a02e9/
+    collection: /hannah/calendar/
+    user: hannah
+  - name: piter_via_elizabeth
+    account: elizabeth
+    soverin_url: https://caldav.soverin.net/calendars/a99db11b-eb3b-4893-8e89-d892539397b8/
+    collection: /piter/calendar/
+    user: piter
+
 # Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
 # is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once
 # by the syncthing role to seed config.xml non-interactively on first deploy.

@@ -87,6 +87,21 @@ jexec caldav tail /var/log/vdirsyncer.log
 To add a feed: create the collection (as its owner, MKCALENDAR or the web UI), then
 add it to `caldav_feeds` and run `--tags caldav`.
 
+## Soverin relay (temporary)
+
+Elizabeth's phone still syncs only with her Soverin account, and the kids' Soverin
+accounts are gone, so her shared copies of their calendars went stale. Until her phone
+moves to Radicale, `vdirsyncer` in this jail relays `/hannah/calendar/` and
+`/piter/calendar/` two-way (every 10 minutes, Radicale wins conflicts) into new,
+empty "Hannah" and "Piter" calendars in her Soverin account, which her phone then
+discovers by itself (`caldav_soverin_relays` in `vars.yaml`, credentials in
+`caldav_soverin_accounts` in the vault). Her Soverin account also still lists the
+leftover shares with the same names; the relay pins the id of the new calendar, so
+check ids by event count before changing it.
+
+To retire it: set up her phone with a Radicale account, empty `caldav_soverin_relays`,
+run `--tags caldav`, remove the vault entry, delete the Soverin account.
+
 ## Users
 
 Five users, each with their own login and principal: `readefries`, `elizabeth`,
