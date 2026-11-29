@@ -17,8 +17,10 @@ smtp_sasl_auth_enable = yes
 smtp_sasl_password_maps = lmdb:/usr/local/etc/postfix/sasl_passwd
 smtp_sasl_security_options = noanonymous
 smtp_sasl_tls_security_options = noanonymous
-smtp_tls_security_level = encrypt
-smtp_tls_CAfile = /usr/local/share/certs/ca-root-nss.crt
+# secure: verify Soverin's certificate (hostname match) before handing it the password.
+# CA bundle from FreeBSD base (certctl); the jail has no ca_root_nss package.
+smtp_tls_security_level = secure
+smtp_tls_CAfile = /etc/ssl/cert.pem
 
 # Submission (master.cf): TLS + Dovecot SASL; only logged-in users may send.
 smtpd_tls_cert_file = /usr/local/etc/ssl/mail/fullchain.pem
