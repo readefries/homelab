@@ -363,6 +363,11 @@ caldav_soverin_relays:
     soverin_url: https://caldav.soverin.net/calendars/a99db11b-eb3b-4893-8e89-d892539397b8/
     collection: /piter/calendar/
     user: piter
+  - name: elizabeth_personal
+    account: elizabeth
+    soverin_url: https://caldav.soverin.net/calendars/MyCalendar-cf860bb5-b269-4a6d-8a8f-36c49d06aa90/
+    collection: /elizabeth/personal/
+    user: elizabeth
 
 # Syncthing GUI credentials — user is plaintext (not sensitive on its own), password
 # is vaulted (group_vars/all/vault.yaml). Both are passed to `syncthing generate` once

@@ -93,8 +93,9 @@ Elizabeth's phone still syncs only with her Soverin account, and the kids' Sover
 accounts are gone, so her shared copies of their calendars went stale. Until her phone
 moves to Radicale, `vdirsyncer` in this jail relays `/hannah/calendar/` and
 `/piter/calendar/` two-way (every 10 minutes, Radicale wins conflicts) into new,
-empty "Hannah" and "Piter" calendars in her Soverin account, which her phone then
-discovers by itself (`caldav_soverin_relays` in `vars.yaml`, credentials in
+empty "Hannah" and "Piter" calendars in her Soverin account, and her own
+`/elizabeth/personal/` with her existing Soverin calendar, so Radicale already holds
+her data when her phone is switched. Her phone discovers the new calendars by itself (`caldav_soverin_relays` in `vars.yaml`, credentials in
 `caldav_soverin_accounts` in the vault). Her Soverin account also still lists the
 leftover shares with the same names; the relay pins the id of the new calendar, so
 check ids by event count before changing it.
