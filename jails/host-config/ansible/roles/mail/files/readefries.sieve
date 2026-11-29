@@ -17,7 +17,7 @@ if header :regex "subject" "^Reminder: event.*(will start|starts at).*$" {
 # The children: their addresses, and school (Magister).
 if anyof (
   address :all :matches ["to", "cc", "delivered-to"]
-    ["hannah*@xs4some.nl", "piter*@readefries.nl"],
+    ["hannah*@xs4some.nl", "piter*@xs4some.nl"],
   address :domain :is "from" "magister.net",
   address :domain :matches "from" "*.magister.net"
 ) {
