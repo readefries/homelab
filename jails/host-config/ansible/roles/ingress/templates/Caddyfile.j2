@@ -254,8 +254,13 @@ edge.xs4some.nl {
 
 # Edge VPS only: mail.xs4some.nl exists so Caddy obtains (and renews) the certificate
 # the mail jail reads (roles/mail, mail-cert-sync.sh). There's no web content.
+# reuse_private_keys keeps the same key across renewals, so the DANE TLSA record
+# (3 1 1, a hash of the public key) for _25._tcp.mail.xs4some.nl stays valid.
 {% if 'mail' in ingress_sites %}
 mail.xs4some.nl {
+	tls {
+		reuse_private_keys
+	}
 	respond "Not Found" 404
 }
 {% endif %}
