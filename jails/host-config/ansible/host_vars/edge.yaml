@@ -150,8 +150,13 @@ mail_user: "readefries@xs4some.nl"
 mail_fetch_host: "imap.soverin.net"
 mail_relay_host: "smtp.soverin.net"
 mail_relay_port: 587
-# Published by pf (edge-base) to the mail jail, both address families.
-mail_tcp_ports: [993, 587, 4190]
+# Port 25 (other servers delivering to us): STARTTLS offered ("may"), later "encrypt" to
+# refuse plaintext. Rspamd rejects mail at this score or higher; 1000 = log only for now
+# (it still marks spam from 6, which sieve files in Junk), Rspamd's own default is 15.
+mail_smtpd_tls_level: "may"
+mail_rspamd_reject_score: 1000
+# Published by pf (edge-base) to the mail jail, both address families. 25 is the MX.
+mail_tcp_ports: [25, 993, 587, 4190]
 # The mailboxes on the edge. Soverin only knows readefries@ (the others become aliases
 # there); getmail fetches that one account and Postfix splits it up by the original
 # recipient. Per mailbox:

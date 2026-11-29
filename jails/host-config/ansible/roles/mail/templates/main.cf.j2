@@ -1,4 +1,5 @@
-# Managed by Ansible (mail role). Phase A: no port 25. Postfix does two things:
+# Managed by Ansible (mail role). Postfix does three things:
+#  - port 25: mail for our domains from other servers (master.cf), through Rspamd;
 #  - submission (587): logged-in clients, relayed through Soverin;
 #  - routing of the mail getmail fetches (handed in with sendmail by mail-route):
 #    virtual_alias_maps splits it over the mailboxes (mail_mailboxes in host_vars) and
@@ -41,6 +42,11 @@ smtpd_tls_security_level = may
 smtpd_tls_auth_only = yes
 smtpd_tls_mandatory_protocols = >=TLSv1.2
 smtpd_tls_protocols = >=TLSv1.2
+# Port 25 (master.cf): Rspamd scans through a milter; accept the mail if it is down.
+milter_protocol = 6
+milter_default_action = accept
+milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}
+smtpd_helo_required = yes
 smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_relay_restrictions = permit_sasl_authenticated, reject

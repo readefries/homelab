@@ -1,0 +1,4 @@
+# Managed by Ansible (mail role). Headers added to scanned mail: the SPF/DKIM/DMARC
+# verdicts and the score, readable in the Received/Authentication-Results lines.
+use = ["authentication-results", "x-spamd-result", "x-spam-level", "x-spam-status"];
+extended_spam_headers = true;

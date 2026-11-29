@@ -217,6 +217,38 @@
   changed_when: true
   notify: Reload postfix
 
+# ------------------------------------------------------------------------- Rspamd
+# Spam filter for what arrives on port 25 (a milter in master.cf's smtp service only,
+# so submission and getmail's mail are not scanned). No Redis here: no Bayes or
+# rate limits, the rules, SPF/DKIM/DMARC checks and DNS lists still work.
+- name: Render the unbound config (Rspamd's resolver)
+  ansible.builtin.template:
+    src: unbound.conf.j2
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/unbound/unbound.conf
+    mode: "0644"
+  notify: [Restart unbound, Restart rspamd]
+
+- name: Render the Rspamd settings
+  ansible.builtin.template:
+    src: "rspamd/{{ item }}.j2"
+    dest: "/usr/local/bastille/jails/mail/root/usr/local/etc/rspamd/local.d/{{ item }}"
+    mode: "0644"
+  loop: [actions.conf, milter_headers.conf, options.inc]
+  notify: Restart rspamd
+
+# Spam to Junk for every mailbox: a sieve script that runs before the user's own.
+- name: Install the global sieve script (spam to Junk)
+  ansible.builtin.template:
+    src: sieve-before.sieve.j2
+    dest: /usr/local/bastille/jails/mail/root/usr/local/etc/dovecot/sieve-before.sieve
+    mode: "0644"
+  register: _mail_sieve_before
+
+- name: Compile the global sieve script
+  ansible.builtin.command: jexec mail sievec /usr/local/etc/dovecot/sieve-before.sieve
+  when: _mail_sieve_before is changed
+  changed_when: true
+
 # ------------------------------------------------------------------------- getmail
 - name: Render getmailrc
   ansible.builtin.template:
@@ -260,7 +292,7 @@
 - name: Start Dovecot and Postfix when the certificate is in place
   ansible.builtin.shell: >
     jexec mail test -f /usr/local/etc/ssl/mail/fullchain.pem &&
-    for s in dovecot postfix; do
+    for s in dovecot unbound rspamd postfix; do
     jexec mail service $s status >/dev/null 2>&1 || jexec mail service $s start; done
   register: _mail_start
   changed_when: "'Starting' in _mail_start.stdout"

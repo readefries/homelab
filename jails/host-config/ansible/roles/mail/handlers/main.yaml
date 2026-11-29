@@ -6,3 +6,11 @@
 - name: Reload postfix
   ansible.builtin.command: jexec mail service postfix reload
   changed_when: true
+
+- name: Restart rspamd
+  ansible.builtin.command: jexec mail service rspamd restart
+  changed_when: true
+
+- name: Restart unbound
+  ansible.builtin.command: jexec mail service unbound restart
+  changed_when: true

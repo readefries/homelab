@@ -113,6 +113,8 @@ protocol imap {
 plugin {
   # The user's scripts (managed over ManageSieve); the active one is a symlink.
   sieve = file:~/sieve;active=~/.dovecot.sieve
+  # Runs first for everyone (spam to Junk), compiled at deploy time.
+  sieve_before = /usr/local/etc/dovecot/sieve-before.sieve
 }
 
 log_path = /var/log/dovecot.log

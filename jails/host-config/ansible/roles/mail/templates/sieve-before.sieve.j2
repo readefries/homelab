@@ -1,0 +1,7 @@
+# Managed by Ansible (mail role). Runs before every user's own rules: what Rspamd
+# marked as spam goes to Junk.
+require ["fileinto", "mailbox"];
+if header :is "X-Spam" "Yes" {
+  fileinto :create "Junk";
+  stop;
+}
