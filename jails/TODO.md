@@ -16,7 +16,8 @@ TODO:
   calendars to Radicale, then drop those Soverin accounts too. Open questions: mail
   sent through the edge to our own domains is delivered locally (no Soverin forward to
   Hotmail for the kids' mail sent from here; addresses that exist only at Soverin would
-  land in Unknown); postmaster@/abuse@ are not listed (Unknown). Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
+  land in Unknown); postmaster@/abuse@ are aliases of readefries (2026-11-29). Arthur/Elizabeth have
+  xs4some.nl addresses at Soverin but only use the calendar; nothing to route. Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
   Dovecot 2.3 (IMAPS 993, LMTP, Pigeonhole sieve on delivery, ManageSieve 4190 for
   Thunderbird's Sieve add-on), getmail6 pulling readefries@xs4some.nl (the Soverin
   catch-all) over IMAP every few minutes WITHOUT deleting (trial) and delivering over
