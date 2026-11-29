@@ -3,8 +3,9 @@ TODO:
   outside works, getmail fetched the 13 INBOX messages, a test send went out through
   Soverin (tls=secure). The test message arrived in Soverin's INBOX/net-oan-my
   via a Soverin mail rule: getmail only fetches INBOX, so mail that Soverin's rules
-  move never reaches the new mailbox. Next: port the Soverin rules to the Dovecot sieve
-  script (ManageSieve), then switch them off at Soverin. Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
+  move never reaches the new mailbox. The rules are ported (roles/mail/files/readefries.sieve,
+  tested with sieve-test, 2026-11-29). Next: switch the rules off at Soverin; what they
+  already filed out of INBOX comes over with imapsync. Then set up Thunderbird + the Sieve add-on; then imapsync. Original plan: a `mail` jail (10.20.0.30) with
   Dovecot 2.3 (IMAPS 993, LMTP, Pigeonhole sieve on delivery, ManageSieve 4190 for
   Thunderbird's Sieve add-on), getmail6 pulling readefries@xs4some.nl (the Soverin
   catch-all) over IMAP every few minutes WITHOUT deleting (trial) and delivering over

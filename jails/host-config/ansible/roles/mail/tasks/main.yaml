@@ -122,6 +122,35 @@
   when: _mail_secrets and (_mail_pw_ok.rc | default(1)) != 0
   changed_when: true
 
+# -------------------------------------------------------------------------- sieve
+# The mail rules live in the repo (files/readefries.sieve) and are the active script;
+# ManageSieve still works, but this run re-activates and overwrites the repo's script.
+- name: Create the sieve directory
+  ansible.builtin.command: >
+    jexec mail install -d -o vmail -g vmail -m 0700
+    {{ _mail_home }} {{ _mail_home }}/sieve
+  changed_when: false
+  vars: &mail_home
+    _mail_home: "/var/mail/vhosts/{{ mail_user.split('@')[1] }}/{{ mail_user.split('@')[0] }}"
+
+- name: Install the sieve rules
+  ansible.builtin.copy:
+    src: readefries.sieve
+    dest: "/usr/local/bastille/jails/mail/root{{ _mail_home }}/sieve/readefries.sieve"
+    mode: "0600"
+  register: _mail_sieve
+  vars: *mail_home
+
+- name: Activate and compile the sieve rules
+  ansible.builtin.command: >
+    jexec mail sh -c 'cd {{ _mail_home }} &&
+    ln -sfh sieve/readefries.sieve .dovecot.sieve &&
+    sievec sieve/readefries.sieve &&
+    chown -h vmail:vmail .dovecot.sieve sieve/readefries.sieve sieve/readefries.svbin'
+  when: _mail_sieve is changed
+  changed_when: true
+  vars: *mail_home
+
 # ------------------------------------------------------------------------ Postfix
 - name: Render Postfix main.cf and master.cf
   ansible.builtin.template:

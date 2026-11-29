@@ -37,6 +37,11 @@ Login: `readefries@xs4some.nl` with `mail_user_password` (vault). The only user.
 - `/var/db/getmail/getmailrc` (Soverin password), `/etc/cron.d/mail`
 - Maildirs: `/var/mail/vhosts/xs4some.nl/readefries/Maildir`, sieve scripts in
   `.../readefries/sieve/` (active one: `.dovecot.sieve`)
+- The mail rules: `roles/mail/files/readefries.sieve` (ported from Soverin), installed
+  as the active script. Change them in the repo; ManageSieve edits get overwritten.
+  getmail overrides the envelope recipient, so rules match headers (To/Cc and
+  Soverin's `Delivered-To`), never `envelope`. Test without delivering:
+  `doas jexec -U vmail mail sieve-test /var/mail/vhosts/xs4some.nl/readefries/sieve/readefries.sieve msg.eml`
 
 ## Runbook
 
