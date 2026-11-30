@@ -32,8 +32,9 @@ TODO:
   TLS: the edge's Caddy gets the cert for mail.xs4some.nl; the mail jail reads Caddy's
   certificate dir read-only and reloads on change. Secrets in the vault:
   mail_soverin_password, mail_user_password. Backup: the maildirs, from the edge.
-  Later: imapsync of the existing mail; phase B = Postfix on 25, MX to the edge, Rspamd
-  (spam + DKIM), getmail gone.
+  Phase B 2026-11-30: Postfix on 25 + Rspamd (log only) + unbound live, MX still at
+  Soverin; Junk/Trash expunge after 7d. Left: TLSA record, MTA-STS policy (web repo),
+  wait 7d, MX switch, TLS `encrypt`, reject score 15, getmail gone (see mail/README.md).
 - automations: NOT to the edge (the hallway motion light must work without internet).
   Router container later, together with zigbee2mqtt + p1meter once the USB hub is in.
 - retire mnemonic (the machine in the utility closet): what the RB5009 can't take

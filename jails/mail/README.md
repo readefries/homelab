@@ -36,7 +36,20 @@ with its password from the vault (plaintext copies in the repo's `.env.secrets`,
   its own addresses (`sender_logins`, `reject_sender_login_mismatch`; +labels and the
   subdomain included). Mail to our own domains is delivered locally; everything else is
   relayed through `smtp.soverin.net:587` as `readefries@xs4some.nl`
-  (`mail_soverin_password`). SPF/DKIM/reputation stay Soverin's. Port 25 is not open.
+  (`mail_soverin_password`). SPF/DKIM/reputation stay Soverin's (no local DKIM: we never send directly).
+- **In (port 25):** published since 2026-11-30 (`mail_tcp_ports`), but the MX is still
+  `mx.soverin.net`, so only getmail delivers for now. The `smtp-in` service in
+  `master.cf` has no SASL, accepts only our domains and hands mail to Rspamd as a
+  milter (`127.0.0.1:11332`). TLS is `mail_smtpd_tls_level` (`may` now, `encrypt` after
+  a week of logs). Rspamd rejects at `mail_rspamd_reject_score` (1000 = log only; set
+  15 for real rejection); the add_header score (6) marks `X-Spam: Yes`, which
+  `sieve-before.sieve` files into Junk. Rspamd asks a local unbound (127.0.0.1:5353),
+  because DNS blocklists refuse the public resolvers. No Redis: no Bayes/greylisting.
+- **Expiry:** Dovecot `autoexpunge` empties Junk and Trash after 7 days, Unknown after
+  30 (`mail_junk_expunge`, `mail_trash_expunge`, `mail_unknown_expunge`).
+- **DANE:** `_25._tcp.mail.xs4some.nl. TLSA 3 1 1 <sha256 of the cert's public key>`.
+  Caddy has `reuse_private_keys` for this site so renewals keep the hash; check it after
+  the first renewal (cert expires 2027-02-26).
 - **Sieve:** readefries' rules are `roles/mail/files/readefries.sieve` (Unknown,
   calendar reminders to Trash, the kids to `INBOX/bern`, everything not sent to
   `readefries@`/`hbruinsma@` directly to `INBOX/net-oan-my`); `fileinto :create` makes
@@ -79,6 +92,8 @@ Backup: the maildirs (`/var/mail/vhosts`) by the edge's backup jail to
 
 ## Later
 
-- Migrate the existing mail from Soverin with `imapsync`.
-- Phase B: Postfix receives on 25, MX to the edge, Rspamd (spam + DKIM signing),
-  getmail goes; Soverin as relay and backup MX.
+- MX switch, in this order: publish the TLSA record; MTA-STS policy (web repo) lists both
+  `mx.soverin.net` and `mail.xs4some.nl` with a new id; wait out `max_age` (7 days);
+  move the MX; keep getmail a few days; drop Soverin from the policy.
+- Then `mail_smtpd_tls_level: "encrypt"` and `mail_rspamd_reject_score: 15`.
+- Soverin's relay product replaces `smtp.soverin.net` when it is released.

@@ -41,10 +41,12 @@ namespace inbox {
   mailbox Junk {
     special_use = \Junk
     auto = subscribe
+    autoexpunge = {{ mail_junk_expunge }}
   }
   mailbox Trash {
     special_use = \Trash
     auto = subscribe
+    autoexpunge = {{ mail_trash_expunge }}
   }
   mailbox Archive {
     special_use = \Archive

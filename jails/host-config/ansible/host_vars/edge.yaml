@@ -200,3 +200,5 @@ mail_mailboxes:
 # Where unknown recipients go, and how long they stay.
 mail_unknown_mailbox: readefries@xs4some.nl
 mail_unknown_expunge: 30d
+mail_junk_expunge: 7d
+mail_trash_expunge: 7d
