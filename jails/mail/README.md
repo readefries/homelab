@@ -88,7 +88,11 @@ doas jexec mail grep orig_to= /var/log/maillog | tail     # routing per message
 ```
 
 Backup: the maildirs (`/var/mail/vhosts`) by the edge's backup jail to
-`filen:/backups/mail`.
+`filen:/backups/mail`. Restore proven 2026-11-30: the nightly archive downloaded from Filen
+and extracted in a throwaway jail; message counts matched the live mailboxes apart from
+mail that arrived/was expunged after the 03:00 run. To restore: download
+`filen:/backups/mail/backup-<date>.tar.gz` with rclone, extract into
+`/var/mail/vhosts`, `chown -R vmail:vmail`.
 
 ## Later
 
