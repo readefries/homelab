@@ -182,7 +182,7 @@ mail_mailboxes:
       - postmaster@xs4some.nl   # RFC 5321 requires it (phase B: own MX)
       - abuse@xs4some.nl
       - de@readefries.nl
-    subdomains: [readefries.xs4some.nl]
+    subdomains: [readefries.xs4some.nl, hbruinsma.xs4some.nl]
   - login: piter@xs4some.nl
     password: mail_password_piter
     aliases: [piterbruinsma@xs4some.nl]
