@@ -47,7 +47,7 @@ Host and jails track the `latest` pkg branch (`pkg_branch` in group_vars). Jails
 
 ### Backups
 
-The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars). The router containers' state (Z2M, AdGuard config, Mosquitto) is pulled from the router over SFTP first (`router-pull.sh`, `backup_router_jobs`); the edge VPS has its own backup jail.
+The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars). The router backs up its own containers' state (Z2M, AdGuard config, Mosquitto) to Filen with a container of its own (`router/backup`, `router/rb5009-backup.rsc`); the edge VPS has its own backup jail.
 
 ### Monitoring & alerting
 

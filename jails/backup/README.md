@@ -23,15 +23,11 @@ jails (jail data is host-local).
   `backup` role turns each entry into a read-only mount and a cron line in the jail's
   `/etc/crontab`.
 
-- **Router data**: the router containers' state (Zigbee2MQTT, AdGuard config, Mosquitto
-  persistence) lives on the RB5009's USB disk, not in a jail. `backup_router_jobs` runs
-  [`files/router-pull.sh`](files/router-pull.sh) first (an rclone SFTP mirror into
-  `/var/db/router-pull/<name>` using a key-only `backup` user on the router) and then
-  `jail-backup.sh` on that mirror, in one cron line. Details, the router user's limits and
-  the `*.json` quirk: `router/README.md`, "Backups of the container state".
+- **Router data is not here**: the router backs up its own containers' state (Z2M, AdGuard
+  config, Mosquitto) with a container of its own, see `router/README.md`, "Backups of the container
+  state". It writes to the same Filen folders.
 - **Moved services**: which jobs run is per host. Everything that moved to the edge VPS
-  has its job in `host_vars/edge.yaml`; on mnemonic only Immich (`backup_sync_jobs`) and
-  the router jobs remain. A job removed from the lists loses its cron line and its
+  has its job in `host_vars/edge.yaml`; on mnemonic only Immich (`backup_sync_jobs`) remains. A job removed from the lists loses its cron line and its
   `check-backups` heartbeat check, but not its read-only mount or heartbeat file: clean
   those by hand (`bastille umount backup /mnt/<name>`, delete `/var/db/backup-heartbeat/<name>.ok`).
 

@@ -15,8 +15,5 @@ CP files/jail-backup.sh /usr/local/sbin/jail-backup.sh
 # incremental `rclone sync` with --backup-dir versioning instead of a nightly tarball.
 # Driven by backup_sync_jobs rather than backup_jobs. See jails/backup/README.md.
 CP files/jail-sync.sh /usr/local/sbin/jail-sync.sh
-# router-pull.sh fetches data that lives on the RB5009's USB disk (the router containers'
-# state) over SFTP so jail-backup.sh can archive it; driven by backup_router_jobs.
-CP files/router-pull.sh /usr/local/sbin/router-pull.sh
 # cron runs the backups from inside this jail.
 SYSRC cron_enable=YES

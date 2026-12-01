@@ -303,25 +303,29 @@ together. The `automations` jail is stopped (`boot off`).
 
 ### Backups of the container state
 
-The router can't run rclone, so mnemonic's `backup` jail pulls the state over SFTP and
-ships it to Filen like every other backup (jobs in `backup_router_jobs` in group_vars,
-03:00 nightly: `zigbee2mqtt` = `usb1/zigbee2mqtt`, `adguard` = `usb1/adguard/conf` (not
-`work/`: querylog, stats, filter lists), `mosquitto` = `usb1/mosquitto/data`). Each
-cron entry is `router-pull.sh` (mirrors the router path into the jail's
-`/var/db/router-pull/<name>`, aborting on an empty or unreachable source) chained to the
-usual `jail-backup.sh`, so archives, 30-day retention and the `check-backups.sh`
-heartbeat work as for the jails. The p1meter container has no state (its config is in
-this repo).
+The router backs itself up to Filen with a sixth container, `codeberg.org/readefries/router-backup`
+(`rclone/rclone` plus [`backup/backup.sh`](backup/backup.sh), run by crond; built by
+[`backup/build.sh`](backup/build.sh); applied with [`rb5009-backup.rsc`](rb5009-backup.rsc)). It
+mounts `usb1/zigbee2mqtt`, `usb1/adguard/conf` and `usb1/mosquitto/data` **read-only** and, every night at
+01:00 UTC, tars each, uploads `backup-<timestamp>.tar.gz` to `filen:/backups/<name>/` (the same folders
+the backup jail used, so the history continues) and prunes after 30 days. Jobs are in
+[`backup/jobs.conf`](backup/jobs.conf). The AdGuard `work/` dir (querylog, stats, filter lists) is left out
+on purpose; the p1meter and automations containers have no state (their config is in this repo).
+It runs one backup at first start (when `usb1/backup/status` is empty) and `backup.sh now` runs one on demand.
 
-Access is a dedicated router user `backup` ([`rb5009-backup-user.rsc`](rb5009-backup-user.rsc)):
-key only (the key is generated in the jail by the `backup` role, the password is random
-and discarded), `address=172.16.3.10/32`, group policies `ssh,ftp,read` and nothing
-else. SFTP needs `ftp`, which in RouterOS includes file write, so the key could change
-or delete files on the router; the source-IP limit and the missing api/winbox/web/policy
-are what contain that. RouterOS refuses `*.json` to users without `sensitive`, and that
-policy was deliberately not granted (it would let the key read secrets such as the
-WireGuard keys), hence the `.txt` copies and the `--exclude '*.json'` in the pull.
-Restore: unpack the archive into `usb1/<dir>` (scp as admin) and start the container.
+Credentials: `usb1/backup/config/rclone.conf` (the `filen` remote with already-obscured credentials; copy it
+from the old backup jail or render it with `rclone obscure` from the vault's `filen_*`) and `ntfy-topic`
+sit on the USB disk, whose SMB/media sharing must stay off. They are not in the image or the repo.
+
+Monitoring, in two places: the container sends an ntfy alert itself when a job fails (with the reason in
+`/log print where topics~"container"`), and the router script `backup-check`
+([`rb5009-backup-check.rsc`](rb5009-backup-check.rsc), scheduler 08:15) alerts when a job's heartbeat in
+`usb1/backup/status/<name>.ok` was not written today, which also catches a stopped container or a lost
+disk. Keep the job names in the script in step with `jobs.conf`. Restore: download the archive from Filen,
+unpack it into `usb1/<dir>` (scp as admin) and start the container. The base image `rclone/rclone` is
+watched by the daily image check. Z2M's `*.json.txt` copies are a leftover from the earlier SFTP-based
+backup (RouterOS refuses `*.json` over SFTP without the `sensitive` policy) and are harmless; the loop
+in its entrypoint can go at the next Z2M bump.
 
 ### DoT: dropped (2026-11-12)
 

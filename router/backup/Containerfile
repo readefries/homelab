@@ -1,0 +1,9 @@
+# Nightly Filen backup of the router containers' state (linux/arm64): rclone plus a small
+# shell script run by crond. No RUN step, so it builds on x86 without emulation. The Filen
+# credentials and ntfy topic are NOT in the image: they are mounted from usb1/backup/config.
+# Keep the tag in step with router_container_images.backup in group_vars (the daily
+# check-router-images.sh watches the rclone release).
+FROM --platform=linux/arm64 docker.io/rclone/rclone:1.76.0
+COPY backup.sh /usr/local/bin/backup.sh
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

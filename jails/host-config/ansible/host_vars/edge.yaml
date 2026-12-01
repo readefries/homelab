@@ -76,8 +76,6 @@ backup_jail_ip: "10.20.0.10"
 # Also replaces group_vars' backup_sync_jobs (the immich library sync): without this the
 # edge inherited it and mounted/cron'd an empty /zroot/immich/library (2026-11-28).
 backup_sync_jobs: []
-# The router's data is pulled by mnemonic's backup jail (group_vars backup_router_jobs).
-backup_router_jobs: []
 backup_jobs:
   # Pocket-ID's data dir: pocket-id.db (jail-backup.sh's sqlite check globs for it) and
   # uploads/. Same Filen destination as when it ran on mnemonic.

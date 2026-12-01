@@ -472,7 +472,7 @@ metrics_router_snmp_user: "metrics"
 backup_jobs: [] # everything left on mnemonic is in backup_sync_jobs (Immich); the rest moved:
   # vaultwarden: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
   # caldav: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
-  # zigbee2mqtt: moved to the RB5009 on 2026-12-01 (see backup_router_jobs below). Its old
+  # zigbee2mqtt: moved to the RB5009 on 2026-12-01 (the router backs itself up now, see router/backup). Its old
   # archives stay in filen:/backups/zigbee2mqtt, where the new job keeps writing.
   # metrics_grafana, metrics_vm: moved to the edge VPS with the metrics jail
   # (host_vars/edge.yaml backup_jobs).
@@ -483,33 +483,9 @@ backup_jobs: [] # everything left on mnemonic is in backup_sync_jobs (Immich); t
   # -> Backups) so this picks up something fresh each night.
   # unifi: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
 
-# Data that lives on the RB5009's USB disk (the router containers' state). The backup jail
-# mirrors `router_path` over SFTP (router-pull.sh, key-only `backup` user on the router,
-# router/rb5009-backup-user.rsc) into /var/db/router-pull/<name>, then jail-backup.sh
-# archives that like any other source (same Filen layout, retention and heartbeat).
-backup_router_host: "172.16.3.254"
-backup_router_jobs:
-  # database.db (paired devices), configuration/devices/groups.yaml, state.json and
-  # coordinator_backup.json (network key, PAN ID, channel). Same Filen dir as when it ran
-  # in the jail, so the history continues.
-  - name: zigbee2mqtt
-    router_path: "usb1/zigbee2mqtt"
-    dest: "filen:/backups/zigbee2mqtt"
-    retention_days: 30
-    schedule: "0 3 * * *"
-  # The live AdGuardHome.yaml (the repo copy is the template; AdGuard rewrites its own).
-  # Not work/ (querylog, stats, downloaded filter lists: regenerable, and large).
-  - name: adguard
-    router_path: "usb1/adguard/conf"
-    dest: "filen:/backups/adguard"
-    retention_days: 30
-    schedule: "5 3 * * *"
-  # Mosquitto's persistence file (retained messages). The config is in the repo.
-  - name: mosquitto
-    router_path: "usb1/mosquitto/data"
-    dest: "filen:/backups/mosquitto"
-    retention_days: 30
-    schedule: "10 3 * * *"
+# The router containers' state (zigbee2mqtt, adguard conf, mosquitto data) is NOT backed up from
+# here: the router runs its own backup container (router/backup, router/rb5009-backup.rsc),
+# which uploads to the same Filen folders. The backup jail only does what is still on mnemonic.
 
 # Sync-style backups — same jail, same rclone remote, same heartbeat, DIFFERENT runner.
 #
@@ -600,3 +576,5 @@ router_container_images:
   # Upstream release our own codeberg.org/readefries/zigbee2mqtt is built FROM
   # (router/zigbee2mqtt/Containerfile, tag <upstream>-<build date>).
   zigbee2mqtt: "koenkk/zigbee2mqtt:2.14.3"
+  # Base image of the router's backup container (router/backup/Containerfile).
+  backup: "rclone/rclone:1.76.0"

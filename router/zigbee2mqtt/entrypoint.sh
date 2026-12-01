@@ -6,8 +6,9 @@ node /app/rfc2217-proxy.js &
 
 # RouterOS refuses *.json files over SFTP to any user without the `sensitive` policy, and
 # the backup jail's `backup` user deliberately doesn't have it (jails/backup/files/
-# router-pull.sh). Keep plain *.txt copies of the two JSON state files beside the
-# originals so they can be backed up. Restore: drop the .txt suffix.
+# router-pull.sh, since replaced by the router's own backup container). Keep plain *.txt
+# copies of the two JSON state files beside the originals. No longer needed; remove at
+# the next Z2M bump. Restore from a .txt copy: drop the suffix.
 (
   d=${ZIGBEE2MQTT_DATA:-/app/data}
   while true; do

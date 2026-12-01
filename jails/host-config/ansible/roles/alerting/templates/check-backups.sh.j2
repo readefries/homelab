@@ -14,7 +14,7 @@ set -eu
 # looser value: they move real volume and a first run can outlast this check entirely, so
 # a single threshold would either page over a long upload or stop catching stalled tar
 # jobs. Per-job it is.
-JOBS="{% for j in backup_jobs %}{{ j.name }}:{{ j.max_age_hours | default(6) }} {% endfor %}{% for j in backup_router_jobs | default([]) %}{{ j.name }}:{{ j.max_age_hours | default(6) }} {% endfor %}{% for j in backup_sync_jobs | default([]) %}{{ j.name }}:{{ j.max_age_hours | default(6) }} {% endfor %}"
+JOBS="{% for j in backup_jobs %}{{ j.name }}:{{ j.max_age_hours | default(6) }} {% endfor %}{% for j in backup_sync_jobs | default([]) %}{{ j.name }}:{{ j.max_age_hours | default(6) }} {% endfor %}"
 HEARTBEAT_DIR="{{ backup_jail_root }}/var/db/backup-heartbeat"
 NOW=$(date +%s)
 
