@@ -137,7 +137,6 @@ jails/
   p1meter/                 # smart meter P1 port (USB) -> mqtt, stateless
   metrics/                 # Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl)
   redis/                   # Immich's job queue (stateless)
-  codeberg-runner/         # FreeBSD-native Forgejo Actions runner (bsd:host label)
   immich/                  # photos — podman/ocijail containers, NOT a Bastille jail
   alerting/                # host-level ntfy.sh alerting (not a jail — see its README)
 ```

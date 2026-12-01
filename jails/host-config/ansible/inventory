@@ -84,11 +84,6 @@ edge
 [unifi_hosts]
 edge
 
-# FreeBSD-native Forgejo Actions runner (bare metal, no docker) — see
-# jails/codeberg-runner/README.md. Stateless CI compute, no failover story needed.
-[codeberg_runner_bsd_hosts]
-mnemonic
-
 # Redis is Immich's job queue and nothing else uses it. See jails/redis/README.md.
 [redis_hosts]
 mnemonic

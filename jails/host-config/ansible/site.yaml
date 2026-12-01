@@ -192,13 +192,16 @@
 # Single host (pocket_id_hosts) since asgard's 2026-09 decommission — same shape as the
 # Immich play above, and same caveat: the promote runbook in jails/pocket-id/README.md is
 # now historical.
-- name: Deploy the pocket-id jail (OIDC provider — see jails/pocket-id/README.md;
-    the promote runbook there is historical since asgard's decommission)
-  hosts: pocket_id_hosts
-  become: true
-  tags: [pocket_id]
-  roles:
-    - pocket_id
+# pocket-id runs on the edge VPS now (2026-11-28); mnemonic's jail was stopped with
+# `boot off` and pocket_id_enable=NO on 2026-12-01, kept for rollback. This play would
+# start it again, so it stays commented out (re-add it to roll back).
+# - name: Deploy the pocket-id jail (OIDC provider — see jails/pocket-id/README.md;
+#     the promote runbook there is historical since asgard's decommission)
+#   hosts: pocket_id_hosts
+#   become: true
+#   tags: [pocket_id]
+#   roles:
+#     - pocket_id
 
 # DISABLED since asgard's 2026-09 decommission. The zrepl role hard-asserts exactly two
 # freebsd_hosts (`groups['freebsd_hosts'] | length == 2`) — it was built to replicate to
@@ -215,15 +218,6 @@
 #   tags: [zrepl, immich, pocket_id]
 #   roles:
 #     - zrepl
-
-- name: Deploy FreeBSD-native Forgejo Actions runner (single host since asgard's
-    2026-09 decommission — see jails/codeberg-runner/README.md; bare-metal runner
-    for jobs that need a real FreeBSD build environment rather than a Linux container)
-  hosts: codeberg_runner_bsd_hosts
-  become: true
-  tags: [codeberg-runner-bsd]
-  roles:
-    - codeberg-runner-bsd
 
 # Restricts the base-system ntpd (enabled by bsdinstall on both hosts, before
 # this repo existed) to client-only: stops it answering ordinary time

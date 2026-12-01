@@ -50,7 +50,7 @@ TODO:
     | syncthing | VPS? | depends on where the synced devices are; data size? |
     | backup (rclone -> Filen) | VPS | follows the data |
     | immich + redis | VPS? | ~24 GB library + pgdata; VPS storage cost vs keeping a box at home |
-    | codeberg_runner_bsd | not moving | not needed (2026-11-28); retire with mnemonic, or earlier |
+    | codeberg_runner_bsd | retired 2026-12-01 | removed from the repo; jail stopped, boot off (`bastille destroy` it, and delete the runner in Codeberg's settings) |
     | zigbee2mqtt | done 2026-12-01 | ConBee on the router hub (serial published as RFC 2217 on TCP 7002), Z2M 2.14.3 container with a proxy; jail stopped, boot off. Backup: pulled from the router by the backup jail |
     | p1meter | done 2026-12-01 | cable on the router's USB hub (serial published as TCP 7001), collector is a router container; jail stopped, boot off |
     | automations | home or VPS | tiny, only needs Mosquitto (router) reachable |
@@ -123,7 +123,7 @@ TODO:
   public address through pf rdr). mnemonic's metrics jail stopped, boot off.
   Left on mnemonic: syncthing, automations, immich + redis, the
   stopped rollback jails (dns, mqtt, pocket_id, caldav, unifi, vaultwarden, metrics),
-  codeberg runner (not needed). The edge reports its own host metrics too (host-metrics
+  codeberg runner (retired 2026-12-01). The edge reports its own host metrics too (host-metrics
   role, `host` dropdown on the Homelab dashboard) and runs ntpd.
   Also: the host-side checks (alerting role), net-recover and host-metrics go with
   mnemonic; the Soverin vdirsyncer pairs (vdirsyncer item below, part C) should be

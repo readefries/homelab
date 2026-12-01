@@ -372,7 +372,6 @@
     # host's own jail IP and a vaulted password, so the `redis` role renders it directly
     # into the jail rather than CPing it from a template dir. Same shape as zigbee2mqtt.
     - { src: "redis/bastille", dest: "redis" }
-    - { src: "codeberg-runner/bastille", dest: "codeberg_runner_bsd" }
     - { src: "pocket-id/bastille", dest: "pocket-id" }
   # Tagged `always` (as are the dir task above and the files/ sync below) so that ANY
   # targeted run — `--tags dns`, `--tags caldav`, ... — refreshes the host's template
@@ -406,7 +405,6 @@
     - { src: "automations/files", dest: "automations" }
     - { src: "p1meter/files", dest: "p1meter" }
     - { src: "metrics/files", dest: "metrics" }
-    - { src: "codeberg-runner/files", dest: "codeberg_runner_bsd" }
   # No zigbee2mqtt entry: that jail has no files/ dir any more. Its only config
   # (configuration.yaml) is rendered by the zigbee2mqtt role from a Jinja template,
   # not CP'd by its Bastillefile — see that role and the Bastillefile's comments.
