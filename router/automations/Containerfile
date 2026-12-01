@@ -1,0 +1,13 @@
+# Home automations (hallway motion light, outside light at sunset) as a container for the
+# RB5009 (linux/arm64). Same script as the automations jail (jails/automations/files/
+# automations.py). Built by build.sh, which stages the script and the pure-Python deps
+# (paho-mqtt, astral, tzdata: the Alpine image has no zoneinfo database) into ./ctx, so
+# no RUN step is needed and the arm64 image builds on x86 without emulation.
+# Same base image (and tag) as router/p1meter: keep them in step; the daily
+# check-router-images.sh watches it through router_container_images.p1meter.
+FROM --platform=linux/arm64 docker.io/library/python:3.14.10-alpine
+COPY ctx/deps /deps
+COPY ctx/automations.py /app/automations.py
+ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 AUTOMATIONS_CONFIG=/config/automations.json
+USER 65534:65534
+ENTRYPOINT ["python3", "/app/automations.py"]

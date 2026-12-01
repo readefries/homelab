@@ -31,7 +31,7 @@ See `jails/README.md` for the full picture (addressing table, pkg branch, CARP) 
 - **Network**: flat LAN `172.16.0.0/22`; jails get static `/32` aliases in `172.16.3.0/24`; `172.16.3.5` is the CARP VIP; gateway is the RB5009 at `.254`. IPv6 prefix `2a02:a457:f2c0::/48`.
 - **Ingress**: a single Caddy `ingress` jail on the CARP VIP does hostname routing + automatic Let's Encrypt TLS for every HTTP service (`roles/ingress/templates/Caddyfile.j2`). Backends speak plain HTTP on their jail IPs. LAN-only routes carry an `@lan remote_ip` guard and need a split-horizon rewrite in AdGuard (see `router/adguard/AdGuardHome.yaml`; deploy by uploading it to `usb1/adguard/conf/` and restarting the container).
 - **DNS**: AdGuard Home runs as a container on the RB5009 at `172.16.3.7` / `::7` (`router/adguard/`, `router/README.md` "Containers"; cut over from the `dns` jail 2026-11-12), port 53 plus DoH via ingress, upstream Quad9. DoT was dropped. Its `allowed_clients` must include every client subnet (LAN `/22`, WireGuard `172.16.30.0/24`, the IPv6 `/48`) — clients outside it are dropped silently. Authoritative DNS is on deSEC (the `authdns` jail was retired 2026-09).
-- **Jails live today**: `ingress`, `vaultwarden`, `syncthing`, `caldav` (Radicale), `automations`, `metrics` (Telegraf → VictoriaMetrics → Grafana, LAN-only), `unifi`, `pocket_id` (OIDC, only client is Grafana), `backup`, `redis`; Immich runs as podman/ocijail containers on the host. Mosquitto (MQTT, `172.16.3.15`) the P1 collector (`p1meter`) and `zigbee2mqtt` (ConBee and P1 cable on the router's USB hub) are containers on the RB5009; the `dns` and `mqtt` jails are stopped with `boot off`, kept for rollback until the cleanup in `router/README.md`.
+- **Where things run** (2026-12-01): on mnemonic only `ingress`, `syncthing`, `backup`, `redis` jails, plus Immich as podman/ocijail containers. On the RB5009 as containers (state on its USB disk `usb1`, which also carries the ConBee and P1 cable on the hub): AdGuard Home, Mosquitto (`172.16.3.15`), `p1meter`, `zigbee2mqtt` and `automations` (see `router/README.md`). Vaultwarden, caldav, UniFi, the metrics stack, pocket-id and the mail jail run on the **edge VPS** (`host_vars/edge.yaml`). The `dns`, `mqtt`, `p1meter`, `zigbee2mqtt`, `automations` and the other moved jails are stopped with `boot off` on mnemonic, kept for rollback, and their plays are commented out of `site.yaml` so a playbook run doesn't restart them.
 - **Off-box**: the websites and the MTA-STS policy hosts are on **Codeberg Pages**, published from `codeberg.org/readefries/web` (since 2026-11-12). Remote access is **WireGuard on the RB5009** (`router/rb5009-wireguard.rsc`); Tailscale was retired 2026-11-11.
 
 ### Deployment model
@@ -47,7 +47,7 @@ Host and jails track the `latest` pkg branch (`pkg_branch` in group_vars). Jails
 
 ### Backups
 
-The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars).
+The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars). The router containers' state (Z2M, AdGuard config, Mosquitto) is pulled from the router over SFTP first (`router-pull.sh`, `backup_router_jobs`); the edge VPS has its own backup jail.
 
 ### Monitoring & alerting
 

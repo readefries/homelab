@@ -36,7 +36,7 @@ TODO:
   Soverin; Junk/Trash expunge after 7d. Left: TLSA record, MTA-STS policy (web repo),
   wait 7d, MX switch, TLS `encrypt`, reject score 15, getmail gone (see mail/README.md).
 - automations: NOT to the edge (the hallway motion light must work without internet).
-  Router container later, together with zigbee2mqtt + p1meter once the USB hub is in.
+  Done 2026-12-01: container on the router, together with zigbee2mqtt + p1meter.
 - retire mnemonic (the machine in the utility closet): what the RB5009 can't take
   moves to a FreeBSD VPS ("edge node"). Planned in another session; the split below
   is a first draft by service — correct it where that session decided otherwise.

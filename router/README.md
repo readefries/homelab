@@ -289,6 +289,18 @@ image's entrypoint keeps `state.json.txt` and `coordinator_backup.json.txt` copi
 to the JSON originals, because RouterOS won't serve `*.json` over SFTP to the backup
 user; restoring means dropping the `.txt` suffix.
 
+### Automations (2026-12-01)
+
+The hallway motion light and sunset/sunrise outside light (`jails/automations`) are a
+fifth container, `codeberg.org/readefries/automations` (arm64, built by
+[`automations/build.sh`](automations/build.sh) from the jail's script; the `tzdata`
+package is bundled because the Alpine base has no zoneinfo), on veth `172.16.3.44`, config
+mounted from `usb1/automations` ([`automations/automations.json`](automations/automations.json),
+no secrets). Applied with [`rb5009-automations.rsc`](rb5009-automations.rsc). Stateless,
+so not in the backup jobs. It shares the base image and tag with p1meter, so the daily
+check watches it through `router_container_images.p1meter`: bump both Containerfiles
+together. The `automations` jail is stopped (`boot off`).
+
 ### Backups of the container state
 
 The router can't run rclone, so mnemonic's `backup` jail pulls the state over SFTP and

@@ -91,13 +91,16 @@
 #   roles:
 #     - zigbee2mqtt
 
-- name: Deploy automations jail (MQTT home automations — hallway motion light, outside
-    light at sunset/sunrise; see jails/automations/README.md)
-  hosts: automations_hosts
-  become: true
-  tags: [automations]
-  roles:
-    - automations
+# automations moved to a container on the RB5009 on 2026-12-01 (router/automations,
+# router/rb5009-automations.rsc). The jail is stopped with `boot off`, kept for rollback;
+# re-add this play to bring it back (stop the container first: same MQTT client id).
+# - name: Deploy automations jail (MQTT home automations — hallway motion light, outside
+#     light at sunset/sunrise; see jails/automations/README.md)
+#   hosts: automations_hosts
+#   become: true
+#   tags: [automations]
+#   roles:
+#     - automations
 
 # p1meter moved to a container on the RB5009 on 2026-12-01 (router/p1meter,
 # router/rb5009-p1meter.rsc). The jail is stopped with `boot off`, kept for rollback;

@@ -1,0 +1,12 @@
+{
+  "mqtt_host": "172.16.3.15",
+  "base_topic": "zigbee2mqtt",
+  "timezone": "Europe/Amsterdam",
+  "latitude": 52.13,
+  "longitude": 5.29,
+  "sensor": "hallway_sensor",
+  "switch": "hallway",
+  "inside_channel": "left",
+  "outside_channel": "right",
+  "hallway_on_seconds": 15
+}

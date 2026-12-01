@@ -23,6 +23,7 @@ Config: /usr/local/etc/automations.json (rendered by the `automations` Ansible r
 import datetime
 import json
 import logging
+import os
 import signal
 import sys
 import threading
@@ -33,7 +34,7 @@ import paho.mqtt.client as mqtt
 from astral import LocationInfo
 from astral.sun import sun
 
-CONFIG_PATH = "/usr/local/etc/automations.json"
+CONFIG_PATH = os.environ.get("AUTOMATIONS_CONFIG", "/usr/local/etc/automations.json")
 log = logging.getLogger("automations")
 
 

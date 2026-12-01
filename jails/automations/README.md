@@ -1,4 +1,15 @@
-# Automations (FreeBSD jail)
+# Automations
+
+> **Moved 2026-12-01:** this now runs as a container on the RB5009 (image
+> `codeberg.org/readefries/automations`, built from `files/automations.py` by
+> [`router/automations/build.sh`](../../router/automations/build.sh); router side in
+> [`router/rb5009-automations.rsc`](../../router/rb5009-automations.rsc), config in
+> [`router/automations/automations.json`](../../router/automations/automations.json)).
+> The jail below is stopped with `boot off` and kept for rollback: re-add its play in
+> `site.yaml` and stop the container first (both use MQTT client id `automations`, so two
+> instances would kick each other off the broker and both switch the lights).
+
+## The original jail
 
 The few Home Assistant automations that mattered, as one small Python daemon talking to
 Mosquitto. zigbee2mqtt does the Zigbee side. Bastille jail at `172.16.3.23`,
