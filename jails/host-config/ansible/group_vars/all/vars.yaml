@@ -575,3 +575,6 @@ router_container_images:
   # Base image of our own codeberg.org/readefries/p1meter (router/p1meter/Containerfile);
   # a new tag here means: bump the Containerfile, `build.sh push`, repull on the router.
   p1meter: "python:3.14.10-alpine"
+  # Upstream release our own codeberg.org/readefries/zigbee2mqtt is built FROM
+  # (router/zigbee2mqtt/Containerfile, tag <upstream>-<build date>).
+  zigbee2mqtt: "koenkk/zigbee2mqtt:2.14.3"

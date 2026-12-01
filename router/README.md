@@ -262,6 +262,33 @@ base image (`python:3.14.10-alpine`, also pinned in the Containerfile). Bump: Co
 `/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`
 (triggers the repull), wait for `download/extract done`, `/container start p1meter`.
 
+### Zigbee2MQTT (2026-12-01)
+
+The ConBee II is on the router's USB hub (serial port `usb2`, 115200 8N1) and published
+by `/port remote-access` as RFC 2217 on TCP 7002, limited to `172.16.0.0/22`. To change
+the port settings, disable the remote-access entry first (`Cannot change port while in
+use`). Unlike the P1 stream, this one needs a real RFC 2217 client: the router drops
+anything a client writes until it has announced the COM-PORT option, and doubles every
+0xFF byte. Z2M's deconz adapter opens `tcp://` as a raw socket, so the image
+(`codeberg.org/readefries/zigbee2mqtt:<upstream>-<date>`, built by
+[`zigbee2mqtt/build.sh`](zigbee2mqtt/build.sh) FROM `koenkk/zigbee2mqtt`) adds
+[`rfc2217-proxy.js`](zigbee2mqtt/rfc2217-proxy.js), started by its entrypoint, which
+listens on `127.0.0.1:7003` and bridges it. Config
+([`zigbee2mqtt/configuration.yaml`](zigbee2mqtt/configuration.yaml), no secrets) and
+state live in `usb1/zigbee2mqtt` (mounted as `/app/data`); the container runs at
+`172.16.3.16` like the jail, so ingress (`zigbee.xs4some.nl`) and MQTT topics are unchanged.
+Applied with [`rb5009-zigbee2mqtt.rsc`](rb5009-zigbee2mqtt.rsc); the jail is stopped
+(`boot off`). The network (key, PAN ID, channel) lives in the ConBee's flash, so the
+container resumed it without re-pairing. Z2M 2.x also writes `coordinator_backup.json`
+for deconz, which is the exportable copy of those. The daily image check watches the
+upstream `koenkk/zigbee2mqtt` tag; bump it as for p1meter (Containerfile tag, group_vars,
+`build.sh push`, `/container set ... remote-image=`).
+
+**Open: backup.** The `zigbee2mqtt` job in `backup_jobs` still backs up the jail's old
+data dir, so the live state (`usb1/zigbee2mqtt/database.db`, `devices.yaml`,
+`coordinator_backup.json`) is not in the Filen backup yet. The last good copy is
+`backup-20261201-183019` plus the local one in `~/backups`.
+
 ### DoT: dropped (2026-11-12)
 
 The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`

@@ -1,4 +1,17 @@
-# zigbee2mqtt (FreeBSD jail)
+# zigbee2mqtt
+
+> **Moved 2026-12-01:** this now runs as a container on the RB5009 (image
+> `codeberg.org/readefries/zigbee2mqtt`, Z2M 2.14.3 plus an RFC 2217 proxy, built by
+> [`router/zigbee2mqtt/build.sh`](../../router/zigbee2mqtt/build.sh); see "Zigbee2MQTT" in
+> [`router/README.md`](../../router/README.md)). The ConBee II is on the router's USB hub.
+> Same address (`172.16.3.16`), same MQTT topics, the network was resumed from the
+> dongle, no re-pairing. The jail below is stopped with `boot off` and kept for rollback:
+> re-add its play in `site.yaml`, plug the ConBee back into mnemonic and copy
+> `usb1/zigbee2mqtt/{database.db,devices.yaml,groups.yaml}` back to `/var/db/z2m`.
+> **Its `backup_jobs` entry still points at the jail's (now stale) data dir**: see the
+> open item in `router/README.md`.
+
+## The original jail
 
 New jail (no k3s equivalent existed) at `172.16.3.16`, bridging a ConBee II Zigbee
 coordinator (USB) to the [`mqtt`](../mqtt) jail. Pinned to whichever host the dongle

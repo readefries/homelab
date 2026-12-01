@@ -1,5 +1,5 @@
 # P1 meter -> MQTT as a container on the RB5009 (replaces the p1meter jail).
-# Status: staged, not applied. See router/README.md "P1 meter container".
+# Status: applied 2026-12-01. See router/README.md "P1 meter".
 #
 # Prereqs (once):
 #   - the P1 cable is on the USB hub: /port print shows it, and

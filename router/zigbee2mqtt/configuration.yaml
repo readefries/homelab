@@ -1,0 +1,30 @@
+# Zigbee2MQTT on the RB5009 (container). Copied to usb1/zigbee2mqtt/configuration.yaml;
+# the rest of that directory (database.db, devices.yaml, groups.yaml, state.json) is
+# Z2M's own state and came over from the jail. No secrets in here: Mosquitto is
+# anonymous, and the Zigbee network key / PAN ID / channel live in the ConBee's flash
+# (the deconz adapter keeps them there), not in this file.
+homeassistant:
+  enabled: true
+frontend:
+  enabled: true
+  port: 8080
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://172.16.3.15
+  keepalive: 60
+  version: 4
+serial:
+  # The ConBee is on the router's USB hub; rfc2217-proxy.js (started by the image's
+  # entrypoint) turns the router's RFC 2217 port (172.16.3.254:7002) into this raw socket.
+  port: tcp://127.0.0.1:7003
+  adapter: deconz
+device_options: {}
+devices: devices.yaml
+groups: groups.yaml
+advanced:
+  # Console only: the container's log goes to the router's log (logging=yes), nothing
+  # is written to the USB disk.
+  log_output:
+    - console
+  log_level: info
+version: 4
