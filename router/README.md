@@ -284,10 +284,32 @@ for deconz, which is the exportable copy of those. The daily image check watches
 upstream `koenkk/zigbee2mqtt` tag; bump it as for p1meter (Containerfile tag, group_vars,
 `build.sh push`, `/container set ... remote-image=`).
 
-**Open: backup.** The `zigbee2mqtt` job in `backup_jobs` still backs up the jail's old
-data dir, so the live state (`usb1/zigbee2mqtt/database.db`, `devices.yaml`,
-`coordinator_backup.json`) is not in the Filen backup yet. The last good copy is
-`backup-20261201-183019` plus the local one in `~/backups`.
+**Backup:** see [Backups of the container state](#backups-of-the-container-state). The
+image's entrypoint keeps `state.json.txt` and `coordinator_backup.json.txt` copies next
+to the JSON originals, because RouterOS won't serve `*.json` over SFTP to the backup
+user; restoring means dropping the `.txt` suffix.
+
+### Backups of the container state
+
+The router can't run rclone, so mnemonic's `backup` jail pulls the state over SFTP and
+ships it to Filen like every other backup (jobs in `backup_router_jobs` in group_vars,
+03:00 nightly: `zigbee2mqtt` = `usb1/zigbee2mqtt`, `adguard` = `usb1/adguard/conf` (not
+`work/`: querylog, stats, filter lists), `mosquitto` = `usb1/mosquitto/data`). Each
+cron entry is `router-pull.sh` (mirrors the router path into the jail's
+`/var/db/router-pull/<name>`, aborting on an empty or unreachable source) chained to the
+usual `jail-backup.sh`, so archives, 30-day retention and the `check-backups.sh`
+heartbeat work as for the jails. The p1meter container has no state (its config is in
+this repo).
+
+Access is a dedicated router user `backup` ([`rb5009-backup-user.rsc`](rb5009-backup-user.rsc)):
+key only (the key is generated in the jail by the `backup` role, the password is random
+and discarded), `address=172.16.3.10/32`, group policies `ssh,ftp,read` and nothing
+else. SFTP needs `ftp`, which in RouterOS includes file write, so the key could change
+or delete files on the router; the source-IP limit and the missing api/winbox/web/policy
+are what contain that. RouterOS refuses `*.json` to users without `sensitive`, and that
+policy was deliberately not granted (it would let the key read secrets such as the
+WireGuard keys), hence the `.txt` copies and the `--exclude '*.json'` in the pull.
+Restore: unpack the archive into `usb1/<dir>` (scp as admin) and start the container.
 
 ### DoT: dropped (2026-11-12)
 

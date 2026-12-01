@@ -102,6 +102,29 @@
   when: item.mount not in _backup_fstab.stdout
   changed_when: true
 
+# --- router data (backup_router_jobs) ---------------------------------------------
+# The router containers (Z2M, AdGuard, Mosquitto) keep their state on the router's USB
+# disk. router-pull.sh mirrors each directory into this jail over SFTP (key-only `backup`
+# user on the router, see router/rb5009-backup-user.rsc), then jail-backup.sh archives
+# the mirror like any other source.
+- name: Create the router SFTP key for the backup jail
+  ansible.builtin.shell: >-
+    jexec backup sh -c 'mkdir -p -m 700 /root/.ssh &&
+    ssh-keygen -q -t ed25519 -N "" -C backup-jail@{{ inventory_hostname }} -f /root/.ssh/router_backup'
+  args:
+    creates: "{{ backup_jail_root }}/root/.ssh/router_backup"
+  when: backup_router_jobs | default([]) | length > 0
+
+# Trust-on-first-use of the router's SSH host key (LAN, one-time); rclone checks it
+# against this file on every pull.
+- name: Record the router's SSH host key
+  ansible.builtin.shell: >-
+    jexec backup sh -c 'ssh-keyscan -t rsa {{ backup_router_host }} > /root/.ssh/known_hosts_router &&
+    test -s /root/.ssh/known_hosts_router'
+  args:
+    creates: "{{ backup_jail_root }}/root/.ssh/known_hosts_router"
+  when: backup_router_jobs | default([]) | length > 0
+
 - name: Install per-service backup cron entries
   ansible.builtin.blockinfile:
     path: "{{ backup_jail_root }}/etc/crontab"
@@ -109,6 +132,9 @@
     block: |
       {% for j in backup_jobs %}
       {{ j.schedule }} root /usr/local/sbin/jail-backup.sh {{ j.name }} {{ j.mount }} {{ j.dest }} {{ j.retention_days | default(30) }} >> /var/log/jail-backup.log 2>&1
+      {% endfor %}
+      {% for j in backup_router_jobs | default([]) %}
+      {{ j.schedule }} root /usr/local/sbin/router-pull.sh {{ j.name }} {{ j.router_path }} >> /var/log/jail-backup.log 2>&1 && /usr/local/sbin/jail-backup.sh {{ j.name }} /var/db/router-pull/{{ j.name }} {{ j.dest }} {{ j.retention_days | default(30) }} >> /var/log/jail-backup.log 2>&1
       {% endfor %}
       {% for j in backup_sync_jobs | default([]) %}
       {{ j.schedule }} root /usr/local/sbin/jail-sync.sh {{ j.name }} {{ j.mount }} {{ j.dest }} {{ j.retention_days | default(30) }} {{ j.min_entries | default(1) }}{% for e in j.excludes | default([]) %} '{{ e }}'{% endfor %} >> /var/log/jail-backup.log 2>&1

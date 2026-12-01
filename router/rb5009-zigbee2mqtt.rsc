@@ -23,7 +23,7 @@ add bridge=bridge interface=veth-z2m pvid=1 comment="container: zigbee2mqtt"
 /container mounts
 add list=z2m src=usb1/zigbee2mqtt dst=/app/data comment="zigbee2mqtt config + state (database.db)"
 /container
-add name=zigbee2mqtt remote-image=codeberg.org/readefries/zigbee2mqtt:2.14.3-20261201 interface=veth-z2m \
+add name=zigbee2mqtt remote-image=codeberg.org/readefries/zigbee2mqtt:2.14.3-20261201-2 interface=veth-z2m \
     root-dir=usb1/containers/zigbee2mqtt mountlists=z2m hostname=zigbee2mqtt dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=300M \
     comment="Zigbee2MQTT + ConBee RFC 2217 proxy - see router/README.md"

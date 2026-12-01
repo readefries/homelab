@@ -8,8 +8,9 @@
 > dongle, no re-pairing. The jail below is stopped with `boot off` and kept for rollback:
 > re-add its play in `site.yaml`, plug the ConBee back into mnemonic and copy
 > `usb1/zigbee2mqtt/{database.db,devices.yaml,groups.yaml}` back to `/var/db/z2m`.
-> **Its `backup_jobs` entry still points at the jail's (now stale) data dir**: see the
-> open item in `router/README.md`.
+> Backups of the live data are pulled from the router by the backup jail (see "Backups
+> of the container state" in `router/README.md`), into the same
+> `filen:/backups/zigbee2mqtt`.
 
 ## The original jail
 

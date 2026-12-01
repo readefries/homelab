@@ -51,7 +51,7 @@ TODO:
     | backup (rclone -> Filen) | VPS | follows the data |
     | immich + redis | VPS? | ~24 GB library + pgdata; VPS storage cost vs keeping a box at home |
     | codeberg_runner_bsd | not moving | not needed (2026-11-28); retire with mnemonic, or earlier |
-    | zigbee2mqtt | done 2026-12-01 | ConBee on the router hub (serial published as RFC 2217 on TCP 7002), Z2M 2.14.3 container with a proxy; jail stopped, boot off. Open: backup of the live data, see router/README.md |
+    | zigbee2mqtt | done 2026-12-01 | ConBee on the router hub (serial published as RFC 2217 on TCP 7002), Z2M 2.14.3 container with a proxy; jail stopped, boot off. Backup: pulled from the router by the backup jail |
     | p1meter | done 2026-12-01 | cable on the router's USB hub (serial published as TCP 7001), collector is a router container; jail stopped, boot off |
     | automations | home or VPS | tiny, only needs Mosquitto (router) reachable |
     | unifi | home or VPS | APs must reach the controller (L3 inform URL over WireGuard works); APs keep running without it |

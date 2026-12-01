@@ -472,15 +472,11 @@ host_metrics_interfaces: [rge0, rge1]
 # RB5009 SNMPv3 (router/rb5009-snmp.rsc); passphrases are vaulted.
 metrics_router_host: "172.16.3.254"
 metrics_router_snmp_user: "metrics"
-backup_jobs:
+backup_jobs: [] # everything left on mnemonic is in backup_sync_jobs (Immich); the rest moved:
   # vaultwarden: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
   # caldav: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
-  - name: zigbee2mqtt
-    src: "/usr/local/bastille/jails/zigbee2mqtt/root/var/db/z2m"
-    mount: "/mnt/zigbee2mqtt"
-    dest: "filen:/backups/zigbee2mqtt"
-    retention_days: 30
-    schedule: "0 3 * * *" # daily 03:00, same as the other jail backups
+  # zigbee2mqtt: moved to the RB5009 on 2026-12-01 (see backup_router_jobs below). Its old
+  # archives stay in filen:/backups/zigbee2mqtt, where the new job keeps writing.
   # metrics_grafana, metrics_vm: moved to the edge VPS with the metrics jail
   # (host_vars/edge.yaml backup_jobs).
   # pocket_id: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
@@ -490,7 +486,36 @@ backup_jobs:
   # -> Backups) so this picks up something fresh each night.
   # unifi: moved to the edge VPS with the service (host_vars/edge.yaml backup_jobs).
 
+# Data that lives on the RB5009's USB disk (the router containers' state). The backup jail
+# mirrors `router_path` over SFTP (router-pull.sh, key-only `backup` user on the router,
+# router/rb5009-backup-user.rsc) into /var/db/router-pull/<name>, then jail-backup.sh
+# archives that like any other source (same Filen layout, retention and heartbeat).
+backup_router_host: "172.16.3.254"
+backup_router_jobs:
+  # database.db (paired devices), configuration/devices/groups.yaml, state.json and
+  # coordinator_backup.json (network key, PAN ID, channel). Same Filen dir as when it ran
+  # in the jail, so the history continues.
+  - name: zigbee2mqtt
+    router_path: "usb1/zigbee2mqtt"
+    dest: "filen:/backups/zigbee2mqtt"
+    retention_days: 30
+    schedule: "0 3 * * *"
+  # The live AdGuardHome.yaml (the repo copy is the template; AdGuard rewrites its own).
+  # Not work/ (querylog, stats, downloaded filter lists: regenerable, and large).
+  - name: adguard
+    router_path: "usb1/adguard/conf"
+    dest: "filen:/backups/adguard"
+    retention_days: 30
+    schedule: "5 3 * * *"
+  # Mosquitto's persistence file (retained messages). The config is in the repo.
+  - name: mosquitto
+    router_path: "usb1/mosquitto/data"
+    dest: "filen:/backups/mosquitto"
+    retention_days: 30
+    schedule: "10 3 * * *"
+
 # Sync-style backups — same jail, same rclone remote, same heartbeat, DIFFERENT runner.
+#
 # backup_jobs above use jail-backup.sh, which cp -a's the source to a tmpdir, tars it and
 # uploads the archive. That is right for small stateful services and fatal for a photo
 # library: it needs scratch space for the whole dataset and re-uploads everything nightly.
