@@ -245,6 +245,23 @@ it's the first step towards not needing mnemonic at all.
 **Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the `dns` and `mqtt`
 jails are stopped with `boot off` (kept for rollback until the cleanup below).
 
+### P1 meter (2026-12-01)
+
+The P1 cable is on the router's USB hub. RouterOS sees it as serial port `usb1` (not
+the disk's slot of the same name) at 115200 8N1, and `/port remote-access` publishes it
+as a raw stream on TCP 7001 (`protocol=rfc2217` is the only accepted value, but
+pyserial's RFC 2217 handshake gets rejected, so clients use `socket://`), limited to
+`172.16.0.0/22`. The collector is a third container,
+`codeberg.org/readefries/p1meter` (public, arm64, built by
+[`p1meter/build.sh`](p1meter/build.sh) from the jail's `p1meter.py`), on veth
+`172.16.3.42`, config mounted from `usb1/p1meter` ([`p1meter/p1meter.json`](p1meter/p1meter.json),
+no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The `p1meter` jail is
+stopped (`boot off`) for rollback. The daily `router_container_images` check watches its
+base image (`python:3.14.10-alpine`, also pinned in the Containerfile). Bump: Containerfile
++ group_vars tag, `p1meter/build.sh push`, then on the router `/container stop p1meter`,
+`/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`
+(triggers the repull), wait for `download/extract done`, `/container start p1meter`.
+
 ### DoT: dropped (2026-11-12)
 
 The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`

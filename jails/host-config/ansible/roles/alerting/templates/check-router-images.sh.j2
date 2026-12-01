@@ -27,7 +27,12 @@ check_image() {
   seen_file="${STATE_DIR}/router-image-${name}.seen"
 
   # The 50 most recently pushed tags: plenty, since only the newest releases matter.
-  if ! tags=$(curl -fsS --max-time 60 "${HUB}/${hub_repo}/tags?page_size=50&ordering=last_updated" | jq -r '.results[].name'); then
+  # Narrowed to the pinned tag's variant suffix (-alpine): busy repos like python push
+  # dozens of other tags a day, which would otherwise push the releases off the page.
+  suffix=$(printf '%s' "$pinned" | sed -E 's/^[^0-9]*[0-9]+\.[0-9]+\.[0-9]+//')
+  filter=
+  [ -n "$suffix" ] && filter="&name=${suffix}"
+  if ! tags=$(curl -fsS --max-time 60 "${HUB}/${hub_repo}/tags?page_size=50&ordering=last_updated${filter}" | jq -r '.results[].name'); then
     logger -t check-router-images "${name}: Docker Hub lookup for ${hub_repo} failed"
     return 0
   fi

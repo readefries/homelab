@@ -1,4 +1,17 @@
-# P1 meter (FreeBSD jail)
+# P1 meter
+
+> **Moved 2026-12-01:** this now runs as a container on the RB5009 (image
+> `codeberg.org/readefries/p1meter`, built from `files/p1meter.py` by
+> [`router/p1meter/build.sh`](../../router/p1meter/build.sh); router side in
+> [`router/rb5009-p1meter.rsc`](../../router/rb5009-p1meter.rsc)). The cable is on the
+> router's USB hub, published by `/port remote-access` (raw stream on TCP 7001, LAN only);
+> the container reads `socket://172.16.3.254:7001`. The jail below is stopped with
+> `boot off` and kept for rollback: re-add its play in `site.yaml`, set
+> `p1meter_serial_url: ""` and move the cable back to mnemonic. Update the image with
+> `build.sh push`, then `/container stop p1meter`, `/container repull p1meter` (or
+> remove+add), `/container start p1meter`.
+
+## The original jail
 
 Reads the smart meter's P1 port and publishes it to Mosquitto. Bastille jail at
 `172.16.3.24` on **mnemonic**, stateless (the meter is the source of truth, so no

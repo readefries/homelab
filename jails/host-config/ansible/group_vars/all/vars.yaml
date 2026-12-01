@@ -443,6 +443,11 @@ p1meter_jail_dir: "/usr/local/bastille/jails/p1meter"
 p1meter_jail_root: "{{ p1meter_jail_dir }}/root"
 p1meter_devfs_ruleset: 21
 p1meter_cable_serial: "AB40NBU1"
+# The cable moved to the RB5009's USB hub (2026-12-01); its serial port is published as a raw TCP stream
+# (/port remote-access, protocol rfc2217 but used plain: pyserial's RFC 2217 handshake gets
+# rejected by RouterOS; LAN only). When set, this wins over the FTDI lookup;
+# set it to "" to go back to a cable on mnemonic.
+p1meter_serial_url: "socket://172.16.3.254:7001"
 # Seconds between live-value publishes (the meter sends a telegram every second).
 p1meter_live_interval: 10
 
@@ -567,3 +572,6 @@ ext_if: "rge0" # was re0 — see jail_interface comment above for why this chang
 router_container_images:
   adguard: "adguard/adguardhome:v1.0.0"
   mosquitto: "eclipse-mosquitto:2.1.4-alpine"
+  # Base image of our own codeberg.org/readefries/p1meter (router/p1meter/Containerfile);
+  # a new tag here means: bump the Containerfile, `build.sh push`, repull on the router.
+  p1meter: "python:3.14.10-alpine"

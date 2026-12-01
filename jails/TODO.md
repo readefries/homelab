@@ -52,7 +52,7 @@ TODO:
     | immich + redis | VPS? | ~24 GB library + pgdata; VPS storage cost vs keeping a box at home |
     | codeberg_runner_bsd | not moving | not needed (2026-11-28); retire with mnemonic, or earlier |
     | zigbee2mqtt | home | ConBee USB stick: router via USB hub + serial passthrough, or a small device (also blocks on node20 EOL, see below) |
-    | p1meter | home | USB cable to the smart meter: same options as zigbee2mqtt |
+    | p1meter | done 2026-12-01 | cable on the router's USB hub (serial published as TCP 7001), collector is a router container; jail stopped, boot off |
     | automations | home or VPS | tiny, only needs Mosquitto (router) reachable |
     | unifi | home or VPS | APs must reach the controller (L3 inform URL over WireGuard works); APs keep running without it |
   Edge status: phase 1 (base) DONE 2026-11-28 — FreeBSD 15.1-p7 (pkgbase), Ansible
@@ -121,7 +121,7 @@ TODO:
   10.20.0.11, CNAME -> edge for the cert, edge ingress only). The jail's /etc/hosts maps
   auth.xs4some.nl to the edge ingress (hairpin: jails can't reach the host's own
   public address through pf rdr). mnemonic's metrics jail stopped, boot off.
-  Left on mnemonic: syncthing, zigbee2mqtt, p1meter, automations, immich + redis, the
+  Left on mnemonic: syncthing, zigbee2mqtt, automations, immich + redis, the
   stopped rollback jails (dns, mqtt, pocket_id, caldav, unifi, vaultwarden, metrics),
   codeberg runner (not needed). The edge reports its own host metrics too (host-metrics
   role, `host` dropdown on the Homelab dashboard) and runs ntpd.

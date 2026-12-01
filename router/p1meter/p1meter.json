@@ -1,0 +1,7 @@
+{
+  "mqtt_host": "172.16.3.15",
+  "base_topic": "p1meter",
+  "discovery_prefix": "homeassistant",
+  "serial_url": "socket://172.16.3.254:7001",
+  "live_interval": 10
+}

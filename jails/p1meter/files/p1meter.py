@@ -15,12 +15,16 @@ dev.uftdi` on every (re)open, never by a fixed /dev/cuaUN. Unit numbers on this 
 drift (the ConBee II next to it has moved cuaU0 -> U1 -> U2), and a hardcoded unit
 would eventually point at the Zigbee dongle instead.
 
+Alternatively, with `serial_url` set in the config (e.g. socket://172.16.3.254:7001, the
+RB5009's /port remote-access), the cable lives on another host and no local lookup is done.
+
 Config: /usr/local/etc/p1meter.json (rendered by the `p1meter` Ansible role).
 """
 
 import datetime
 import json
 import logging
+import os
 import re
 import signal
 import subprocess
@@ -30,7 +34,7 @@ import time
 import paho.mqtt.client as mqtt
 import serial
 
-CONFIG_PATH = "/usr/local/etc/p1meter.json"
+CONFIG_PATH = os.environ.get("P1METER_CONFIG", "/usr/local/etc/p1meter.json")
 log = logging.getLogger("p1meter")
 
 # OBIS code -> (json key, unit, HA device_class, HA state_class). unit None = not
@@ -187,9 +191,13 @@ class P1Meter:
 
     def read_telegrams(self, port: str):
         """Yield CRC-verified telegrams until the port errors or goes quiet."""
-        with serial.Serial(
-            port, 115200, bytesize=8, parity="N", stopbits=1, timeout=5, exclusive=True
-        ) as ser:
+        if "://" in port:  # remote serial port; the other end owns the line settings
+            ser = serial.serial_for_url(port, baudrate=115200, timeout=5)
+        else:
+            ser = serial.Serial(
+                port, 115200, bytesize=8, parity="N", stopbits=1, timeout=5, exclusive=True
+            )
+        with ser:
             log.info("reading %s", port)
             buf = None
             quiet_since = time.monotonic()
@@ -220,7 +228,7 @@ class P1Meter:
         self.client.connect_async(self.cfg["mqtt_host"], 1883)
         self.client.loop_start()
         while self.running:
-            port = find_port(self.cfg["cable_serial"])
+            port = self.cfg.get("serial_url") or find_port(self.cfg["cable_serial"])
             if not port:
                 log.error("P1 cable (FTDI sernum %s) not found", self.cfg["cable_serial"])
                 time.sleep(10)

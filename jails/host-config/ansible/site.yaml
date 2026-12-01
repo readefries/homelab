@@ -96,12 +96,15 @@
   roles:
     - automations
 
-- name: Deploy p1meter jail (smart meter P1 port -> mqtt; see jails/p1meter/README.md)
-  hosts: p1meter_hosts
-  become: true
-  tags: [p1meter]
-  roles:
-    - p1meter
+# p1meter moved to a container on the RB5009 on 2026-12-01 (router/p1meter,
+# router/rb5009-p1meter.rsc). The jail is stopped with `boot off`, kept for rollback;
+# re-add this play to bring it back (and clear p1meter_serial_url if the cable moves back).
+# - name: Deploy p1meter jail (smart meter P1 port -> mqtt; see jails/p1meter/README.md)
+#   hosts: p1meter_hosts
+#   become: true
+#   tags: [p1meter]
+#   roles:
+#     - p1meter
 
 - name: Deploy metrics jail (Telegraf -> VictoriaMetrics -> Grafana; see jails/metrics/README.md)
   hosts: metrics_hosts

@@ -1,0 +1,13 @@
+# P1 meter -> MQTT, as a container for the RB5009 (linux/arm64). Same script as the
+# p1meter jail (jails/p1meter/files/p1meter.py). Built by build.sh, which stages the
+# script and the pure-Python deps (pyserial, paho-mqtt) into ./ctx, so no RUN step is
+# needed and the arm64 image builds on an x86 workstation without emulation.
+# The config (with the MQTT password) is NOT in the image: it is mounted at /config.
+# Keep the tag in step with router_container_images.p1meter in group_vars (the daily
+# check-router-images.sh watches the base image for new releases).
+FROM --platform=linux/arm64 docker.io/library/python:3.14.10-alpine
+COPY ctx/deps /deps
+COPY ctx/p1meter.py /app/p1meter.py
+ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 P1METER_CONFIG=/config/p1meter.json
+USER 65534:65534
+ENTRYPOINT ["python3", "/app/p1meter.py"]
