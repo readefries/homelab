@@ -22,6 +22,37 @@
   password = "{{ metrics_mqtt_password }}"
 {% endif %}
 
+# Enphase Envoy (router container router/envoy, polls the gateway about every minute):
+# envoy/state -> envoy_<field> (watts_now, wh_today, wh_7days, wh_lifetime, inverters_total,
+# inverters_reporting, last_report, token_days_left) and envoy/inverter/<serial> ->
+# envoy_inverter_<field>{serial="<serial>"} (watts, max_watts, last_report). Retained.
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://{{ mqtt_jail_ip }}:1883"]
+  topics = ["envoy/state"]
+  client_id = "telegraf-metrics-envoy"
+  topic_tag = ""
+  name_override = "envoy"
+  data_format = "json"
+{% if metrics_mqtt_password is defined %}
+  username = "{{ metrics_mqtt_username }}"
+  password = "{{ metrics_mqtt_password }}"
+{% endif %}
+
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://{{ mqtt_jail_ip }}:1883"]
+  topics = ["envoy/inverter/+"]
+  client_id = "telegraf-metrics-envoy-inverters"
+  topic_tag = ""
+  name_override = "envoy_inverter"
+  data_format = "json"
+{% if metrics_mqtt_password is defined %}
+  username = "{{ metrics_mqtt_username }}"
+  password = "{{ metrics_mqtt_password }}"
+{% endif %}
+  [[inputs.mqtt_consumer.topic_parsing]]
+    topic = "envoy/inverter/+"
+    tags = "_/_/serial"
+
 # zigbee2mqtt device states -> zigbee_<field>{device="<friendly_name>"}. Only the fields
 # worth keeping: temperatures, the hallway switch's power/energy, on/off states (mapped to
 # 1/0 below), and battery (for the low-battery alert). No retained messages here — z2m

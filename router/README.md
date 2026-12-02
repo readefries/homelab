@@ -305,6 +305,23 @@ A hallway light switched on by hand is left alone by the motion timer and switch
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
 [`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261202`.
 
+### Solar (Envoy) (2026-12-02)
+
+The Enphase Envoy (IQ Gateway, `172.16.0.83`, static lease, firmware D8, not metered: 10 microinverters,
+no CTs) is read by an eighth container, `codeberg.org/readefries/envoy` ([`envoy/`](envoy/), applied with
+[`rb5009-envoy.rsc`](rb5009-envoy.rsc)), at `172.16.3.47`. Standard library plus paho; it polls
+`/api/v1/production` and `/api/v1/production/inverters` every minute with an Entrez **owner token**
+(`usb1/envoy/token`, a year; `ENVOY_TOKEN` in `.env.secrets`) and publishes retained JSON to Mosquitto:
+`envoy/state` (watts_now, wh_today, wh_7days, wh_lifetime, inverters_total/reporting, last_report,
+token_days_left) and `envoy/inverter/<serial>`. Telegraf in the metrics jail has two `mqtt_consumer`s for
+them (`envoy_*`, `envoy_inverter_*{serial}`); the dashboard is `jails/metrics/files/dashboards/solar.json`
+("Solar": production, grid and an *estimated* house consumption = production + P1 net import, per-panel
+output, energy per day). The inverters report about every 5 minutes, so the series are stepped; at night
+everything reads 0. ntfy alerts: token within 30 days of expiry (daily), token rejected (401), gateway
+unreachable for 10 polls. A new token: entrez.enphaseenergy.com, replace `usb1/envoy/token` (no restart
+needed, it is read every poll). The Envoy is on the main LAN, so the edge can't reach it: that is why the
+collector runs on the router.
+
 ### Backups of the container state
 
 The router backs itself up to Filen with a sixth container, `codeberg.org/readefries/router-backup`

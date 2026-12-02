@@ -1,0 +1,12 @@
+# Enphase Envoy -> MQTT, as a container for the RB5009 (linux/arm64). build.sh stages the script
+# and its one pure-Python dependency (paho-mqtt) into ./ctx, so no RUN step is needed and the
+# arm64 image builds on x86 without emulation. The config, the Envoy token and the ntfy topic are
+# NOT in the image: they are mounted at /config (usb1/envoy).
+# Same base image (and tag) as router/p1meter and router/automations: keep them in step; the daily
+# check-router-images.sh watches it through router_container_images.p1meter.
+FROM --platform=linux/arm64 docker.io/library/python:3.14.10-alpine
+COPY ctx/deps /deps
+COPY ctx/envoy.py /app/envoy.py
+ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 ENVOY_CONFIG=/config/envoy.json
+USER 65534:65534
+ENTRYPOINT ["python3", "/app/envoy.py"]

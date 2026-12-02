@@ -1,0 +1,6 @@
+{
+  "mqtt_host": "172.16.3.15",
+  "base_topic": "envoy",
+  "envoy_url": "https://172.16.0.83",
+  "poll_seconds": 60
+}
