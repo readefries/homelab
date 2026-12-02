@@ -1,69 +1,103 @@
 ---
-- name: Create Syncthing jail
+- name: Create Syncthing jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create syncthing {{ freebsd_release }} {{ syncthing_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/syncthing
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS (syncthing lives there since 2026-12-02): template copied here, jail on
+# bastille0 like the edge's other jails.
+- name: Copy the syncthing Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../syncthing/{{ item }}/"
+    dest: "{{ bastille_template_source }}/syncthing/{{ 'files/' if item == 'files' else '' }}"
+    mode: preserve
+  loop: [bastille, files]
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create Syncthing jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create syncthing {{ freebsd_release }} {{ syncthing_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/syncthing
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Pin the syncthing jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: syncthing
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply Syncthing Bastille template
   ansible.builtin.command: >
     bastille template syncthing {{ bastille_template_source }}/syncthing
   changed_when: true
 
-# --- one-time config.xml generation (GUI creds + address) --------------------------
-# Syncthing only creates config.xml (cert, GUI API key, device ID) on first run, and
-# the default GUI bind address is 127.0.0.1:8384 — unreachable from `ingress`. Seed it
-# non-interactively via `syncthing generate` (rather than start-then-restart, which
-# would briefly expose an unauthenticated default-bound GUI) and patch the GUI address
-# to this jail's own IP, only if config.xml doesn't already exist (idempotent, same
-# guard style as the backup role's rclone.conf check).
-- name: Check for existing Syncthing config
-  ansible.builtin.stat:
-    path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing/config.xml"
-  register: _syncthing_conf
+# Set syncthing_autostart=false (-e) for a first deploy onto a new host: the jail is
+# built but the config/service steps are skipped, so no new device ID is generated and
+# no second filen-sync starts against the same Filen account before the data and config
+# are copied over (README.md, "Moving it").
+- name: Configure and start Syncthing and filen-sync
+  when: syncthing_autostart | default(true) | bool
+  block:
+  # --- one-time config.xml generation (GUI creds + address) --------------------------
+  # Syncthing only creates config.xml (cert, GUI API key, device ID) on first run, and
+  # the default GUI bind address is 127.0.0.1:8384 — unreachable from `ingress`. Seed it
+  # non-interactively via `syncthing generate` (rather than start-then-restart, which
+  # would briefly expose an unauthenticated default-bound GUI) and patch the GUI address
+  # to this jail's own IP, only if config.xml doesn't already exist (idempotent, same
+  # guard style as the backup role's rclone.conf check).
+  - name: Check for existing Syncthing config
+    ansible.builtin.stat:
+      path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing/config.xml"
+    register: _syncthing_conf
 
-- name: Generate Syncthing config + GUI credentials
-  ansible.builtin.command: >
-    jexec syncthing syncthing generate
-    --home=/usr/local/etc/syncthing
-    --gui-user={{ syncthing_gui_user }}
-    --gui-password={{ syncthing_gui_password }}
-  no_log: true
-  when: not _syncthing_conf.stat.exists
+  - name: Generate Syncthing config + GUI credentials
+    ansible.builtin.command: >
+      jexec syncthing syncthing generate
+      --home=/usr/local/etc/syncthing
+      --gui-user={{ syncthing_gui_user }}
+      --gui-password={{ syncthing_gui_password }}
+    no_log: true
+    when: not _syncthing_conf.stat.exists
 
-- name: Bind Syncthing GUI to this jail's own IP (not 127.0.0.1)
-  ansible.builtin.replace:
-    path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing/config.xml"
-    regexp: "<address>127\\.0\\.0\\.1:8384</address>"
-    replace: "<address>{{ syncthing_jail_ip }}:8384</address>"
-  when: not _syncthing_conf.stat.exists
+  # Not guarded by the stat check: a config copied from another host (the 2026-12-02
+  # move to the edge) has the old jail IP in it, and this keeps the bind address right.
+  - name: Bind Syncthing GUI to this jail's own IP (not 127.0.0.1)
+    ansible.builtin.replace:
+      path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing/config.xml"
+      regexp: "<address>[0-9.]+:8384</address>"
+      replace: "<address>{{ syncthing_jail_ip }}:8384</address>"
 
-- name: Ensure Syncthing config is owned by the syncthing user
-  ansible.builtin.file:
-    path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing"
-    owner: syncthing
-    group: syncthing
-    recurse: true
+  - name: Ensure Syncthing config is owned by the syncthing user
+    ansible.builtin.file:
+      path: "{{ syncthing_jail_root }}/usr/local/etc/syncthing"
+      owner: "983" # the jail's syncthing user; the host (edge) has no such name
+      group: "983"
+      recurse: true
 
-- name: Start Syncthing jail service
-  ansible.builtin.command: bastille service syncthing syncthing restart
-  changed_when: true
+  - name: Start Syncthing jail service
+    ansible.builtin.command: bastille service syncthing syncthing restart
+    changed_when: true
 
-# --- Filen mirror (bidirectional, live) via @filen/cli ------------------------------
-# Filen is the permanent archive for all these files; this jail's Syncthing folder is
-# just how phone/laptop reach it live. `filen sync --continuous` (rendered as a
-# persistent rc.d service, not a periodic cron job — see the syncthing/files/filen-sync
-# rc.d script + README.md) keeps this jail's synced folders (Documents, Music) mirrored bidirectionally
-# with Filen. Credentials come from the vault, same as the backup role's rclone.conf.
-- name: Render Filen credentials env file for filen-sync
-  ansible.builtin.template:
-    src: filen-sync.env.j2
-    dest: "{{ syncthing_jail_root }}/usr/local/etc/filen-sync.env"
-    owner: syncthing
-    group: syncthing
-    mode: "0600"
-  no_log: true
+  # --- Filen mirror (bidirectional, live) via @filen/cli ------------------------------
+  # Filen is the permanent archive for all these files; this jail's Syncthing folder is
+  # just how phone/laptop reach it live. `filen sync --continuous` (rendered as a
+  # persistent rc.d service, not a periodic cron job — see the syncthing/files/filen-sync
+  # rc.d script + README.md) keeps this jail's synced folders (Documents, Music) mirrored bidirectionally
+  # with Filen. Credentials come from the vault, same as the backup role's rclone.conf.
+  - name: Render Filen credentials env file for filen-sync
+    ansible.builtin.template:
+      src: filen-sync.env.j2
+      dest: "{{ syncthing_jail_root }}/usr/local/etc/filen-sync.env"
+      owner: "983" # the jail's syncthing user; the host (edge) has no such name
+      group: "983"
+      mode: "0600"
+    no_log: true
 
-- name: Start filen-sync jail service
-  ansible.builtin.command: bastille service syncthing filen-sync restart
-  changed_when: true
+  - name: Start filen-sync jail service
+    ansible.builtin.command: bastille service syncthing filen-sync restart
+    changed_when: true

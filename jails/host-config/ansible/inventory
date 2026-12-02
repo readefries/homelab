@@ -31,8 +31,9 @@ edge
 
 # Syncthing is stateful and pinned to a single host, same rationale as vaultwarden
 # above (it holds the real synced data — no active/passive failover story here).
+# Moving to the edge VPS (2026-12-02); mnemonic's jail is stopped with boot off at cutover.
 [syncthing_hosts]
-mnemonic
+edge
 
 # Dedicated backup jail — runs where the jails it backs up run (mounts their data
 # read-only). Single-host permanently now that asgard is retired.

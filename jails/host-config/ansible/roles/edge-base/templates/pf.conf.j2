@@ -12,6 +12,9 @@ mailj = "{{ mail_jail_ip }}"
 mailj6 = "{{ mail_jail_ip6 }}"
 mail_ports = "{ {{ mail_tcp_ports | join(', ') }} }"
 {% endif %}
+{% if inventory_hostname in groups.get('syncthing_hosts', []) %}
+syncthingj = "{{ syncthing_jail_ip }}"
+{% endif %}
 {% if ingress_jail_ip is defined %}
 ingress = "{{ ingress_jail_ip }}"
 ingress6 = "{{ ingress_jail_ip6 }}"
@@ -40,6 +43,11 @@ rdr on $ext_if inet6 proto tcp to $ext_ip6 port $mail_ports -> $mailj6
 {% endif %}
 {% endif %}
 
+{% if inventory_hostname in groups.get('syncthing_hosts', []) %}
+# Syncthing sync port (roles/syncthing): direct P2P from phone/laptop, IPv4 only.
+rdr on $ext_if inet proto { tcp, udp } to ($ext_if) port 22000 -> $syncthingj
+{% endif %}
+
 block in log all
 pass out all keep state
 antispoof quick for $ext_if
@@ -64,6 +72,10 @@ pass in on $ext_if inet6 proto udp to $ingress6 port 443 keep state
 pass in on $ext_if inet proto tcp to $mailj port $mail_ports keep state
 pass in on $ext_if inet6 proto tcp to $mailj6 port $mail_ports keep state
 {% endif %}
+{% endif %}
+
+{% if inventory_hostname in groups.get('syncthing_hosts', []) %}
+pass in on $ext_if inet proto { tcp, udp } to $syncthingj port 22000 keep state
 {% endif %}
 
 # Jails talk to each other and to the host over bastille0.

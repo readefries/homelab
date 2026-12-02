@@ -67,6 +67,7 @@ ingress_sites:
   - unifi # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - vaultwarden # moved 2026-11-28; AdGuard points home at this jail too (/admin is LAN-only)
   - grafana # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
+  - syncthing # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
   - mail # only so Caddy obtains the certificate the mail jail uses (roles/mail)
 
 # ------------------------------------------------------------------------- backup

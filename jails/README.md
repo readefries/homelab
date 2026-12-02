@@ -44,7 +44,7 @@ below now lives in mnemonic's `.3` range:
 | `ingress` | `172.16.3.11` | `host_vars/mnemonic.yaml` |
 | `vaultwarden` | `172.16.3.9` | `group_vars/all/vars.yaml` |
 | `backup` | `172.16.3.10` | `group_vars/all/vars.yaml` |
-| `syncthing` | `172.16.3.13` | `group_vars/all/vars.yaml` |
+| `syncthing` | `10.20.0.15` (edge since 2026-12-02; was `172.16.3.13`) | `group_vars/all/vars.yaml` |
 | `caldav` | `172.16.3.14` | `group_vars/all/vars.yaml` |
 | `mqtt` | `172.16.3.15` | `group_vars/all/vars.yaml` |
 | `zigbee2mqtt` | `172.16.3.16` | `group_vars/all/vars.yaml` |

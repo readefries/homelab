@@ -96,7 +96,7 @@ pkg_branch_exclude_jails: []
 # sit in mnemonic's .3 range because that's where they actually run.
 vaultwarden_jail_ip: "10.20.0.9" # on the edge VPS since 2026-11-28 (was 172.16.3.9 on mnemonic)
 backup_jail_ip: "172.16.3.10"
-syncthing_jail_ip: "172.16.3.13"
+syncthing_jail_ip: "10.20.0.15" # on the edge VPS since 2026-12-02 (was 172.16.3.13 on mnemonic)
 caldav_jail_ip: "10.20.0.14" # on the edge VPS since 2026-11-28 (was 172.16.3.14 on mnemonic)
 mqtt_jail_ip: "172.16.3.15"
 zigbee2mqtt_jail_ip: "172.16.3.16"

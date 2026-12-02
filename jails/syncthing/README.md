@@ -1,6 +1,15 @@
 # Syncthing (FreeBSD jail)
 
-Bastille jail at `172.16.3.13`. Syncthing listens on plain HTTP inside the jail — TLS
+> **Moved to the edge VPS (2026-12-02)**, jail `10.20.0.15`. The old jail on mnemonic is
+> stopped (`boot off`, services disabled) as the rollback copy. Never run both: two
+> `filen-sync` instances on the same Filen folders is the incident in "Filen mirror".
+> Sync port 22000 (tcp/udp) is published by pf on the edge's public address (IPv4 only);
+> the GUI is LAN-only through the edge ingress. `syncthing.xs4some.nl` needs a public
+> CNAME to `edge.xs4some.nl` so Caddy can get its certificate, plus the AdGuard rewrite to
+> `10.20.0.11`. Data (15 GB) and `.filen-cli-state` were copied with tar through the
+> workstation (device ID unchanged, so pairings survived). See "Moving it" below.
+
+Bastille jail (was at `172.16.3.13` on mnemonic). Syncthing listens on plain HTTP inside the jail — TLS
 terminates once, centrally, at the [`ingress`](../ingress) front-door jail, which
 reverse-proxies to this jail's GUI. Stateful and pinned to a single host (holds the
 real synced data), same rationale as [`vaultwarden`](../vaultwarden) — deployed on
@@ -125,3 +134,20 @@ manual debugging (bypassing `excludeDotFiles` via the CLI's literal-pair syntax)
 cleaned up — the real service, driven by `syncPairs.json`'s `excludeDotFiles: true`,
 does not re-upload it. Next: configure Syncthing device pairing (phone, laptop) via
 the GUI, and try to get the `isValidPath` FreeBSD fix merged upstream.
+
+## Moving it (host to host)
+
+How the 2026-12-02 move mnemonic -> edge went, for the next one:
+
+1. Deploy the role with `-e syncthing_autostart=false`: jail and template only, no new
+   device ID, no `filen-sync`.
+2. Pre-copy the data while the old jail runs (tar through the workstation: neither host
+   has rsync and the router blocks edge -> mnemonic ssh). Use
+   `env LC_ALL=C tar --format pax --options hdrcharset=BINARY` on both ends, otherwise
+   tar refuses accented names ("Can't translate pathname to UTF-8"); the bytes arrive
+   fine. Verify with a `find -exec stat -f "%z %N"` listing of both sides.
+3. Stop `filen-sync` and `syncthing` on the old jail, copy `/usr/local/etc/syncthing` and
+   the whole `.filen-cli-state` (and anything modified since), compare the lists again.
+4. Re-run the role without the flag (re-enables the rc flags, patches the GUI bind
+   address in the copied config.xml), then ingress, pf, DNS.
+5. Old jail: `boot off` and `sysrc syncthing_enable=NO filen_sync_enable=NO`.
