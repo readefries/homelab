@@ -237,3 +237,7 @@ immich_jail_ip: "10.20.0.12"
 immich_alias_if: bastille0
 immich_alias_index: 0
 redis_jail_ip: "10.20.0.16"
+
+# The `dns` ingress route's backend: AdGuard Home as a container on the RB5009 (web UI +
+# DoH on :3000), reached over wg-edge (the router allows edge -> 172.16.3.0/24).
+dns_jail_ip: "172.16.3.7"

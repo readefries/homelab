@@ -172,7 +172,8 @@ syncthing.xs4some.nl {
 # rather than migrate it. Drop the second hostname once every client is re-pointed —
 # that is the whole change, this block otherwise stays as is.
 {% if 'immich' in ingress_sites %}
-byld.readefries.nl, photos.xs4some.nl {
+# photos.xs4some.nl was dropped 2026-12-02 (clients re-pointed to byld; its DNS pointed at home).
+byld.readefries.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {
 		reverse_proxy {{ immich_jail_ip }}:2283

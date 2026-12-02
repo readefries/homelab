@@ -14,7 +14,6 @@ mnemonic carp_advskew=0
 # edge: the VPS's own ingress (Caddy jail on bastille0, pf rdr 80/443). Each host serves
 # only its own `ingress_sites`; see roles/ingress/templates/Caddyfile.j2.
 [ingress_hosts]
-mnemonic
 edge
 
 # Empty since 2026-11-12: AdGuard runs as a container on the RB5009 (router/README.md,
@@ -47,7 +46,6 @@ edge
 edge
 
 [backup_hosts]
-mnemonic
 edge
 
 # Empty since 2026-11-12: Mosquitto runs as a container on the RB5009 (router/README.md,
@@ -60,17 +58,14 @@ edge
 # physically plugged into (see the zigbee2mqtt role/README) — no
 # active/passive story, same rationale as vaultwarden/syncthing/caldav.
 [zigbee2mqtt_hosts]
-mnemonic
 
 # MQTT home automations — stateless, reaches devices only via mqtt/zigbee2mqtt.
 # See jails/automations/README.md.
 [automations_hosts]
-mnemonic
 
 # Smart meter P1 reader — pinned to the host the USB P1 cable is plugged into, same
 # rationale as zigbee2mqtt_hosts. Stateless. See jails/p1meter/README.md.
 [p1meter_hosts]
-mnemonic
 
 # Telegraf -> VictoriaMetrics -> Grafana (grafana.xs4some.nl, LAN-only). Stateful, single
 # host, backed up by the backup jail. See jails/metrics/README.md.
@@ -110,7 +105,6 @@ edge
 # Single host now that asgard is retired — no more standby/promote story, same as
 # immich_hosts above. See jails/pocket-id/README.md.
 [pocket_id_hosts]
-mnemonic
 edge
 
 # The ML container does not float — it's stateless, so pinning is arbitrary either way.
