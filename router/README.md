@@ -301,6 +301,10 @@ so not in the backup jobs. It shares the base image and tag with p1meter, so the
 check watches it through `router_container_images.p1meter`: bump both Containerfiles
 together. The `automations` jail is stopped (`boot off`).
 
+A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
+after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
+[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261202`.
+
 ### Backups of the container state
 
 The router backs itself up to Filen with a sixth container, `codeberg.org/readefries/router-backup`

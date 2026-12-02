@@ -8,5 +8,6 @@
   "switch": "hallway",
   "inside_channel": "left",
   "outside_channel": "right",
-  "hallway_on_seconds": 15
+  "hallway_on_seconds": 15,
+  "hallway_max_on_seconds": 1800
 }

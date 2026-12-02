@@ -114,6 +114,8 @@ automations_latitude: 52.13
 automations_longitude: 5.29
 automations_timezone: "Europe/Amsterdam"
 automations_hallway_on_seconds: 15
+# A hallway light that was switched on by hand is switched off this long after (forgotten).
+automations_hallway_max_on_seconds: 1800
 
 # ---------------------------------------------------------------------------- immich
 #

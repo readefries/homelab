@@ -17,13 +17,22 @@ stateless, on **mnemonic**.
 
 | Rule | Trigger | Action |
 |---|---|---|
-| Hallway | `hallway_sensor` (Hue SML001) changes to occupied | `hallway` (Aqara WS-EUK04) **left** on, off 15 s later; new motion restarts the timer |
+| Hallway | `hallway_sensor` (Hue SML001) changes to occupied | `hallway` (Aqara WS-EUK04) **left** on, off 15 s later; new motion restarts the timer. **Not** if the light was switched on by hand: then motion leaves it alone and it goes off 30 min after it came on (forgotten); switching it off by hand cancels that |
 | Outside | Sunset / sunrise | `hallway` **right** on / off |
 
 - **Hallway triggers on the change to occupied, not on every message.** z2m
   republishes the sensor's full state on every temperature or illuminance report, and
   reacting to each of those would keep the light on. This matches the HA state trigger
   it replaces, including that someone standing still gets 15 s of light.
+- **Manual vs automatic (2026-12-02).** The script watches the switch's own reports
+  (`zigbee2mqtt/hallway`, `state_left`) and treats an ON it did not command (it remembers each
+  command for 10 s to recognise its own echo) as someone pressing the switch or using an app.
+  Such a light is not turned off by the 15 s motion timer, which used to switch off a light you
+  had just turned on as soon as the sensor saw you; instead `hallway_max_on_seconds` (1800)
+  switches it off after it came on, since someone may have forgotten it. The 30 minutes count
+  from the switch-on and are not reset by motion or by repeated state reports. A manual OFF
+  clears it all. A light found ON when the service starts (z2m is asked for the state at
+  connect) counts as manual. Only the inside (left) channel is involved.
 - **Outside acts only on the day/night transition,** plus once at startup to apply the
   current state. If you flip the outside light by hand, that holds until the next
   sunrise or sunset rather than being reverted.

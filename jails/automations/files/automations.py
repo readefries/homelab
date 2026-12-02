@@ -9,6 +9,12 @@ Rules:
             trigger it replaces: z2m republishes the sensor's full state (with
             "occupancy") on every illuminance/temperature report, and reacting to
             each of those would keep the light on indefinitely.
+            A light that someone switched on by hand (wall switch or app: an ON we
+            did not command) is left alone by the motion timer, so it stays on while
+            they are in the hallway; instead it is switched off hallway_max_on_seconds
+            (30 min) after it came on, in case it was forgotten. Switching it off by
+            hand cancels all of that. The automation learns the light's state from the
+            switch's own reports (zigbee2mqtt/<switch>), asking for it at connect.
   outside   hallway's right channel (outside light) on at sunset, off at sunrise.
             Acts only on the day/night transition (and once at startup), so a
             manual override from the wall switch holds until the next transition
@@ -35,6 +41,9 @@ from astral import LocationInfo
 from astral.sun import sun
 
 CONFIG_PATH = os.environ.get("AUTOMATIONS_CONFIG", "/usr/local/etc/automations.json")
+# How long after a command we still recognise the switch's state report as its echo.
+ECHO_WINDOW = 10.0
+DEFAULT_HALLWAY_MAX_ON_SECONDS = 1800.0
 log = logging.getLogger("automations")
 
 
@@ -47,8 +56,15 @@ class Automations:
         )
         self.switch_set = f"{cfg['base_topic']}/{cfg['switch']}/set"
         self.sensor_topic = f"{cfg['base_topic']}/{cfg['sensor']}"
+        self.switch_topic = f"{cfg['base_topic']}/{cfg['switch']}"
+        self.switch_get = f"{self.switch_topic}/get"
+        self.inside_key = f"state_{cfg['inside_channel']}"
         self.occupied = None
-        self.off_timer = None
+        self.off_timer = None  # the short "motion light" timer
+        self.max_timer = None  # the "someone forgot it" timer for a manually switched-on light
+        self.light = None  # the inside light's last reported state: "ON"/"OFF"/None
+        self.manual = False  # ON, and not because of us
+        self.expected = {}  # state we just commanded -> monotonic deadline for its echo
         self.lock = threading.Lock()
 
         self.client = mqtt.Client(
@@ -63,11 +79,20 @@ class Automations:
         log.info("connected to %s (%s)", self.cfg["mqtt_host"], reason_code)
         # Subscribed here, not once at startup, so a broker restart re-subscribes.
         client.subscribe(self.sensor_topic)
+        client.subscribe(self.switch_topic)
+        # z2m only publishes a state when it changes; ask for the current one so a restart
+        # of this service doesn't leave the light's state unknown.
+        client.publish(self.switch_get, json.dumps({self.inside_key: ""}))
 
     def on_message(self, client, userdata, msg):
         try:
             payload = json.loads(msg.payload)
         except ValueError:
+            return
+        if not isinstance(payload, dict):
+            return
+        if msg.topic == self.switch_topic:
+            self.on_switch_state(payload.get(self.inside_key))
             return
         occupied = payload.get("occupancy")
         if occupied is None:
@@ -81,22 +106,74 @@ class Automations:
         log.info("%s -> %s", channel, state)
         self.client.publish(self.switch_set, json.dumps({f"state_{channel}": state}))
 
+    def command_inside(self, state):
+        """Switch the inside light and remember that the state report that follows is ours."""
+        self.expected = {state: time.monotonic() + ECHO_WINDOW}
+        self.set_channel(self.cfg["inside_channel"], state)
+
     # --------------------------------------------------------------- hallway
+    def cancel_timers(self):
+        for name in ("off_timer", "max_timer"):
+            timer = getattr(self, name)
+            if timer:
+                timer.cancel()
+                setattr(self, name, None)
+
+    def start_timer(self, name, seconds, fn):
+        timer = threading.Timer(seconds, fn)
+        timer.daemon = True
+        setattr(self, name, timer)
+        timer.start()
+
+    def on_switch_state(self, state):
+        """The switch reported the inside light's state (z2m republishes it on every
+        report, so only a *change* means anything)."""
+        if state not in ("ON", "OFF"):
+            return
+        with self.lock:
+            previous, self.light = self.light, state
+            if state == previous:
+                return
+            deadline = self.expected.pop(state, None)
+            self.expected.clear()
+            if deadline is not None and time.monotonic() <= deadline:
+                return  # the echo of our own command
+            if state == "ON":
+                # Someone switched it on (or it was already on when we started): don't let
+                # the motion timer turn it off, but don't leave it on forever either.
+                log.info("inside light switched on by hand")
+                self.manual = True
+                self.cancel_timers()
+                self.start_timer("max_timer", self.cfg["hallway_max_on_seconds"], self.hallway_max_off)
+            else:
+                if previous is not None:
+                    log.info("inside light switched off by hand")
+                self.manual = False
+                self.cancel_timers()
+
     def hallway_motion(self):
         with self.lock:
-            self.set_channel(self.cfg["inside_channel"], "ON")
+            if self.manual and self.light == "ON":
+                log.info("motion, but the inside light was switched on by hand: leaving it")
+                return
+            self.command_inside("ON")
             if self.off_timer:
                 self.off_timer.cancel()
-            self.off_timer = threading.Timer(
-                self.cfg["hallway_on_seconds"], self.hallway_off
-            )
-            self.off_timer.daemon = True
-            self.off_timer.start()
+            self.start_timer("off_timer", self.cfg["hallway_on_seconds"], self.hallway_off)
 
     def hallway_off(self):
         with self.lock:
             self.off_timer = None
-            self.set_channel(self.cfg["inside_channel"], "OFF")
+            self.command_inside("OFF")
+
+    def hallway_max_off(self):
+        with self.lock:
+            self.max_timer = None
+            if self.light == "ON":
+                log.info("inside light still on after %.0f s: switching it off",
+                         self.cfg["hallway_max_on_seconds"])
+                self.manual = False
+                self.command_inside("OFF")
 
     # --------------------------------------------------------------- outside
     def is_dark(self, now):
@@ -142,6 +219,9 @@ def main():
     cfg["latitude"] = float(cfg["latitude"])
     cfg["longitude"] = float(cfg["longitude"])
     cfg["hallway_on_seconds"] = float(cfg["hallway_on_seconds"])
+    cfg["hallway_max_on_seconds"] = float(
+        cfg.get("hallway_max_on_seconds", DEFAULT_HALLWAY_MAX_ON_SECONDS)
+    )
     Automations(cfg).run()
 
 

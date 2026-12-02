@@ -34,6 +34,7 @@
       inside_channel: left
       outside_channel: right
       hallway_on_seconds: "{{ automations_hallway_on_seconds }}"
+      hallway_max_on_seconds: "{{ automations_hallway_max_on_seconds }}"
 
 # Always restart: the template above re-CPs the script on every run, and a restart is
 # cheap (stateless; the outside light is re-applied to its current day/night state).
