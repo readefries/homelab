@@ -2,8 +2,7 @@
 # Site blocks (keys in templates/Caddyfile.j2) this host's ingress serves. The default
 # is every site that lives at home, so mnemonic needs no override; the edge VPS sets
 # its own list in host_vars/edge.yaml. Move a key between the two when a service moves.
-ingress_sites:
-  - staartklok
-  - dns
-  - zigbee
-# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi, vaultwarden, grafana (2026-11-28), syncthing, immich (2026-12-02)
+ingress_sites: []
+# Everything has moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi, vaultwarden,
+# grafana (2026-11-28), syncthing, immich, zigbee, dns, staartklok (2026-12-02). Nothing is left
+# at home, so the ingress jail on mnemonic is stopped.

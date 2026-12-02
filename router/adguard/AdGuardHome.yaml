@@ -232,13 +232,13 @@ filtering:
       answer: 10.20.0.11 # edge VPS ingress, over wg-edge (since 2026-12-02)
       enabled: true
     - domain: zigbee.xs4some.nl
-      answer: 172.16.3.5
+      answer: 10.20.0.11 # edge VPS ingress, over wg-edge (since 2026-12-02)
       enabled: true
     - domain: unifi.xs4some.nl
       answer: 10.20.0.11 # edge VPS ingress, over wg-edge (since 2026-11-28)
       enabled: true
     - domain: dns.xs4some.nl
-      answer: 172.16.3.5
+      answer: 10.20.0.11 # edge VPS ingress, over wg-edge (since 2026-12-02)
       enabled: true
     - domain: grafana.xs4some.nl
       answer: 10.20.0.11 # edge VPS ingress, over wg-edge (since 2026-11-28)

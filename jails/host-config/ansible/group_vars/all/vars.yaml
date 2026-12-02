@@ -198,12 +198,17 @@ immich_ml_cache_mount: "/zroot/immich-cache"
 # resets face-recognition data (names/birthdates) for every user in the group, so treat
 # it as an explicit admin decision, not something to do as part of this bump.
 # immich-postgres stays on the floating "18" tag deliberately: it's versioned by
+# Bumped 2026-12-02 (on the edge): 3.2.2 -> 3.4.2, snapshot zroot/immich@pre-3.4.2-20261202
+# as the rollback. No breaking changes in 3.3.x/3.4.x release notes (3.4.0 renames some API
+# PUTs to PATCH, which only matters to old clients); migrations ran on first start, and
+# the server logged a new built-in "Yucca" backup feature warning that restic is missing
+# (harmless: we back up with rclone). immich-ml follows the same tag but is not deployed.
 # Postgres release, not Immich's, and the current pin already matches the
 # pgvector 0.8.2 + VectorChord 0.5.3 combination the server version-checks at startup —
 # bumping it isn't part of this change.
-immich_server_image: "ghcr.io/daemonless/immich-server:3.2.2"
+immich_server_image: "ghcr.io/daemonless/immich-server:3.4.2"
 immich_postgres_image: "ghcr.io/daemonless/immich-postgres:18"
-immich_ml_image: "ghcr.io/daemonless/immich-ml:3.2.2"
+immich_ml_image: "ghcr.io/daemonless/immich-ml:3.4.2"
 
 immich_db_user: "postgres"
 immich_db_name: "immich"

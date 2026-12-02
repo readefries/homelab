@@ -69,6 +69,9 @@ ingress_sites:
   - grafana # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - syncthing # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
   - immich # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
+  - zigbee # moved 2026-12-02; LAN-only, proxies to Z2M on the router (172.16.3.16:8080) over the tunnel
+  - dns # moved 2026-12-02; public DoH (/dns-query) + LAN-only admin UI, proxies to AdGuard on the router
+  - staartklok # moved 2026-12-02; 301 to klokreparatiejoure.nl, DNS A/AAAA of the four names point at the edge
   - mail # only so Caddy obtains the certificate the mail jail uses (roles/mail)
 
 # ------------------------------------------------------------------------- backup

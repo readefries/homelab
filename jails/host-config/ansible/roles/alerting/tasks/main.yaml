@@ -19,6 +19,13 @@
   community.general.pkgng:
     name: curl
 
+# check-router-images.sh parses Docker Hub / Codeberg tag lists with jq. Only the edge runs
+# it now (mnemonic had jq already); without jq it prints "jq: not found" and finds nothing.
+- name: Install jq for check-router-images.sh
+  community.general.pkgng:
+    name: jq
+  when: inventory_hostname in groups['edge_nodes']
+
 - name: Deploy shared alerting scripts
   ansible.builtin.copy:
     src: "{{ item }}"
@@ -138,7 +145,7 @@
     owner: root
     group: wheel
     mode: "0755"
-  when: inventory_hostname in groups['freebsd_hosts'] # once, not on the edge too
+  when: inventory_hostname in groups['edge_nodes'] # once; on the edge since mnemonic is retired (2026-12-02)
 
 # For mosquitto_sub only; the package's broker (mosquitto_enable) is never enabled
 # on the host.
@@ -170,7 +177,7 @@
       {% if inventory_hostname in groups.get('immich_hosts', []) or inventory_hostname in groups.get('immich_ml_hosts', []) %}
       */30 * * * * root /usr/local/sbin/check-podman.sh >> /var/log/alerting.log 2>&1
       {% endif %}
-      {% if inventory_hostname in groups['freebsd_hosts'] %}
+      {% if inventory_hostname in groups['edge_nodes'] %}
       15 9 * * * root /usr/local/sbin/check-router-images.sh >> /var/log/alerting.log 2>&1
       {% endif %}
       {% if inventory_hostname in groups['backup_hosts'] %}
