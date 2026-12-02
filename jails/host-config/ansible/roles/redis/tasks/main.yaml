@@ -3,11 +3,12 @@
 # `web`), so its address lives in host_vars. See jails/redis/README.md for why this is a
 # Bastille jail rather than the fourth container in the Immich stack.
 
-- name: Create redis jail
+- name: Create redis jail (mnemonic, shared IP on the LAN interface)
   ansible.builtin.command: >
     bastille create redis {{ freebsd_release }} {{ redis_jail_ip }} {{ jail_interface }}
   args:
     creates: /usr/local/bastille/jails/redis
+  when: inventory_hostname in groups['freebsd_hosts']
 
 # `bastille create` above is a no-op once the jail exists (its `creates:` guard), so it
 # never renumbers a jail whose redis_jail_ip changed in host_vars. The jail-address role
@@ -19,6 +20,31 @@
     ja_jail: redis
     ja_ip4: "{{ redis_jail_ip }}"
     ja_ip6: "" # IPv4-only, like web — nothing needs to reach the job queue over v6
+  when: inventory_hostname in groups['freebsd_hosts']
+
+# Edge VPS (redis lives there since 2026-12-02): template copied here, jail on bastille0
+# like the edge's other jails.
+- name: Copy the redis Bastille template to the edge
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../redis/bastille/"
+    dest: "{{ bastille_template_source }}/redis/"
+    mode: preserve
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Create redis jail (edge, loopback)
+  ansible.builtin.command: >
+    bastille create redis {{ freebsd_release }} {{ redis_jail_ip }}
+  args:
+    creates: /usr/local/bastille/jails/redis
+  when: inventory_hostname in groups.get('edge_nodes', [])
+
+- name: Pin the redis jail to the latest pkg branch before its packages go in (edge)
+  ansible.builtin.include_role:
+    name: edge-bastille
+    tasks_from: pin-jail
+  vars:
+    pin_jail: redis
+  when: inventory_hostname in groups.get('edge_nodes', [])
 
 - name: Apply redis Bastille template
   ansible.builtin.command: >

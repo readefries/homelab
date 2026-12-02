@@ -69,11 +69,11 @@ run_or_start() {
 }
 
 start() {
-  # The floating alias is owned by rc.conf (ifconfig_{{ ext_if }}_alias{{ immich_alias_index }},
+  # The floating alias is owned by rc.conf (ifconfig_{{ immich_alias_if }}_alias{{ immich_alias_index }},
   # set by the immich role on the ACTIVE host only). If it is missing, ingress cannot
   # reach us — fail loudly rather than serving on an address nobody proxies to.
-  if ! ifconfig {{ ext_if }} | grep -q "inet ${JAIL_IP} "; then
-    log "ERROR: ${JAIL_IP} is not configured on {{ ext_if }}."
+  if ! ifconfig {{ immich_alias_if }} | grep -q "inet ${JAIL_IP} "; then
+    log "ERROR: ${JAIL_IP} is not configured on {{ immich_alias_if }}."
     log "This host is probably not immich_active_host. Refusing to start."
     exit 1
   fi
@@ -138,7 +138,7 @@ stop() {
 status() {
   /usr/local/bin/podman ps -a --filter name=immich- --format '{{ '{{' }}.Names{{ '}}' }}  {{ '{{' }}.Status{{ '}}' }}'
   printf 'alias %s: ' "$JAIL_IP"
-  ifconfig {{ ext_if }} | grep -q "inet ${JAIL_IP} " && echo present || echo MISSING
+  ifconfig {{ immich_alias_if }} | grep -q "inet ${JAIL_IP} " && echo present || echo MISSING
 }
 
 case "${1:-}" in

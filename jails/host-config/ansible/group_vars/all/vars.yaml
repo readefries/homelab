@@ -150,6 +150,9 @@ immich_ml_ip: "172.16.3.21"
 # reserve 0-3, one VIP pair for ingress+dns and one for itself) — a gap here would
 # silently stop netif from configuring anything past it at the next reboot.
 immich_alias_index: 2
+# Interface the floating alias lives on: the LAN NIC on mnemonic, the jail loopback
+# clone bastille0 on the edge (where it is just an address the ingress jail can reach).
+immich_alias_if: "{{ ext_if }}"
 immich_ml_alias_index: 4
 
 # ------------------------------------------------------------------------- pocket-id
@@ -512,25 +515,8 @@ backup_jobs: [] # everything left on mnemonic is in backup_sync_jobs (Immich); t
 # longer applies with one host, but the interlock itself stays: it's still real
 # protection against an unmounted/failed dataset presenting as empty and wiping the
 # remote copy via `rclone sync`.
-backup_sync_jobs:
-  - name: immich
-    src: "{{ immich_library_mount }}"
-    mount: "/mnt/immich"
-    dest: "filen:/backups/immich"
-    retention_days: 30
-    min_entries: 3
-    excludes:
-      - "thumbs/**"
-      - "encoded-video/**"
-      - "upload/**"
-    # 01:00, ahead of the 03:00 tar jobs: this one moves real volume and the first run is
-    # a full ~18 G upload, so it gets the quiet part of the night and a clear run at the
-    # 08:00 check-backups.sh window.
-    schedule: "0 1 * * *"
-    # Deliberately looser than the 6h default. These jobs are slow by nature and a first
-    # run can outlast the nightly check entirely; 30h still catches "stopped running"
-    # (the failure that actually matters) without paging over a long upload.
-    max_age_hours: 30
+# The immich library sync moved to the edge with Immich (2026-12-02): host_vars/edge.yaml.
+backup_sync_jobs: []
 
 # CARP — shared VIP, for ingress + the recursive `dns` jail. Used to float between
 # mnemonic and asgard; single-host since asgard's 2026-09 decommission, so mnemonic just

@@ -86,8 +86,9 @@ edge
 edge
 
 # Redis is Immich's job queue and nothing else uses it. See jails/redis/README.md.
+# On the edge VPS since 2026-12-02 (mnemonic's redis jail is stopped, rollback copy).
 [redis_hosts]
-mnemonic
+edge
 
 # ---------------------------------------------------------------------------- immich
 #
@@ -102,8 +103,9 @@ mnemonic
 # Single host now that asgard is retired — no more standby/promote story. The zrepl
 # replica that used to back this up onto asgard is gone with it; Filen backup remains
 # the data-safety net (deliberate tradeoff, see group_vars' zrepl section).
+# On the edge VPS since 2026-12-02 (stack stopped on mnemonic, rollback copy).
 [immich_hosts]
-mnemonic
+edge
 
 # Single host now that asgard is retired — no more standby/promote story, same as
 # immich_hosts above. See jails/pocket-id/README.md.
@@ -117,8 +119,10 @@ edge
 # URLs setting on asgard (see jails/immich/README.md), so this move carried no
 # regression — smart search/face detection went from "silently doing nothing" to
 # working, once the admin UI setting was finally set.
+# Empty since 2026-12-02: the edge (4 vCPU / 8 GB) can't take the ML container, so smart
+# search and face detection are off. The container is stopped on mnemonic. To bring ML
+# back, put a host with the RAM here and set Immich's Machine Learning URL in the admin UI.
 [immich_ml_hosts]
-mnemonic
 
 # ------------------------------------------------------------------------------ edge
 #

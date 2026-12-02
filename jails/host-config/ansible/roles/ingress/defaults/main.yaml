@@ -5,6 +5,5 @@
 ingress_sites:
   - staartklok
   - dns
-  - immich
   - zigbee
-# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi, vaultwarden, grafana (2026-11-28), syncthing (2026-12-02)
+# Moved to the edge VPS (host_vars/edge.yaml): auth, caldav, unifi, vaultwarden, grafana (2026-11-28), syncthing, immich (2026-12-02)

@@ -68,15 +68,35 @@ ingress_sites:
   - vaultwarden # moved 2026-11-28; AdGuard points home at this jail too (/admin is LAN-only)
   - grafana # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - syncthing # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
+  - immich # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
   - mail # only so Caddy obtains the certificate the mail jail uses (roles/mail)
 
 # ------------------------------------------------------------------------- backup
 # The edge's own backup jail (same role, rclone -> the same Filen account). This list
 # REPLACES group_vars' backup_jobs on the edge; a job moves here with its service.
 backup_jail_ip: "10.20.0.10"
-# Also replaces group_vars' backup_sync_jobs (the immich library sync): without this the
-# edge inherited it and mounted/cron'd an empty /zroot/immich/library (2026-11-28).
-backup_sync_jobs: []
+# The Immich library sync (moved here with Immich, 2026-12-02). Same Filen destination
+# and versions/ layout as when it ran on mnemonic; min_entries is the interlock against
+# an unmounted dataset wiping the remote copy.
+backup_sync_jobs:
+  - name: immich
+    src: "{{ immich_library_mount }}"
+    mount: "/mnt/immich"
+    dest: "filen:/backups/immich"
+    retention_days: 30
+    min_entries: 3
+    excludes:
+      - "thumbs/**"
+      - "encoded-video/**"
+      - "upload/**"
+    # 01:00, ahead of the 03:00 tar jobs: this one moves real volume and the first run is
+    # a full ~18 G upload, so it gets the quiet part of the night and a clear run at the
+    # 08:00 check-backups.sh window.
+    schedule: "0 1 * * *"
+    # Deliberately looser than the 6h default. These jobs are slow by nature and a first
+    # run can outlast the nightly check entirely; 30h still catches "stopped running"
+    # (the failure that actually matters) without paging over a long upload.
+    max_age_hours: 30
 backup_jobs:
   # Pocket-ID's data dir: pocket-id.db (jail-backup.sh's sqlite check globs for it) and
   # uploads/. Same Filen destination as when it ran on mnemonic.
@@ -203,3 +223,14 @@ mail_unknown_mailbox: readefries@xs4some.nl
 mail_unknown_expunge: 30d
 mail_junk_expunge: 7d
 mail_trash_expunge: 7d
+
+# --------------------------------------------------------------------------- immich
+# Immich (podman containers, no ML) and its redis jail on the edge since 2026-12-02.
+# immich_jail_ip is an address on bastille0 that the host owns: the containers run with
+# --network=host, the ingress jail reaches the server on it, and nothing is published on
+# the public interface (pf drops inbound 2283). Slot 0: no other rc.conf aliases there.
+immich_active_host: edge
+immich_jail_ip: "10.20.0.12"
+immich_alias_if: bastille0
+immich_alias_index: 0
+redis_jail_ip: "10.20.0.16"

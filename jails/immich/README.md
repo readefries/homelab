@@ -1,5 +1,19 @@
 # Immich
 
+> **Moved to the edge VPS (2026-12-02)**, without the machine-learning container (the
+> edge has 4 vCPU / 8 GB; smart search and face detection are off, and the admin UI's
+> Machine Learning setting must be switched off so the server stops trying the old
+> URL). The server and Postgres run as podman containers on the edge (`--network=host`),
+> reached by the ingress jail on `10.20.0.12`, an address the host owns on `bastille0`
+> (`immich_alias_if`/`immich_jail_ip` in `host_vars/edge.yaml`). Redis is a jail at
+> `10.20.0.16`. The data came over with `zfs send -R zroot/immich` (snapshots `@move1`,
+> `@move2`; mnemonic's copy is the rollback and is stopped, `immich_enable=NO`). The
+> library is backed up from the edge (`backup_sync_jobs` in `host_vars/edge.yaml`).
+> Rolling back: start redis on mnemonic, `sysrc immich_enable=YES`, point the
+> `byld.readefries.nl` CNAME and the AdGuard rewrite back. The sections below describe
+> mnemonic's layout (alias on the LAN NIC, ML container, standby host) and are
+> historical where they differ.
+
 **Status: DEPLOYED and serving (2026-08-08).** Immich **v3.1.0** is live on mnemonic at
 **`byld.readefries.nl`** ("byld" = Frisian for image), with `immich-ml` co-located on
 mnemonic (moved from asgard 2026-09, see below) and the job queue in the `redis`

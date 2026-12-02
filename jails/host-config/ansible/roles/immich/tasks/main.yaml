@@ -85,7 +85,7 @@
     path: /etc/rc.conf
     marker: "# {mark} ANSIBLE MANAGED IMMICH ALIAS"
     block: |
-      ifconfig_{{ ext_if }}_alias{{ immich_alias_index }}="inet {{ immich_jail_ip }}/32"
+      ifconfig_{{ immich_alias_if }}_alias{{ immich_alias_index }}="inet {{ immich_jail_ip }}/32"
   when: _immich_active
 
 - name: Remove the floating immich alias from rc.conf (standby host)
@@ -96,7 +96,7 @@
   when: not _immich_active
 
 - name: Read current addresses on the external interface
-  ansible.builtin.command: ifconfig {{ ext_if }}
+  ansible.builtin.command: ifconfig {{ immich_alias_if }}
   register: _immich_ifconfig
   changed_when: false
 
@@ -104,14 +104,14 @@
 # reason the carp role does: bouncing ext_if on this network has caused enough
 # unexplained drops already.
 - name: Bring the alias up now (active host)
-  ansible.builtin.command: ifconfig {{ ext_if }} alias {{ immich_jail_ip }}/32
+  ansible.builtin.command: ifconfig {{ immich_alias_if }} alias {{ immich_jail_ip }}/32
   when:
     - _immich_active
     - "'inet ' ~ immich_jail_ip ~ ' ' not in _immich_ifconfig.stdout"
   changed_when: true
 
 - name: Tear the alias down now (standby host) — enforces the one-host invariant
-  ansible.builtin.command: ifconfig {{ ext_if }} -alias {{ immich_jail_ip }}
+  ansible.builtin.command: ifconfig {{ immich_alias_if }} -alias {{ immich_jail_ip }}
   when:
     - not _immich_active
     - "'inet ' ~ immich_jail_ip ~ ' ' in _immich_ifconfig.stdout"
