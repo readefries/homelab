@@ -352,6 +352,19 @@ update: bump the Containerfile, `shell/build.sh push`, `/container set shell rem
 Found while building it: sshd refuses a home directory that is group/other-writable, which is how
 RouterOS creates mounted directories, so the entrypoint sets the mode.
 
+### Edge services on a LAN address (2026-12-02)
+
+The edge's jails are in `10.20.0.0/24`, and a phone on mobile data has a carrier address like
+`10.180.x.x/8` whose on-link route covers all of `10.0.0.0/8`: it sent traffic for `10.20.0.11`
+out over cellular, even on wifi (the Jolla's Immich app timed out until the modem was off;
+confirmed with the interface counters and by the route vanishing in airplane mode). So AdGuard
+answers **`172.16.3.50`** for the edge-hosted LAN names (byld, syncthing, zigbee, unifi, dns,
+grafana, vaultwarden), a /32 on the router's bridge that [`rb5009-edge-vip.rsc`](rb5009-edge-vip.rsc)
+dst-nats (tcp 80/443, udp 443) to the edge ingress `10.20.0.11` over wg-edge. No masquerade:
+Caddy still sees the client's own address, so the `@lan` guards work. A new edge-hosted name
+needs its AdGuard rewrite pointed at `172.16.3.50`, not `10.20.0.11`. Direct use of
+`10.20.0.x` from the router, the shell container and WireGuard clients still works.
+
 ### DoT: dropped (2026-11-12)
 
 The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`
