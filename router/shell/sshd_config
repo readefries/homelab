@@ -1,0 +1,22 @@
+# Key-only, one user. The host key and authorized_keys come from the mounted /config
+# (entrypoint.sh). Forwarding stays on: this container is a jump host, `ssh -J` and
+# `-L` are the point of it.
+Port 22
+HostKey /config/ssh/ssh_host_ed25519_key
+AllowUsers readefries
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthorizedKeysFile .ssh/authorized_keys
+AllowTcpForwarding yes
+AllowAgentForwarding yes
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+PrintMotd no
+LoginGraceTime 20
+MaxAuthTries 3
+MaxSessions 10
+ClientAliveInterval 60
+ClientAliveCountMax 3

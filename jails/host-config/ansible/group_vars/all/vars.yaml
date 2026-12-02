@@ -569,3 +569,5 @@ router_container_images:
   zigbee2mqtt: "koenkk/zigbee2mqtt:2.14.3"
   # Base image of the router's backup container (router/backup/Containerfile).
   backup: "rclone/rclone:1.76.0"
+  # Base image of the router's shell container (router/shell/Containerfile).
+  shell: "alpine:3.24.4"

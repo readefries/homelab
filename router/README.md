@@ -327,6 +327,31 @@ watched by the daily image check. Z2M's `*.json.txt` copies are a leftover from 
 backup (RouterOS refuses `*.json` over SFTP without the `sensitive` policy) and are harmless; the loop
 in its entrypoint can go at the next Z2M bump.
 
+### Shell on the network (2026-12-02)
+
+A seventh container, `codeberg.org/readefries/router-shell` (Alpine + sshd + the usual tools,
+[`shell/`](shell/), applied with [`rb5009-shell.rsc`](rb5009-shell.rsc)), at `172.16.3.46`, so
+there is a way into the LAN that depends on no other host (`ssh router` used to jump through
+mnemonic). Key-only login for the user `readefries` (`usb1/shell/config/authorized_keys`, the
+sshd host key is generated next to it on first start), no password, no root login; `doas` gives
+root inside the container. Tools: bash, tmux, curl, jq, dig, mosquitto_pub/sub, nc, mtr, iperf3,
+nmap, rsync, tcpdump, ping, telnet.
+
+```
+ssh readefries@172.16.3.46                              # a shell, from the LAN or over WireGuard
+ssh -J readefries@172.16.3.46 admin@172.16.3.254        # the router, key stays on your machine
+ssh -J readefries@172.16.3.46 readefries@172.16.0.8     # any other host in the network
+```
+
+It sits on the LAN with its own address, so it reaches everything the LAN reaches, including the
+edge's jails over wg-edge: the key opens the network, treat it that way. The edge VPS itself can't
+reach it (a forward rule in the script drops wg-edge -> `.46`). The router only allows ssh from the LAN
+`/22`, so this container is also the way to the router CLI from WireGuard (`172.16.30.0/24` is not
+allowed to ssh to the router directly). The Alpine tag is in `router_container_images.shell`; to
+update: bump the Containerfile, `shell/build.sh push`, `/container set shell remote-image=...`.
+Found while building it: sshd refuses a home directory that is group/other-writable, which is how
+RouterOS creates mounted directories, so the entrypoint sets the mode.
+
 ### DoT: dropped (2026-11-12)
 
 The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`
@@ -404,10 +429,10 @@ if there is one, a newer series. A patch release is the usual bump. For a new se
 never queries the router, so the group_vars value has to match what it really runs.
 
 **Bumping** works remotely, but not through WireGuard: its clients use AdGuard as
-their DNS, so with AdGuard down the tunnel looks dead (2026-11-20). Disconnect it and go
-in by IP; `ssh router` doesn't work then either, because its ProxyCommand resolves
-`mnemonic.xs4some.nl`:
-`ssh -o ProxyCommand="ssh readefries@86.83.157.220 -W %h:%p" admin@172.16.3.254`.
+their DNS, so with AdGuard down the tunnel looks dead (2026-11-20). Go in
+through the shell container, which needs no DNS (and works from WireGuard):
+`ssh -J readefries@172.16.3.46 admin@172.16.3.254`. (Before 2026-12-02 this went through
+mnemonic, which `ssh router` still does if your ssh config says so.)
 Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
 
 1. Read the release notes ([AdGuard Home](https://github.com/AdguardTeam/AdGuardHome/releases),

@@ -21,7 +21,7 @@ distrobox enter develop -- ansible-playbook -i inventory site.yaml --tags bootst
 
 Add `--check --diff` for a dry run — but note most jail roles apply their Bastille template via `command` tasks, which check mode skips, so a clean `--check` doesn't prove the live jail matches the repo.
 
-Direct access: `ssh mnemonic`, then `sudo bastille list`, `sudo jexec <jail> ...`, `sudo bastille pkg <jail> ...`.
+Router CLI and a shell inside the network: `ssh -J readefries@172.16.3.46 admin@172.16.3.254` (the `router-shell` container on the RB5009, see `router/README.md`; it works from WireGuard too). Direct access to mnemonic (retiring): `ssh mnemonic`, then `sudo bastille list`, `sudo jexec <jail> ...`, `sudo bastille pkg <jail> ...`.
 
 ## Architecture
 
