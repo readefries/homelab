@@ -32,6 +32,17 @@ if anyof (
   stop;
 }
 
+# Mom's mail: her outlook.com account (Gaharingsma@outlook.com) is forwarded here;
+# these are hers, so pass them on to her mailbox. redirect re-injects through
+# Postfix, which delivers geertje@xs4some.nl locally (own domain). She has no sieve
+# rules and no forwarding, so this cannot loop. Address :is is case-insensitive.
+# A mail also addressed directly to readefries@ would be redirected too (and not
+# kept here) — acceptable: it is her mail either way.
+if address :is ["to", "cc"] "Gaharingsma@outlook.com" {
+  redirect "geertje@xs4some.nl";
+  stop;
+}
+
 # Everything not addressed to me directly: +labels, subdomain addresses, lists, Bcc.
 if not address :all :is ["to", "cc"] ["readefries@xs4some.nl", "hbruinsma@xs4some.nl"] {
   fileinto :create "INBOX/net-oan-my";
