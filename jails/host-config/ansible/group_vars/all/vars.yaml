@@ -342,6 +342,9 @@ caldav_calendar_shares:
   - { owner: hannah, source: /hannah/calendar/, user: arthur, path: /arthur/hannah-shared/, permissions: rw }
   - { owner: piter, source: /piter/calendar/, user: arthur, path: /arthur/piter-shared/, permissions: rw }
   - { owner: elizabeth, source: /elizabeth/personal/, user: arthur, path: /arthur/elizabeth-shared/, permissions: rw }
+  # obe and geertje see+edit each other's calendar (like the elizabeth/arthur pair).
+  - { owner: obe, source: /obe/calendar/, user: geertje, path: /geertje/obe-shared/, permissions: rw }
+  - { owner: geertje, source: /geertje/calendar/, user: obe, path: /obe/geertje-shared/, permissions: rw }
 
 # .ics feeds pulled one-way into Radicale collections by vdirsyncer in the caldav jail
 # (the feed always wins; events dropped from the feed are deleted). The collection

@@ -51,6 +51,17 @@ user: ^arthur$
 collection: ^elizabeth(/.*)?$
 permissions: rw
 
+# obe and geertje can read+write each other's own calendars.
+[couple-read-write-each-other]
+user: ^obe$
+collection: ^geertje(/.*)?$
+permissions: rw
+
+[couple-read-write-each-other-2]
+user: ^geertje$
+collection: ^obe(/.*)?$
+permissions: rw
+
 # Fallback: deny everything else not matched above.
 [default]
 user: .*
