@@ -189,6 +189,27 @@
     dest: "{{ caldav_jail_root }}/etc/cron.d/vdirsyncer"
     mode: "0644"
 
+# AGOU HomeCtrl bouwagenda (hoomctrl_feed): the portal is behind an ASP.NET form
+# login (antiforgery token, then a one-time token handoff between its /Net and
+# /Portals apps), which vdirsyncer's http storage cannot do — files/hoomctrl-feed.py
+# (CP'd by the Bastillefile) does the whole chain and PUTs the events into Radicale
+# itself, one-way with the feed winning, same semantics as the vdirsyncer feeds.
+# Credentials rendered into a 0600 env file, like the vdirsyncer config above.
+- name: Write the hoomctrl feed env file (credentials, no_log)
+  ansible.builtin.template:
+    src: hoomctrl-feed.env.j2
+    dest: "{{ caldav_jail_root }}/usr/local/etc/hoomctrl-feed.env"
+    mode: "0600"
+  no_log: true
+  when: hoomctrl_feed is defined
+
+- name: Install the hoomctrl feed cron
+  ansible.builtin.template:
+    src: hoomctrl-feed.cron.j2
+    dest: "{{ caldav_jail_root }}/etc/cron.d/hoomctrl-feed"
+    mode: "0644"
+  when: hoomctrl_feed is defined
+
 - name: Restart Radicale if config, users or shares changed
   ansible.builtin.command: bastille service caldav radicale restart
   when: >-

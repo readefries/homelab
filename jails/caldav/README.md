@@ -87,6 +87,21 @@ jexec caldav tail /var/log/vdirsyncer.log
 To add a feed: create the collection (as its owner, MKCALENDAR or the web UI), then
 add it to `caldav_feeds` and run `--tags caldav`.
 
+A third feed — the AGOU HomeCtrl bouwagenda (`/readefries/bouw/`, the construction
+schedule for bouwnummer A06, project Heiveldhoef/Tilburgseweg, Breda) — sits behind
+the portal's ASP.NET form login (no HTTP basic auth), so vdirsyncer can't fetch it.
+`files/hoomctrl-feed.py` (in the jail as `/usr/local/bin/hoomctrl-feed.py`) does the
+whole chain — antiforgery-token form POST on the portal's `/Net` app, then the
+one-time token handoff to its `/Portals` app — and syncs the events into Radicale
+itself: one-way, feed wins, hourly at :41 (`/etc/cron.d/hoomctrl-feed`), errors in
+`/var/log/hoomctrl-feed.log`. Credentials: `hoomctrl_username` (`vars.yaml`) +
+`hoomctrl_password` (vault), rendered into `/usr/local/etc/hoomctrl-feed.env`.
+
+```sh
+jexec caldav sh -c 'set -a; . /usr/local/etc/hoomctrl-feed.env; set +a; /usr/local/bin/hoomctrl-feed.py'  # run by hand
+jexec caldav tail /var/log/hoomctrl-feed.log
+```
+
 ## Soverin relay (temporary)
 
 Elizabeth's phone still syncs only with her Soverin account, and the kids' Soverin

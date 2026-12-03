@@ -356,6 +356,21 @@ caldav_feeds:
     user: readefries
     collection: /readefries/trash/
 
+# AGOU HomeCtrl bouwagenda (bouwnummer A06, project Heiveldhoef/Tilburgseweg, Breda).
+# The portal is behind an ASP.NET form login — no HTTP basic auth — so vdirsyncer's
+# http storage cannot fetch it: the login is an antiforgery-token form POST on the
+# portal's /Net app followed by a one-time token handoff to its /Portals app.
+# files/hoomctrl-feed.py in the jail does that whole chain with stdlib code and syncs
+# the events into Radicale itself (one-way, feed wins; cron /etc/cron.d/hoomctrl-feed).
+# Username below is plain (like caldav_users); the password is hoomctrl_password in
+# vault.yaml.
+hoomctrl_feed:
+  url: https://bvgo-agou.hoomctrl.nl/Portals/ctrl/agenda/bounum/2361/55bfda88-395d-4609-bca7-2704139348df/ics/
+  user: readefries
+  collection: /readefries/bouw/
+  calname: Bouw
+hoomctrl_username: "readefries@xs4some.nl"
+
 # Bidirectional relay of Radicale calendars into a calendar of a Soverin account that
 # still exists (credentials: caldav_soverin_accounts in the vault). For phones that
 # can't be moved to Radicale yet: the calendar shows up in that account on its own.

@@ -28,6 +28,11 @@ PKG py312-vdirsyncer
 # that belongs in git.
 CP files/config /usr/local/etc/radicale/config
 CP files/rights /usr/local/etc/radicale/rights
+# The HomeCtrl bouwagenda fetcher (hoomctrl_feed in group_vars) is static code; its
+# credentials are rendered by the caldav role into /usr/local/etc/hoomctrl-feed.env,
+# not CP'd here. Shebang pins python3.12 — bump it with the py312-* PKG lines above.
+CP files/hoomctrl-feed.py /usr/local/bin/hoomctrl-feed.py
+CMD chmod 0755 /usr/local/bin/hoomctrl-feed.py
 CMD mkdir -p /var/db/radicale/collections
 CMD chown -R radicale:radicale /usr/local/etc/radicale /var/db/radicale
 SERVICE radicale restart
