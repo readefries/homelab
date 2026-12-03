@@ -323,6 +323,8 @@ caldav_users:
   - arthur
   - hannah
   - piter
+  - obe
+  - geertje
 
 # Radicale map shares, rendered into collection-db/sharing.csv by the caldav role.
 # Each makes `owner`'s collection `source` appear to `user` at `path` (inside the

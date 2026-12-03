@@ -120,8 +120,9 @@ run `--tags caldav`, remove the vault entry, delete the Soverin account.
 
 ## Users
 
-Five users, each with their own login and principal: `readefries`, `elizabeth`,
-`arthur`, `hannah`, `piter` (`caldav_users` in `vars.yaml`). Address books
+Seven users, each with their own login and principal: `readefries`, `elizabeth`,
+`arthur`, `hannah`, `piter`, `obe` and `geertje` (readefries's parents;
+`caldav_users` in `vars.yaml`). Address books
 (CardDAV) exist for `readefries`, `hannah`, and `piter` only (elizabeth's and
 arthur's contacts were never requested/migrated).
 
@@ -133,6 +134,14 @@ contacts from 2 Soverin accounts into pre-created Radicale collections (`MKCALEN
 extended `MKCOL`), avoiding vdirsyncer's auto-discovery (which would have named
 collections after Soverin's raw GUID slugs, and double-imported the kids' shared
 calendars into the wrong account). Verified via matching `PROPFIND` `getetag` counts
+
+The parents' calendars moved the same way on 2026-12, one-time from Soverin
+(`obe@xs4some.nl` and `geertje@xs4some.nl`) with a
+temporary vdirsyncer config inside this jail (rendered by hand from a throwaway
+playbook, credentials included, deleted right after the run — nothing committed).
+Obe's calendar (1381 events, displayname kept as "My Calendar") is now
+`/obe/calendar/`; Geertje's was empty and is `/geertje/calendar/` ("Mijn kalender").
+Verified by item count against Soverin before deleting the config.
 on both sides. A `*/10` host cron kept both sides in sync during the soak period;
 Soverin itself is not yet decommissioned (revisit once all devices are confirmed
 migrated).
