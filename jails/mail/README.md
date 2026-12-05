@@ -25,7 +25,10 @@ with its password from the vault (plaintext copies in the repo's `.env.secrets`,
   readefries Soverin account. `getmail6` (cron, every 5 minutes, as `vmail`) fetches its
   INBOX and hands each message to `mail-route`, which passes it to Postfix addressed to
   the **original recipient**: the bottom-most `Delivered-To` in one of our domains
-  (Soverin stacks a new one on top when it passes a message on internally). Postfix's
+  (Soverin stacks a new one on top when it passes a message on internally). When that is
+  only the account address `readefries@` — Soverin doesn't always stamp the alias, e.g.
+  some mail for `obe@` — `mail-route` falls back to the `To:`/`Cc:` headers, then to a
+  VERP `Return-Path`. Postfix's
   `virtual` table (generated from the list) delivers it over LMTP to the mailbox(es);
   piter and hannah also go to readefries (`copy_to`), where sieve files them in
   `INBOX/bern`. Addresses that aren't listed go to readefries' `Unknown` folder
