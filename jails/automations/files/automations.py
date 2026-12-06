@@ -270,7 +270,7 @@ class Automations:
                 self.schedule_timers.append(timer)
         elif kind == "scene":
             payload = dict(self.scenes.get(sched.get("scene"), {"state": "ON"}))
-            payload.setdefault("transition", int(self.cfg.get("scene_transition_seconds", 5)))
+            payload.setdefault("transition", float(self.cfg.get("scene_transition_seconds", 5)))
             self.set_targets(targets, payload)
         else:  # off / go to sleep
             self.set_targets(targets, {"state": "OFF"})
@@ -324,7 +324,7 @@ class Automations:
         self._scene_idx = idx + 1
         log.info("dimmer scene button (%s) -> scene %s on %s", action, scene, cfg["group"])
         payload = dict(self.scenes.get(scene, {"state": "ON"}))
-        payload.setdefault("transition", int(self.cfg.get("scene_transition_seconds", 5)))
+        payload.setdefault("transition", float(self.cfg.get("scene_transition_seconds", 5)))
         self.client.publish(
             f"{self.cfg['base_topic']}/{cfg['group']}/set",
             json.dumps(payload),

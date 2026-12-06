@@ -117,7 +117,7 @@ automations_hallway_on_seconds: 15
 # A hallway light that was switched on by hand is switched off this long after (forgotten).
 automations_hallway_max_on_seconds: 1800
 # Scene changes (dimmer scene button, "scene" schedules) fade over this many seconds.
-automations_scene_transition_seconds: 5
+automations_scene_transition_seconds: 1.5
 
 # Schedules ported from the Hue bridge's CLIP v2 behavior_instances (2026-12-06, the
 # bulbs moved to zigbee2mqtt the same day). Times are local; days are lowercase weekday
