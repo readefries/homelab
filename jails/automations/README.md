@@ -19,6 +19,16 @@ stateless, on **mnemonic**.
 |---|---|---|
 | Hallway | `hallway_sensor` (Hue SML001) changes to occupied | `hallway` (Aqara WS-EUK04) **left** on, off 15 s later; new motion restarts the timer. **Not** if the light was switched on by hand: then motion leaves it alone and it goes off 30 min after it came on (forgotten); switching it off by hand cancels that |
 | Outside | Sunset / sunrise | `hallway` **right** on / off |
+| Schedules | `schedules[]` in the config: `HH:MM` or `sunset±NN`, per weekday, fired once per day | `wake_up`: ON, fade to `brightness` over `transition` s (optionally OFF again after `turn_off_after_seconds`); `off`: OFF; `scene`: apply a `scenes[]` preset. Targets are z2m names (`Hannah`, `Piter`, `Living_room`, …) |
+| Dimmer | RWL022 (`dimmer`) `genOnOff`/`genLevelCtrl`/`genScenes` clusters **bound** to the `Living_room` group in z2m (on/off + dim buttons act at the radio level); the scene button's MQTT action rotates `scene_cycle` in the daemon | bound buttons need no orchestrator; scene button: next preset from `scenes[]` on `Living_room` |
+
+- **Schedules and dimmer were ported from the Hue bridge on 2026-12-06**, when the six Hue
+  lights and the RWL022 moved from the bridge to the ConBee/z2m. The bridge stored them as
+  CLIP v2 `behavior_instance`s (its v1 `/schedules` was empty — Lampje reads v2). The full
+  dump is in the git history notes; the ported set lives in `automations.json` /
+  `automations_schedules` in group_vars so times can be tweaked without touching code.
+  Scene presets are approximations of the Hue scenes (the bridge's per-light v2 scene data
+  does not carry over).
 
 - **Hallway triggers on the change to occupied, not on every message.** z2m
   republishes the sensor's full state on every temperature or illuminance report, and

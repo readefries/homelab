@@ -66,6 +66,21 @@ class Automations:
         self.manual = False  # ON, and not because of us
         self.expected = {}  # state we just commanded -> monotonic deadline for its echo
         self.lock = threading.Lock()
+        # Ported from the Hue bridge's CLIP v2 behavior_instances (see README):
+        # time-based wake-up / go-to-sleep schedules and the dimmer switch's buttons.
+        self.schedules = self.cfg.get("schedules", [])
+        self.scenes = self.cfg.get("scenes", {})
+        self.dimmer_cfg = self.cfg.get("dimmer")
+        self.dimmer_topic = (
+            f"{cfg['base_topic']}/{self.dimmer_cfg['device']}" if self.dimmer_cfg else None
+        )
+        self.schedule_timers = []
+        # Schedules are editable over MQTT: the daemon seeds the retained
+        # `automations/schedules` topic from the config file at startup (only if the
+        # topic is empty) and hot-reloads whenever it changes, so e.g. Lampje can edit
+        # them by publishing a new JSON list there.
+        self.schedules_topic = "automations/schedules"
+        self.schedules_lock = threading.Lock()
 
         self.client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2, client_id="automations"
@@ -80,9 +95,20 @@ class Automations:
         # Subscribed here, not once at startup, so a broker restart re-subscribes.
         client.subscribe(self.sensor_topic)
         client.subscribe(self.switch_topic)
+        if self.dimmer_topic:
+            client.subscribe(self.dimmer_topic)
+        client.subscribe(self.schedules_topic)
         # z2m only publishes a state when it changes; ask for the current one so a restart
         # of this service doesn't leave the light's state unknown.
         client.publish(self.switch_get, json.dumps({self.inside_key: ""}))
+        # Seed the retained schedules topic from the config if nothing published it yet.
+        client.publish(self.schedules_topic + "/get", "")
+        time.sleep(0.5)
+        if not getattr(self, "schedules_from_mqtt", False):
+            log.info("seeding %s from config", self.schedules_topic)
+            client.publish(
+                self.schedules_topic, json.dumps(self.schedules), retain=True
+            )
 
     def on_message(self, client, userdata, msg):
         try:
@@ -93,6 +119,21 @@ class Automations:
             return
         if msg.topic == self.switch_topic:
             self.on_switch_state(payload.get(self.inside_key))
+            return
+        if self.dimmer_topic and msg.topic == self.dimmer_topic:
+            self.on_dimmer(payload)
+            return
+        if msg.topic == self.schedules_topic:
+            try:
+                new = json.loads(msg.payload)
+                assert isinstance(new, list)
+            except (ValueError, AssertionError):
+                log.warning("ignoring invalid schedules payload on %s", msg.topic)
+                return
+            with self.schedules_lock:
+                self.schedules = new
+                self.schedules_from_mqtt = True
+            log.info("schedules reloaded from MQTT (%d entries)", len(new))
             return
         occupied = payload.get("occupancy")
         if occupied is None:
@@ -191,6 +232,101 @@ class Automations:
             # steps (NTP at boot) and DST without any special handling.
             stop.wait(30)
 
+    # -------------------------------------------------------------- schedules
+    def schedule_fire_time(self, sched, now):
+        """Today's fire time for a schedule: 'HH:MM', or 'sunset±MM'/'sunrise±MM'."""
+        t = sched.get("time", "")
+        if t.startswith(("sunset", "sunrise")):
+            offset = 0
+            if "-" in t:
+                offset = -int(t.split("-")[1])
+            elif "+" in t:
+                offset = int(t.split("+")[1])
+            s = sun(self.location.observer, date=now.date(), tzinfo=self.tz)
+            return s[t.split("+")[0].split("-")[0]] + datetime.timedelta(minutes=offset)
+        hh, mm = t.split(":")
+        return now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
+
+    def set_targets(self, targets, payload):
+        for t in targets:
+            log.info("schedule -> %s: %s", t, payload)
+            self.client.publish(f"{self.cfg['base_topic']}/{t}/set", json.dumps(payload))
+
+    def run_schedule(self, sched):
+        kind = sched.get("kind", "off")
+        targets = sched.get("targets", [])
+        if kind == "wake_up":
+            payload = {
+                "state": "ON",
+                "brightness": int(sched.get("brightness", 254)),
+                "transition": int(sched.get("transition", 600)),
+            }
+            self.set_targets(targets, payload)
+            off_after = sched.get("turn_off_after_seconds")
+            if off_after:
+                timer = threading.Timer(float(off_after), lambda: self.set_targets(targets, {"state": "OFF"}))
+                timer.daemon = True
+                timer.start()
+                self.schedule_timers.append(timer)
+        elif kind == "scene":
+            payload = dict(self.scenes.get(sched.get("scene"), {"state": "ON"}))
+            self.set_targets(targets, payload)
+        else:  # off / go to sleep
+            self.set_targets(targets, {"state": "OFF"})
+
+    def schedule_loop(self, stop):
+        fired = set()  # (schedule name, date): fire each schedule at most once per day
+        first = True
+        while not stop.is_set():
+            now = datetime.datetime.now(self.tz)
+            day = now.strftime("%A").lower()
+            with self.schedules_lock:
+                schedules = list(self.schedules)
+            for i, sched in enumerate(schedules):
+                if not sched.get("enabled", True):
+                    continue
+                days = sched.get("days")
+                if days and day not in days:
+                    continue
+                key = (sched.get("name", i), now.date())
+                if key in fired:
+                    continue
+                ft = self.schedule_fire_time(sched, now)
+                if first and now - ft > datetime.timedelta(minutes=10):
+                    # Restarted long after the fire time: assume it fired before the
+                    # restart rather than re-firing a morning wake-up at 4 PM.
+                    fired.add(key)
+                    continue
+                if now >= ft:
+                    fired.add(key)
+                    log.info("schedule fires: %s", sched.get("name"))
+                    self.run_schedule(sched)
+            first = False
+            stop.wait(30)
+
+    # ----------------------------------------------------------------- dimmer
+    # The RWL022's genOnOff/genLevelCtrl/genScenes clusters are BOUND to the Living_room
+    # group in zigbee2mqtt, so on/off and the dim buttons act on the lights at the radio
+    # level and this daemon must NOT also handle those actions. Only the scene-rotate
+    # button goes through MQTT: any action that is not on_/off_/up_/down_ advances
+    # `scene_cycle` on the group.
+    def on_dimmer(self, payload):
+        action = payload.get("action", "")
+        if action.startswith(("on_", "off_", "up_", "down_")):
+            return  # handled by the Zigbee binding
+        cfg = self.dimmer_cfg
+        cycle = cfg.get("scene_cycle", [])
+        if not cycle:
+            return
+        idx = getattr(self, "_scene_idx", 0)
+        scene = cycle[idx % len(cycle)]
+        self._scene_idx = idx + 1
+        log.info("dimmer scene button (%s) -> scene %s on %s", action, scene, cfg["group"])
+        self.client.publish(
+            f"{self.cfg['base_topic']}/{cfg['group']}/set",
+            json.dumps(self.scenes.get(scene, {"state": "ON"})),
+        )
+
     # ------------------------------------------------------------------ main
     def run(self):
         stop = threading.Event()
@@ -202,6 +338,8 @@ class Automations:
         # Give the first connect a moment so the startup outside-light publish isn't
         # just queued behind it (paho would still deliver it, this only tidies logs).
         time.sleep(2)
+        scheduler = threading.Thread(target=self.schedule_loop, args=(stop,), daemon=True)
+        scheduler.start()
         try:
             self.outside_loop(stop)
         finally:

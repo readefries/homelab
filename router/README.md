@@ -284,6 +284,15 @@ for deconz, which is the exportable copy of those. The daily image check watches
 upstream `koenkk/zigbee2mqtt` tag; bump it as for p1meter (Containerfile tag, group_vars,
 `build.sh push`, `/container set ... remote-image=`).
 
+**Hue bridge retired 2026-12-06:** the six Hue lights (Leeslamp, Hannah, Piter, three
+Runner spots in group `Living_room`) and the RWL022 dimmer (`dimmer`) moved from the Hue
+bridge "Thús" (172.16.0.84) to this ConBee — deleted on the bridge first, then
+factory-reset with permit-join on, so they would not be recaptured by the bridge.
+The bridge's CLIP v2 schedules (wake-ups, bedtime offs, sunset−45 min) were ported to the
+automations container (`router/automations/automations.json` `schedules`/`scenes`/`dimmer`);
+the bridge was then emptied and can be powered off. Lampje shows the z2m devices (and, once
+its TODO is done, the `Living_room` group) via its MQTT config.
+
 **Backup:** see [Backups of the container state](#backups-of-the-container-state). The
 image's entrypoint keeps `state.json.txt` and `coordinator_backup.json.txt` copies next
 to the JSON originals, because RouterOS won't serve `*.json` over SFTP to the backup

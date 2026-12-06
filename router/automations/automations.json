@@ -9,5 +9,34 @@
   "inside_channel": "left",
   "outside_channel": "right",
   "hallway_on_seconds": 15,
-  "hallway_max_on_seconds": 1800
+  "hallway_max_on_seconds": 1800,
+  "schedules": [
+    { "name": "Hannah 645", "kind": "wake_up", "enabled": true, "time": "06:45", "days": ["tuesday", "wednesday"], "targets": ["Hannah"], "brightness": 127, "transition": 900 },
+    { "name": "Hannah 730", "kind": "wake_up", "enabled": true, "time": "07:30", "days": ["tuesday"], "targets": ["Hannah"], "brightness": 93, "transition": 1800 },
+    { "name": "Hannah Wake up Friday @10", "kind": "wake_up", "enabled": true, "time": "08:30", "days": ["friday"], "targets": ["Hannah"], "brightness": 126, "transition": 1800, "turn_off_after_seconds": 3600 },
+    { "name": "Piter", "kind": "wake_up", "enabled": true, "time": "06:45", "days": ["tuesday", "wednesday", "thursday", "friday"], "targets": ["Piter"], "brightness": 126, "transition": 900 },
+    { "name": "Kids Wake up Holiday", "kind": "wake_up", "enabled": false, "time": "07:30", "days": ["tuesday", "thursday"], "targets": ["Piter"], "brightness": 94, "transition": 900 },
+    { "name": "Wake up Kids Weekend", "kind": "wake_up", "enabled": false, "time": "08:00", "days": ["saturday", "sunday"], "targets": ["Piter", "Hannah"], "brightness": 73, "transition": 900 },
+    { "name": "Kids uit", "kind": "off", "enabled": true, "time": "22:00", "days": ["sunday", "monday", "tuesday", "wednesday", "thursday"], "targets": ["Hannah", "Piter"] },
+    { "name": "Alles uit", "kind": "off", "enabled": true, "time": "23:55", "days": [], "targets": ["Living_room", "Hannah", "Piter"] },
+    { "name": "Kids Uit ochtend", "kind": "off", "enabled": true, "time": "08:15", "days": ["monday", "tuesday", "wednesday", "thursday", "friday"], "targets": ["Hannah", "Piter"] },
+    { "name": "Night", "kind": "scene", "enabled": true, "time": "sunset-45", "days": [], "targets": ["Living_room"], "scene": "rest" },
+    { "name": "Freddie uit 21.15", "kind": "off", "enabled": false, "time": "21:15", "days": ["sunday", "monday", "tuesday", "wednesday", "thursday"], "targets": ["Piter"] },
+    { "name": "Kindjes Uit 21.45", "kind": "off", "enabled": false, "time": "21:45", "days": ["sunday", "monday", "tuesday", "wednesday", "thursday"], "targets": ["Piter", "Hannah"] },
+    { "name": "Kindjes Uit 22.00", "kind": "off", "enabled": false, "time": "22:00", "days": [], "targets": ["Hannah", "Piter"] },
+    { "name": "Alles uit niet thuis", "kind": "off", "enabled": false, "time": "22:00", "days": [], "targets": ["Living_room", "Hannah", "Piter", "Leeslamp"] }
+  ],
+  "scenes": {
+    "energise": { "state": "ON", "brightness": 254, "color_temp": 154 },
+    "concentrate": { "state": "ON", "brightness": 254, "color_temp": 250 },
+    "read": { "state": "ON", "brightness": 200, "color_temp": 300 },
+    "relax": { "state": "ON", "brightness": 180, "color_temp": 450 },
+    "nightlight": { "state": "ON", "brightness": 30, "color_temp": 500 },
+    "rest": { "state": "ON", "brightness": 60, "color_temp": 454 }
+  },
+  "dimmer": {
+    "device": "dimmer",
+    "group": "Living_room",
+    "scene_cycle": ["energise", "concentrate", "read", "relax", "nightlight"]
+  }
 }
