@@ -68,6 +68,13 @@ for service in $services; do
     mv "$snapshot/data" "$snapshot/metadata" "$stage_root/$service/"
     rmdir "$snapshot"
   fi
+  if [ "$service" = mail ]; then
+    if [ ! -d "$stage_root/mail/.getmail-state" ]; then
+      echo "mail: archive has no bundled getmail state (legacy backup)" >&2
+    else
+      mv "$stage_root/mail/.getmail-state" "$stage_root/getmail"
+    fi
+  fi
   echo "$service: staged $(du -sh "$stage_root/$service" | cut -f1) from ${archive#restore/filen/}"
 done
 
@@ -107,6 +114,10 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
       data=${spec#*:}
       mv "/workspace/data/$data" "/workspace/restore/previous-$STAMP/$data"
       mv "/workspace/restore/staged-$STAMP/$service" "/workspace/data/$data"
+      if [ "$service" = mail ] && [ -d "/workspace/restore/staged-$STAMP/getmail" ]; then
+        mv "/workspace/data/getmail" "/workspace/restore/previous-$STAMP/getmail"
+        mv "/workspace/restore/staged-$STAMP/getmail" "/workspace/data/getmail"
+      fi
     done
   '
 

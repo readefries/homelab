@@ -13,6 +13,13 @@ esac
 mail_container=mail
 
 verify_mail() {
+  state_files=$(find data/getmail -maxdepth 1 -type f -name 'oldmail-*' \
+    -size +0c 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$state_files" -eq 0 ]; then
+    echo "mail: no persisted getmail deduplication state found" >&2
+    exit 1
+  fi
+
   for user in readefries piter hannah obe geertje; do
     count=$(podman exec "$mail_container" doveadm mailbox list \
       -u "$user@xs4some.nl" | awk 'NF { count += 1 } END { print count + 0 }')
@@ -22,6 +29,7 @@ verify_mail() {
     fi
     printf 'mail: %-9s %s IMAP folders\n' "$user" "$count"
   done
+  echo "mail: getmail deduplication state present"
 }
 
 verify_caldav() {

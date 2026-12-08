@@ -79,8 +79,11 @@ digest before a real migration. The devcontainer uses the host-resolvable
 service is reached through another host name or address.
 
 Getmail is disabled by default so the spike cannot consume Soverin's live inbox.
-Set `MAIL_FETCH_ENABLED=true` only for a deliberate cutover or an isolated recovery
-test. The container exposes local test ports `${MAIL_SMTP_PORT}`, `${MAIL_IMAPS_PORT}`,
+Before enabling it on a restored mailbox, run
+`./scripts/bootstrap-getmail-state.sh`. This reads the current Soverin INBOX UIDs
+and marks only UIDs whose `Message-ID` is already present in any restored Maildir.
+Then set `MAIL_FETCH_ENABLED=true`; the unmatched newer messages are fetched once.
+The container exposes local test ports `${MAIL_SMTP_PORT}`, `${MAIL_IMAPS_PORT}`,
 `${MAIL_SUBMISSION_PORT}` and `${MAIL_MANAGESIEVE_PORT}`; these are not published by
 the real router or firewall.
 
@@ -109,7 +112,9 @@ fix ownership inside the container, run integrity checks, and then start it.
 
 The mail backup extracts to `data/mail/` with the original
 `xs4some.nl/<mailbox>/Maildir` layout. Getmail deduplication state is separate under
-`data/getmail/` and TLS material is generated locally under `data/mail-tls/`.
+`data/getmail/` and TLS material is generated locally under `data/mail-tls/`. Linux
+mail backups include `data/getmail/` as `.getmail-state/`, and `restore-apply.sh`
+restores both locations atomically.
 
 Configuration is versioned under `config/`; secrets remain in `.env`, which is
 ignored.

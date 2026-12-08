@@ -52,8 +52,11 @@ done
 
 if [ "${MAIL_FETCH_ENABLED:-false}" = "false" ]; then
   pass "live Soverin fetching is disabled"
+elif find data/getmail -maxdepth 1 -type f -name 'oldmail-*' -size +0c 2>/dev/null |
+  grep -q .; then
+  pass "live Soverin fetching has persisted deduplication state"
 else
-  fail "MAIL_FETCH_ENABLED must remain false before cutover"
+  fail "MAIL_FETCH_ENABLED is set without a non-empty getmail state file"
 fi
 
 available_kb=$(df -Pk "$PWD" | awk 'NR == 2 { print $4 }')

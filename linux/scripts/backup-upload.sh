@@ -3,6 +3,16 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+service_list=${1:-all}
+case "$service_list" in
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
+  *)
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm]" >&2
+    exit 64
+    ;;
+esac
+
 set -a
 # shellcheck source=/dev/null
 . ../.env.secrets
@@ -22,16 +32,25 @@ mount_target=$(findmnt -nr -o TARGET -T "$PWD")
 mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
 host_linux="${mount_root}${PWD#"$mount_target"}"
 
-curl --fail --silent --output /dev/null \
-  "http://127.0.0.1:18428/snapshot/delete_all?authKey=$METRICS_VM_AUTH_KEY"
-curl --fail --silent --output /dev/null \
-  "http://127.0.0.1:18428/snapshot/create?authKey=$METRICS_VM_AUTH_KEY"
+if echo " $services " | grep -q ' metrics_vm '; then
+  curl --fail --silent --output /dev/null \
+    "http://127.0.0.1:18428/snapshot/delete_all?authKey=$METRICS_VM_AUTH_KEY"
+  curl --fail --silent --output /dev/null \
+    "http://127.0.0.1:18428/snapshot/create?authKey=$METRICS_VM_AUTH_KEY"
+fi
 
+snapshot_services=
+for service in $services; do
+  [ "$service" = metrics_vm ] || snapshot_services="$snapshot_services $service"
+done
+
+# Intentional argument splitting: snapshot_services is a whitespace-free service list.
+# shellcheck disable=SC2086
 podman run --rm \
   --entrypoint python3 \
   --volume "$host_linux:/workspace:z" \
   "$mail_image" \
-  /workspace/scripts/backup-snapshot.py "/workspace/$snapshot"
+  /workspace/scripts/backup-snapshot.py "/workspace/$snapshot" $snapshot_services
 
 obscured_password=$(
   podman run --rm "$rclone_image" obscure "$FILEN_PASSWORD"
@@ -40,7 +59,7 @@ obscured_api_key=$(
   podman run --rm "$rclone_image" obscure "$FILEN_API_KEY"
 )
 
-for service in mail caldav pocket_id vaultwarden metrics_grafana metrics_vm; do
+for service in $services; do
   archive="$snapshot/backup-$stamp-$service.tar.gz"
   if [ "$service" = metrics_vm ]; then
     latest_snapshot=$(find data/victoria-metrics/snapshots -mindepth 1 -maxdepth 1 \

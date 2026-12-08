@@ -27,6 +27,11 @@ def copy_service(name: str, source: Path) -> None:
     if not source.is_dir():
         raise SystemExit(f"Missing source directory for {name}: {source}")
     shutil.copytree(source, destination)
+    if name == "mail":
+        getmail = workspace / "data/getmail"
+        if not getmail.is_dir():
+            raise SystemExit(f"Missing getmail state directory: {getmail}")
+        shutil.copytree(getmail, destination / ".getmail-state")
 
     for database in destination.glob("*.db"):
         if database.read_bytes()[:15] != b"SQLite format 3":
