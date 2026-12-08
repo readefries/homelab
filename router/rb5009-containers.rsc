@@ -54,8 +54,8 @@ add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitt
 
 # --- Containers ----------------------------------------------------------------------
 # Images were pinned to the versions the jails ran (AdGuard 0.107.79, Mosquitto 2.1.2),
-# so the config schema/behaviour was identical on day one; AdGuard is on v1.0.0 since
-# 2026-11-20 and Mosquitto on 2.1.4 since 2026-11-27. Bump deliberately: a daily
+# so the config schema/behaviour was identical on day one; AdGuard is on v1.0.2 since
+# 2026-12-07 and Mosquitto on 2.1.4 since 2026-11-27. Bump deliberately: a daily
 # check on mnemonic alerts on new releases; the steps are in router/README.md,
 # "Updating the images". The tags are also in router_container_images in group_vars.
 #
@@ -65,7 +65,7 @@ add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitt
 # dns= is the container's own /etc/resolv.conf — only used for pulling filter lists
 # before AdGuard's own resolver is up, so point it at Quad9, never at AdGuard itself.
 /container
-add name=adguard remote-image=adguard/adguardhome:v1.0.0 interface=veth-adguard \
+add name=adguard remote-image=adguard/adguardhome:v1.0.2 interface=veth-adguard \
     root-dir=usb1/containers/adguard mountlists=adguard hostname=adguard dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=256M \
     comment="AdGuard Home - see router/README.md Containers"

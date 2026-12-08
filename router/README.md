@@ -237,7 +237,7 @@ it's the first step towards not needing mnemonic at all.
 - **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (derived from the
   jail's; its header lists the differences) and
   [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
-- **Images** are pinned: `adguard/adguardhome:v1.0.0` (since 2026-11-20; the jail ran
+- **Images** are pinned: `adguard/adguardhome:v1.0.2` (since 2026-12-07; the jail ran
   v0.107.79) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27; the jail ran 2.1.2;
   `-alpine` is the base image, the 2.1 series has no other tags). A daily
   check alerts when there are newer ones; see [Updating the images](#updating-the-images).
