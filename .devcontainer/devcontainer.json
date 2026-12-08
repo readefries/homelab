@@ -10,7 +10,9 @@
   },
   "remoteUser": "vscode",
   "containerEnv": {
-    "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/jails/host-config/ansible/ansible.cfg"
+    "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/jails/host-config/ansible/ansible.cfg",
+    "CONTAINER_HOST": "unix:///var/run/user/1000/podman/podman.sock",
+    "DOCKER_HOST": "unix:///var/run/user/1000/podman/podman.sock"
   },
   "runArgs": [
     "--volume",
@@ -22,15 +24,18 @@
     "--volume",
     "${localEnv:XDG_RUNTIME_DIR}/gnupg/S.keyboxd:/home/vscode/.gnupg/S.keyboxd:z",
     "--volume",
+    "/var/run/user/1000/podman:/var/run/user/1000/podman:z",
+    "--volume",
     "${localEnv:HOME}/.ansible_vault_pass:/home/vscode/.ansible_vault_pass:ro,z"
   ],
   "customizations": {
     "vscode": {
       "extensions": [
-        "anthropic.claude-code",
         "redhat.ansible",
         "redhat.vscode-yaml",
-        "ms-vscode-remote.remote-containers"
+        "ms-vscode-remote.remote-containers",
+        "mistralai.mistral-vibe-code",
+        "ms-azuretools.vscode-containers"
       ],
       "settings": {
         "ansible.ansible.path": "/usr/local/bin/ansible",

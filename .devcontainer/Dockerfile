@@ -11,6 +11,7 @@ RUN apt-get update \
         less \
         openssh-client \
         pipx \
+        podman \
         rsync \
         shellcheck \
         sshpass \
@@ -20,4 +21,5 @@ RUN apt-get update \
     && install -d -m 0700 -o vscode -g vscode /home/vscode/.gnupg
 
 RUN PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install ansible-core \
-    && PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install ansible-lint
+    && PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install ansible-lint \
+    && PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install podman-compose
