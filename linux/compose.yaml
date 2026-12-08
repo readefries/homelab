@@ -104,6 +104,7 @@ services:
   mail:
     <<: *common
     container_name: mail
+    network_mode: host
     build:
       context: ./mail
       dockerfile: Containerfile
@@ -119,11 +120,6 @@ services:
       MAIL_RELAY_HOST: ${MAIL_RELAY_HOST:-smtp.soverin.net}
       MAIL_RELAY_PORT: ${MAIL_RELAY_PORT:-587}
       TZ: ${TZ:-UTC}
-    ports:
-      - "${MAIL_SMTP_PORT:-2525}:25"
-      - "${MAIL_SUBMISSION_PORT:-1587}:587"
-      - "${MAIL_IMAPS_PORT:-1993}:993"
-      - "${MAIL_MANAGESIEVE_PORT:-14190}:4190"
     volumes:
       - ${LINUX_HOST_ROOT:-.}/data/mail:/var/mail/vhosts:z
       - ${LINUX_HOST_ROOT:-.}/data/getmail:/var/lib/getmail:z

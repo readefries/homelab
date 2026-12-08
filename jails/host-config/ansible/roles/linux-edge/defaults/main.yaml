@@ -1,0 +1,21 @@
+---
+linux_packages:
+  - ca-certificates
+  - curl
+  - fail2ban
+  - fuse-overlayfs
+  - git
+  - jq
+  - openssl
+  - podman
+  - podman-compose
+  - python3
+  - rclone
+  - rsync
+  - shellcheck
+  - slirp4netns
+  - sqlite3
+  - systemd-container
+  - tar
+  - uidmap
+  - wireguard-tools

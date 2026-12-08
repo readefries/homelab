@@ -1,0 +1,13 @@
+[Unit]
+Description=Mirror homelab mail container journal to a fail2ban log
+After=systemd-journald.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/journalctl -f --lines=0 --no-pager -o cat SYSLOG_IDENTIFIER=mail
+StandardOutput=append:/var/log/homelab-mail.log
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

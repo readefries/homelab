@@ -29,6 +29,26 @@ Immich/Postgres, Syncthing/Filen, UniFi and monitoring remain later work. Mail i
 included first because the mailbox and its restored Maildirs are the highest-priority
 recovery target.
 
+The maintained Debian deployment is managed by the `linux-edge` Ansible role:
+
+```sh
+cd jails/host-config/ansible
+ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
+```
+
+The role syncs only source/configuration, renders secrets from the Ansible vault,
+configures rootless Podman, WireGuard, user systemd units and fail2ban. It never
+replaces runtime `data/`, `backups/` or `restore/` directories.
+
+Verify or update the existing DNS TLSA record after Caddy installs the certificate.
+The authoritative deSEC record was already verified to match this value at the
+Debian cutover:
+
+```text
+_25._tcp.mail.xs4some.nl.  TLSA 3 1 1
+6cb8e1c5c51ee8f0a0a4327f79e08f8a8afa4e8345351512b9f6e776b59edf31
+```
+
 ## Host preparation
 
 The repository can be copied to an eventual Linux host without knowing its final

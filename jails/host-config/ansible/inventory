@@ -128,6 +128,12 @@ edge
 [edge_nodes]
 edge
 
+# Debian 13 replacement for the former FreeBSD edge VPS. This is deliberately a
+# separate inventory identity from `edge`: the old edge_nodes jail plays are not
+# applicable to Linux.
+[linux_nodes]
+edge_linux
+
 # Mail (phase A: IMAP/sieve/submission, fetching from and relaying via Soverin) on the
 # edge VPS. See jails/mail/README.md.
 [mail_hosts]

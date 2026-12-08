@@ -1,0 +1,30 @@
+---
+ansible_host: "172.16.31.1"
+ansible_user: debian
+ansible_become_method: sudo
+ansible_ssh_common_args: "-J readefries@172.16.3.46"
+ansible_python_interpreter: /usr/bin/python3
+
+linux_home: "/home/debian"
+linux_repo: "{{ linux_home }}/homelab"
+linux_stack_dir: "{{ linux_repo }}/linux"
+linux_user: debian
+linux_uid: 1000
+linux_edge_wg_address: "172.16.31.1/24"
+linux_edge_wg_endpoint: "86.83.157.220:51821"
+linux_edge_wg_allowed_ips:
+  - 172.16.31.254/32
+  - 172.16.0.0/22
+  - 172.16.30.0/24
+edge_wg_router_pubkey: "pOUv1WFqeewk1zqDL/8tpEGKAhsId3w0bo2TcNd/vyI="
+
+linux_fail2ban_ignoreips:
+  - 127.0.0.0/8
+  - ::1
+  - 172.16.0.0/22
+  - 172.16.30.0/24
+  - 172.16.31.0/24
+  - 2a02:a457:f2c0::/48
+
+linux_tlsa_record: "_25._tcp.mail.xs4some.nl"
+linux_tlsa_hash: "6cb8e1c5c51ee8f0a0a4327f79e08f8a8afa4e8345351512b9f6e776b59edf31"

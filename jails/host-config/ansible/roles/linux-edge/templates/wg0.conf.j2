@@ -1,0 +1,9 @@
+[Interface]
+Address = {{ linux_edge_wg_address }}
+PrivateKey = {{ linux_edge_wg_private.content | b64decode | trim }}
+
+[Peer]
+PublicKey = {{ edge_wg_router_pubkey }}
+Endpoint = {{ linux_edge_wg_endpoint }}
+AllowedIPs = {{ linux_edge_wg_allowed_ips | join(', ') }}
+PersistentKeepalive = 25

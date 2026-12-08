@@ -1,0 +1,5 @@
+[Definition]
+failregex = ^.*imap-login:.*(?:Aborted login|Login failed).*rip=<HOST>,.*$
+            ^.*postfix/(?:submission|smtp-in)/smtpd\[\d+\]: warning: .*\[<HOST>\]: SASL .* authentication failed:.*$
+            ^.*postfix/(?:submission|smtp-in)/smtpd\[\d+\]: warning: \[<HOST>\]: .*authentication failure.*$
+ignoreregex =

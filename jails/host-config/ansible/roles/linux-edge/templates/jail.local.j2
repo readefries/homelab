@@ -1,0 +1,22 @@
+[DEFAULT]
+backend = systemd
+bantime = 1h
+findtime = 15m
+maxretry = 5
+ignoreip = {{ linux_fail2ban_ignoreips | join(' ') }}
+banaction = nftables[type=multiport]
+
+[sshd]
+enabled = true
+backend = systemd
+port = ssh
+journalmatch = _SYSTEMD_UNIT=sshd.service
+
+[homelab-mail]
+enabled = true
+backend = auto
+port = 25,587,993,4190
+filter = homelab-mail
+logpath = /var/log/homelab-mail.log
+maxretry = 5
+bantime = 24h

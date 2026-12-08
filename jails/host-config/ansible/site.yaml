@@ -18,6 +18,13 @@
   roles:
     - edge-base
 
+- name: Deploy the Linux edge recovery host
+  hosts: linux_nodes
+  become: true
+  tags: [linux]
+  roles:
+    - linux-edge
+
 - name: Edge VPS WireGuard tunnel to the RB5009
   hosts: edge_nodes
   become: true
