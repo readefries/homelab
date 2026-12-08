@@ -69,14 +69,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "No host metrics from mnemonic for 15 minutes. Is Telegraf running on the host (service telegraf status)?"
+          summary: "No host metrics from edge for 15 minutes. Check the Telegraf container."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
               refId: A
-              expr: "absent_over_time(cpu_usage_idle{host=\"mnemonic\"}[10m])"
+              expr: "absent_over_time(cpu_usage_idle{host=\"edge\"}[10m])"
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -86,8 +86,8 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
-      - uid: pool-capacity
-        title: "ZFS pool filling up"
+      - uid: root-disk-capacity
+        title: "Root filesystem filling up"
         condition: B
         for: 30m
         noDataState: OK
@@ -95,14 +95,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Pool {{ $labels.pool }} is {{ $values.A.Value }}% full."
+          summary: "The Debian root filesystem is {{ $values.A.Value }}% full."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
               refId: A
-              expr: "max by (pool) (zfs_pool_capacity)"
+              expr: "max(disk_used_percent{host=\"edge\",path=\"/\"})"
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -112,84 +112,6 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [80] }
-      - uid: smart-health
-        title: "Disk SMART health failing"
-        condition: B
-        for: 0s
-        noDataState: OK
-        execErrState: Error
-        labels:
-          severity: critical
-        annotations:
-          summary: "SMART reports {{ $labels.device }} ({{ $labels.model }}) as unhealthy. Check `smartctl -a /dev/{{ $labels.device }}` and the latest backups."
-        data:
-          - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
-            datasourceUid: victoriametrics
-            model:
-              refId: A
-              expr: "min by (device, model) (smart_device_health_ok)"
-              instant: true
-          - refId: B
-            datasourceUid: __expr__
-            model:
-              refId: B
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator: { type: lt, params: [1] }
-      - uid: nvme-temperature
-        title: "NVMe running hot"
-        condition: B
-        for: 10m
-        noDataState: OK
-        execErrState: Error
-        labels:
-          severity: warning
-        annotations:
-          summary: "{{ $labels.device }} is at {{ $values.A.Value }} °C."
-        data:
-          - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
-            datasourceUid: victoriametrics
-            model:
-              refId: A
-              expr: "max by (device) (smart_device_temp_c)"
-              instant: true
-          - refId: B
-            datasourceUid: __expr__
-            model:
-              refId: B
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator: { type: gt, params: [70] }
-      - uid: cpu-temperature
-        title: "CPU running hot"
-        condition: B
-        for: 10m
-        noDataState: OK
-        execErrState: Error
-        labels:
-          severity: warning
-        annotations:
-          summary: "mnemonic's CPU is at {{ $values.A.Value }} °C."
-        data:
-          - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
-            datasourceUid: victoriametrics
-            model:
-              refId: A
-              expr: "max(amdtemp_celsius)"
-              instant: true
-          - refId: B
-            datasourceUid: __expr__
-            model:
-              refId: B
-              type: threshold
-              expression: A
-              conditions:
-                - evaluator: { type: gt, params: [85] }
       - uid: swap-usage
         title: "Host swapping"
         condition: B
@@ -199,14 +121,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "mnemonic has {{ $values.A.Value }}% of swap in use — something is short on memory."
+          summary: "edge has {{ $values.A.Value }}% of swap in use — something is short on memory."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
               refId: A
-              expr: "max(swap_used_percent{host=\"mnemonic\"})"
+              expr: "max(swap_used_percent{host=\"edge\"})"
               instant: true
           - refId: B
             datasourceUid: __expr__
