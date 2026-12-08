@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Homelab Linux recovery data to Filen
+Wants=network-online.target
+After=network-online.target homelab-linux.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@WORKDIR@
+ExecStart=@WORKDIR@/scripts/backup-upload.sh
+TimeoutStartSec=7200

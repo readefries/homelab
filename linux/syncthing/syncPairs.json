@@ -1,0 +1,14 @@
+[
+  {
+    "local": "/data/Documents",
+    "remote": "/Documents",
+    "syncMode": "twoWay",
+    "excludeDotFiles": true
+  },
+  {
+    "local": "/data/Music",
+    "remote": "/Music",
+    "syncMode": "twoWay",
+    "excludeDotFiles": true
+  }
+]

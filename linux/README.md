@@ -1,0 +1,139 @@
+# Linux recovery spike
+
+This directory is the Linux counterpart to `jails/`. It is deliberately local and
+non-production: no existing host, DNS record, backup, router, or FreeBSD jail is
+changed.
+
+The devcontainer uses the host's rootless Podman socket at
+`/var/run/user/1000/podman/podman.sock`. Rebuild the devcontainer after changing
+[`.devcontainer/Dockerfile`](../.devcontainer/Dockerfile) or
+[`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json). Ensure the
+host socket is enabled first:
+
+```sh
+systemctl --user enable --now podman.socket
+```
+
+The spike now prioritizes the mail recovery path:
+
+- Mail (Dovecot, Postfix, Rspamd, getmail and Unbound)
+- Caddy ingress
+- Vaultwarden
+- Radicale
+- Pocket-ID
+- Redis
+- Grafana, VictoriaMetrics and Telegraf
+- Syncthing with a two-way Filen mirror
+
+Immich/Postgres, Syncthing/Filen, UniFi and monitoring remain later work. Mail is
+included first because the mailbox and its restored Maildirs are the highest-priority
+recovery target.
+
+## Host preparation
+
+The repository can be copied to an eventual Linux host without knowing its final
+path in advance. From the checkout on that host:
+
+```sh
+./scripts/prepare.sh
+./scripts/preflight.sh
+./scripts/restore-download.sh all
+./scripts/restore-apply.sh all
+./scripts/install-host-units.sh
+loginctl enable-linger "$USER"
+systemctl --user enable --now homelab-linux.service
+systemctl --user enable --now homelab-linux-backup.timer
+systemctl --user start homelab-linux.service
+```
+
+Run `restore-apply.sh SERVICE --dry-run` first to validate and stage one or all
+archives without stopping services. A real apply keeps the previous bind-mount
+directories under `restore/previous-<timestamp>/` for rollback, then runs
+`verify-restore.sh` against IMAP folders, CalDAV collections and SQLite integrity.
+
+The systemd installer creates a user service for the Compose stack and a nightly
+03:00 Filen backup timer, but deliberately leaves both disabled until restored data
+has passed verification. The service loads the ignored root `.env.secrets` and
+`linux/.env`, so those files must be present before enabling it.
+
+## Start
+
+```sh
+cd linux
+./scripts/prepare.sh
+./scripts/compose.sh config
+./scripts/compose.sh up -d
+./scripts/smoke-test.sh
+./scripts/smoke-mail.sh
+```
+
+`prepare.sh` copies `.env.example` to the ignored `.env`. Replace every `change-me`
+value before starting. When the repository's ignored `.env.secrets` exists,
+`compose.sh` also loads it and uses the existing `*_MAIL_PASSWORD` and
+`SOVERIN_MAIL_PASSWORD` variables. `prepare.sh` also hashes the seven
+`CALDAV_*_PASSWORD` values into ignored `data/radicale-users/users`; plaintext
+values are never copied into versioned files.
+The example image tags are for the local spike; pin verified production images by
+digest before a real migration. The devcontainer uses the host-resolvable
+`host.containers.internal` name for smoke tests; set `SMOKE_HOST` when the Podman
+service is reached through another host name or address.
+
+Getmail is disabled by default so the spike cannot consume Soverin's live inbox.
+Set `MAIL_FETCH_ENABLED=true` only for a deliberate cutover or an isolated recovery
+test. The container exposes local test ports `${MAIL_SMTP_PORT}`, `${MAIL_IMAPS_PORT}`,
+`${MAIL_SUBMISSION_PORT}` and `${MAIL_MANAGESIEVE_PORT}`; these are not published by
+the real router or firewall.
+
+The local ingress listens on `${HTTP_PORT}` and routes by host header:
+
+```sh
+curl -H 'Host: edge.localhost' http://127.0.0.1:8080/
+curl -H 'Host: vaultwarden.localhost' http://127.0.0.1:8080/alive
+curl -H 'Host: auth.localhost' http://127.0.0.1:8080/
+```
+
+Grafana and Syncthing are LAN-only at `grafana.xs4some.nl` and
+`syncthing.xs4some.nl`. Syncthing peers outside the LAN reach sync traffic at
+`172.16.31.1:22000`; WireGuard client configurations must include
+`172.16.31.0/24`.
+
+`Documents` and `Music` are restored one-way from Filen before the persistent
+two-way mirror is enabled. A fresh host gets a new Syncthing device ID and must be
+paired with every client; existing folder contents are not used to infer that ID.
+
+## Data layout
+
+All application state is under the ignored `data/` directory. A future restore must
+stop the target service, extract its Filen archive into the corresponding directory,
+fix ownership inside the container, run integrity checks, and then start it.
+
+The mail backup extracts to `data/mail/` with the original
+`xs4some.nl/<mailbox>/Maildir` layout. Getmail deduplication state is separate under
+`data/getmail/` and TLS material is generated locally under `data/mail-tls/`.
+
+Configuration is versioned under `config/`; secrets remain in `.env`, which is
+ignored.
+
+## Validation criteria
+
+The spike is complete when:
+
+1. every container becomes healthy, including mail's Postfix and Dovecot processes;
+2. mail accepts authenticated IMAP/ManageSieve/submission connections and delivers to
+   the restored Maildirs;
+3. Caddy routes all three application hostnames;
+4. an app can write state and restart without losing it;
+5. a real Filen archive can be extracted into a stopped container volume;
+6. restored mail and the lower-priority applications expose the expected state.
+
+For Syncthing, verify both folder counts and a complete first Filen mirror cycle
+before enabling device pairing. `FILEN_SYNC_ENABLED` remains false until this check
+has completed.
+
+Remove the lab without deleting the repository:
+
+```sh
+./scripts/compose.sh down
+```
+
+Use `./scripts/compose.sh down -v` only when the named Caddy volumes may be discarded.

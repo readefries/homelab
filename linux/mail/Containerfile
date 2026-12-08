@@ -1,0 +1,40 @@
+FROM docker.io/library/debian:bookworm-slim
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        dovecot-core \
+        dovecot-imapd \
+        dovecot-lmtpd \
+        dovecot-managesieved \
+        dovecot-sieve \
+        getmail6 \
+        openssl \
+        postfix \
+        postfix-lmdb \
+        python3 \
+        rspamd \
+        supervisor \
+        unbound \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --gid 5000 vmail \
+    && useradd --uid 5000 --gid 5000 --home-dir /var/mail/vhosts --shell /usr/sbin/nologin vmail
+
+COPY entrypoint.py /usr/local/bin/mail-entrypoint
+COPY supervisord.conf /etc/supervisor/supervisord.conf
+COPY mail-route.py /usr/local/libexec/mail-route
+COPY fetch-mail.sh /usr/local/bin/fetch-mail
+COPY sync-mail-cert.sh /usr/local/bin/sync-mail-cert
+COPY mailboxes.json /etc/mail-recovery/mailboxes.json
+
+RUN chmod 0755 \
+        /usr/local/bin/mail-entrypoint \
+        /usr/local/bin/fetch-mail \
+        /usr/local/bin/sync-mail-cert \
+        /usr/local/libexec/mail-route
+
+EXPOSE 25 587 993 4190
+
+ENTRYPOINT ["/usr/local/bin/mail-entrypoint"]
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

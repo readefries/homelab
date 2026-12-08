@@ -1,0 +1,138 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+service_list=${1:-all}
+dry_run=false
+if [ "${2:-}" = "--dry-run" ]; then
+  dry_run=true
+elif [ -n "${2:-}" ]; then
+  echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden] [--dry-run]" >&2
+  exit 64
+fi
+
+case "$service_list" in
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
+  *)
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm] [--dry-run]" >&2
+    exit 64
+    ;;
+esac
+
+compose_service() {
+  case "$1" in
+    mail) echo mail ;;
+    caldav) echo radicale ;;
+    pocket_id) echo pocket-id ;;
+    vaultwarden) echo vaultwarden ;;
+    metrics_grafana) echo grafana ;;
+    metrics_vm) echo victoria-metrics ;;
+  esac
+}
+
+data_directory() {
+  case "$1" in
+    mail) echo mail ;;
+    caldav) echo radicale ;;
+    pocket_id) echo pocket-id ;;
+    vaultwarden) echo vaultwarden ;;
+    metrics_grafana) echo grafana ;;
+    metrics_vm) echo victoria-metrics ;;
+  esac
+}
+
+stamp=$(date +%Y%m%d-%H%M%S)
+stage_root="restore/staged-$stamp"
+previous_root="restore/previous-$stamp"
+mkdir -p "$stage_root" "$previous_root"
+
+for service in $services; do
+  archive=$(find "restore/filen/$service" -maxdepth 1 -type f \
+    -name 'backup-*.tar.gz' | sort | tail -1)
+  if [ -z "$archive" ]; then
+    echo "No downloaded archive for $service; run restore-download.sh first." >&2
+    exit 1
+  fi
+
+  mkdir -p "$stage_root/$service"
+  gzip -t "$archive"
+  tar -xzf "$archive" -C "$stage_root/$service"
+  if [ "$service" = metrics_vm ]; then
+    snapshot=$(find "$stage_root/$service" -mindepth 1 -maxdepth 1 -type d | head -1)
+    if [ -z "$snapshot" ] || [ ! -d "$snapshot/data" ] || [ ! -d "$snapshot/metadata" ]; then
+      echo "metrics_vm: archive does not contain a VictoriaMetrics snapshot" >&2
+      exit 1
+    fi
+    mv "$snapshot/data" "$snapshot/metadata" "$stage_root/$service/"
+    rmdir "$snapshot"
+  fi
+  echo "$service: staged $(du -sh "$stage_root/$service" | cut -f1) from ${archive#restore/filen/}"
+done
+
+if [ "$dry_run" = true ]; then
+  echo "Dry run: all selected archives extracted and validated in $stage_root."
+  exit 0
+fi
+
+compose_services=
+for service in $services; do
+  compose_services="$compose_services $(compose_service "$service")"
+done
+
+# shellcheck disable=SC2086
+./scripts/compose.sh stop $compose_services
+
+mount_target=$(findmnt -nr -o TARGET -T "$PWD")
+mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
+host_linux="${mount_root}${PWD#"$mount_target"}"
+
+move_spec=
+for service in $services; do
+  data=$(data_directory "$service")
+  move_spec="$move_spec $service:$data"
+done
+
+# A helper handles numeric ownership left by UID-mapped rootless containers. Only
+# this linux directory is mounted.
+STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
+  --env STAMP \
+  --env MOVE_SPEC \
+  --volume "$host_linux:/workspace:z" \
+  docker.io/library/alpine:latest sh -ec '
+    mkdir -p "/workspace/restore/previous-$STAMP"
+    for spec in $MOVE_SPEC; do
+      service=${spec%%:*}
+      data=${spec#*:}
+      mv "/workspace/data/$data" "/workspace/restore/previous-$STAMP/$data"
+      mv "/workspace/restore/staged-$STAMP/$service" "/workspace/data/$data"
+    done
+  '
+
+# shellcheck disable=SC2086
+./scripts/compose.sh up -d --force-recreate --no-deps $compose_services
+
+for service in $services; do
+  container="$(compose_service "$service")"
+  attempt=0
+  while [ "$attempt" -lt 60 ]; do
+    health=$(podman inspect --format \
+      '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+      "$container" 2>/dev/null || true)
+    if [ "$health" = healthy ] || [ "$health" = running ]; then
+      echo "$service: $health"
+      break
+    fi
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+  if [ "$attempt" -eq 60 ]; then
+    echo "$service: did not become healthy" >&2
+    exit 1
+  fi
+done
+
+./scripts/verify-restore.sh "$service_list"
+
+echo "Restore $stamp completed. Previous local data is in $previous_root."

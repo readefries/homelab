@@ -1,0 +1,44 @@
+[root]
+user = .+
+collection = ^$
+permissions = R
+
+[owner-full]
+user = .+
+collection = {user}(/.*)?
+permissions = RWrw
+
+[readefries-reads-writes-kids]
+user = ^readefries$
+collection = ^(hannah|piter)(/.*)?$
+permissions = rw
+
+[coparents-read-write-kids]
+user = ^(elizabeth|arthur)$
+collection = ^(hannah|piter)(/.*)?$
+permissions = rw
+
+[coparents-read-write-each-other]
+user = ^elizabeth$
+collection = ^arthur(/.*)?$
+permissions = rw
+
+[coparents-read-write-each-other-2]
+user = ^arthur$
+collection = ^elizabeth(/.*)?$
+permissions = rw
+
+[couple-read-write-each-other]
+user = ^obe$
+collection = ^geertje(/.*)?$
+permissions = rw
+
+[couple-read-write-each-other-2]
+user = ^geertje$
+collection = ^obe(/.*)?$
+permissions = rw
+
+[default]
+user = .*
+collection = .*
+permissions =

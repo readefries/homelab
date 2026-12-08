@@ -1,0 +1,97 @@
+{
+	email readefries@xs4some.nl
+}
+
+(security_headers) {
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), camera=(), microphone=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'"
+		-Server
+	}
+}
+
+(security_headers_no_csp) {
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), camera=(), microphone=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+vaultwarden.xs4some.nl {
+	@admin_wan {
+		path /admin /admin/*
+		not remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	}
+	handle @admin_wan {
+		respond "Forbidden" 403
+	}
+	handle {
+		reverse_proxy 127.0.0.1:18080
+	}
+}
+
+caldav.xs4some.nl {
+	import security_headers
+	reverse_proxy 127.0.0.1:15232
+}
+
+auth.xs4some.nl {
+	import security_headers_no_csp
+	reverse_proxy 127.0.0.1:11411
+}
+
+grafana.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy 127.0.0.1:13000
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
+syncthing.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy 127.0.0.1:18384
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
+edge.xs4some.nl {
+	import security_headers
+	respond "edge ingress OK" 200
+}
+
+mail.xs4some.nl {
+	tls {
+		reuse_private_keys
+	}
+	respond "Not Found" 404
+}
+
+http://vaultwarden.localhost {
+	reverse_proxy 127.0.0.1:18080
+}
+
+http://caldav.localhost {
+	reverse_proxy 127.0.0.1:15232
+}
+
+http://auth.localhost {
+	reverse_proxy 127.0.0.1:11411
+}
+
+http://edge.localhost {
+	respond "Linux recovery lab OK" 200
+}

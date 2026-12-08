@@ -1,0 +1,63 @@
+{
+  "domain": "xs4some.nl",
+  "hostname": "mail.xs4some.nl",
+  "fallback": "readefries@xs4some.nl",
+  "domains": [
+    "xs4some.nl",
+    "readefries.nl",
+    "readefries.xs4some.nl",
+    "hbruinsma.xs4some.nl"
+  ],
+  "mailboxes": [
+    {
+      "login": "readefries@xs4some.nl",
+      "password_env": "MAIL_PASSWORD_READEFRIES",
+      "aliases": [
+        "hbruinsma@xs4some.nl",
+        "hendrik@xs4some.nl",
+        "hindrik@xs4some.nl",
+        "glitch@xs4some.nl",
+        "abnamro@xs4some.nl",
+        "admin@xs4some.nl",
+        "hostmaster@xs4some.nl",
+        "postmaster@xs4some.nl",
+        "abuse@xs4some.nl",
+        "de@readefries.nl"
+      ],
+      "subdomains": [
+        "readefries.xs4some.nl",
+        "hbruinsma.xs4some.nl"
+      ]
+    },
+    {
+      "login": "piter@xs4some.nl",
+      "password_env": "MAIL_PASSWORD_PITER",
+      "aliases": ["piterbruinsma@xs4some.nl"],
+      "copy_to": ["readefries@xs4some.nl"]
+    },
+    {
+      "login": "hannah@xs4some.nl",
+      "password_env": "MAIL_PASSWORD_HANNAH",
+      "aliases": ["hannahbruinsma@xs4some.nl"],
+      "copy_to": ["readefries@xs4some.nl"]
+    },
+    {
+      "login": "obe@xs4some.nl",
+      "password_env": "MAIL_PASSWORD_OBE",
+      "aliases": [
+        "obebruinsma@xs4some.nl",
+        "obruinsma@xs4some.nl",
+        "sjonger@xs4some.nl"
+      ]
+    },
+    {
+      "login": "geertje@xs4some.nl",
+      "password_env": "MAIL_PASSWORD_GEERTJE",
+      "aliases": [
+        "geertjeharingsma@xs4some.nl",
+        "gharingsma@xs4some.nl",
+        "gaharingsma@xs4some.nl"
+      ]
+    }
+  ]
+}

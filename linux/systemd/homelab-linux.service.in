@@ -1,0 +1,18 @@
+[Unit]
+Description=Homelab Linux recovery stack
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@WORKDIR@
+ExecStartPre=@WORKDIR@/scripts/preflight.sh
+ExecStart=@WORKDIR@/scripts/compose.sh up -d --build
+ExecReload=@WORKDIR@/scripts/compose.sh up -d --build
+ExecStop=@WORKDIR@/scripts/compose.sh down
+TimeoutStartSec=600
+TimeoutStopSec=180
+
+[Install]
+WantedBy=default.target
