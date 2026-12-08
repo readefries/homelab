@@ -13,7 +13,7 @@
 # Checks (from the router's side):
 #   - icmp     172.16.31.1      the edge VPS (its wg-edge address): VPS up AND the tunnel works
 #   - tcp-conn 172.16.3.7:53    DNS itself (the adguard container on this router)
-#   - tcp-conn 10.20.0.11:443   the edge's ingress (Caddy), over wg-edge
+#   - tcp-conn 172.16.31.1:443  the Debian edge's ingress (Caddy), over wg-edge
 # Three separate entries rather than one, so the alert says WHAT is down: a crashed
 # AdGuard or Caddy fires only its own; the edge dying fires host + ingress.
 #
@@ -27,7 +27,7 @@
 #
 # Test with /tool netwatch print detail, then stop AdGuard for a minute
 # (/container stop adguard — mind the ssh alias, see router/README.md) or, for the edge
-# entries, block 10.20.0.11 briefly.
+# entries, block 172.16.31.1 briefly.
 #
 # Header fields are comma-separated in /tool fetch, so keep commas out of titles.
 
@@ -55,12 +55,12 @@
         http-header-field=\"Title: DNS back up,Priority: default,Tags: white_check_mark\" \
         http-data=\"172.16.3.7:53 accepting connections again.\" } on-error={ :log warning \"netwatch: ntfy send failed (dns up)\" }")
 
-/tool netwatch add name=edge-ingress type=tcp-conn host=10.20.0.11 port=443 interval=1m startup-delay=5m \
+/tool netwatch add name=edge-ingress type=tcp-conn host=172.16.31.1 port=443 interval=1m startup-delay=5m \
     comment="ingress (Caddy) on the edge VPS, over wg-edge" \
     down-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: ingress DOWN (router netwatch),Priority: high,Tags: warning\" \
-        http-data=\"10.20.0.11:443 not accepting connections - the edge ingress jail / Caddy is down. Vaultwarden, Immich, Grafana and the other sites are unreachable.\" } on-error={ :log warning \"netwatch: ntfy send failed (edge-ingress down)\" }") \
+        http-data=\"172.16.31.1:443 not accepting connections - the Debian edge ingress / Caddy is down. Vaultwarden, CalDAV and Pocket-ID are unreachable.\" } on-error={ :log warning \"netwatch: ntfy send failed (edge-ingress down)\" }") \
     up-script=(":do { /tool fetch url=\"https://ntfy.sh/$topic\" http-method=post output=none \
         http-header-field=\"Title: ingress back up,Priority: default,Tags: white_check_mark\" \
-        http-data=\"10.20.0.11:443 accepting connections again.\" } on-error={ :log warning \"netwatch: ntfy send failed (edge-ingress up)\" }")
+        http-data=\"172.16.31.1:443 accepting connections again.\" } on-error={ :log warning \"netwatch: ntfy send failed (edge-ingress up)\" }")
 }

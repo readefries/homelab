@@ -28,8 +28,8 @@
 /ip address add address=172.16.31.254/24 interface=wg-edge comment="wg-edge tunnel (edge VPS = .1)"
 
 /interface wireguard peers
-add interface=wg-edge name=edge public-key="WWPgT0zFJC/Ix3vi+y/Ky4NYma6Y9pvoIclvU0f3oS8=" \
-    allowed-address=172.16.31.1/32,10.20.0.0/24 comment="edge.xs4some.nl (OVH VPS); key generated on the edge"
+add interface=wg-edge name=edge public-key="+4GZFQH01SVr+UDMyHv/IXGXMTmbS4zIje5/yOgvDW0=" \
+    allowed-address=172.16.31.1/32,10.20.0.0/24 comment="edge.xs4some.nl Debian recovery host; key generated on the edge"
 
 /ip route add dst-address=10.20.0.0/24 gateway=wg-edge comment="edge VPS jails (over wg-edge)"
 
@@ -39,12 +39,13 @@ add chain=input action=accept in-interface-list=WAN protocol=udp dst-port=51821 
 add chain=forward action=accept in-interface=wg-edge out-interface=bridge dst-address=172.16.3.0/24 comment="fwd: edge VPS -> home jails only" place-before=[find comment="fwd: drop everything else"]
 add chain=forward action=accept in-interface-list=LAN out-interface=wg-edge comment="fwd: LAN/WireGuard -> edge VPS" place-before=[find comment="fwd: drop everything else"]
 
-# SNMP for the metrics jail on the edge (10.20.0.25, since 2026-11-28): the router itself
-# only accepts ICMP from wg-edge, and the SNMPv3 user `metrics` was limited to the old
-# jail address. Applied live.
-/snmp community set [find name=metrics] addresses=172.16.3.25/32,10.20.0.25/32
+# SNMP for metrics on the Debian edge host: the router otherwise only accepts ICMP
+# from wg-edge, and the SNMPv3 user `metrics` is restricted to the known collectors.
+/snmp community set [find name=metrics] addresses=172.16.3.25/32,172.16.31.1/32
 /ip firewall filter
-add chain=input action=accept in-interface=wg-edge protocol=udp dst-port=161 src-address=10.20.0.25 comment="in: SNMP from the edge metrics jail" place-before=[find comment="in: drop everything else (WAN)"]
+add chain=input action=accept protocol=udp in-interface=wg-edge src-address=172.16.31.1 \
+    dst-address=172.16.3.254 dst-port=161 comment="in: SNMP from the Debian edge metrics host" \
+    place-before=[find comment="in: drop everything else (WAN)"]
 
 # ------------------------------------------------------------ afterwards
 # Hand the router's public key to the edge, then run the edge play again:

@@ -56,11 +56,11 @@ add chain=forward action=accept in-interface=wg-home out-interface=bridge commen
 add interface=wg-home name=hendrik-phone private-key=auto allowed-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
 add interface=wg-home name=hendrik-laptop private-key=auto allowed-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
 
 # ------------------------------------------------------- later: Back To Home
 # Only once every device is on wg-home and Tailscale is retired. Not run by this import.

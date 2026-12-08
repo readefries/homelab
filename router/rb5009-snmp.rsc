@@ -2,7 +2,7 @@
 # dashboard), and nothing else. Applied 2026-11-05.
 #
 # - SNMPv3 authPriv only (SHA1 auth + AES encryption), community/user `metrics`,
-#   answering only 172.16.3.25 (the metrics jail).
+#   answering the metrics source on the LAN and the Debian edge tunnel.
 # - The factory `public` community (v1/v2c, no auth, addresses ::/0) can't be removed;
 #   it's locked to ::1 with no read access, so enabling SNMP doesn't expose the router
 #   to unauthenticated reads from the whole LAN.
@@ -16,7 +16,7 @@
 #   /import file=rb5009-snmp.rsc verbose=yes
 
 /snmp community set [find default=yes] addresses=::1/128 read-access=no write-access=no
-/snmp community add name=metrics addresses=172.16.3.25/32 security=private \
+/snmp community add name=metrics addresses=172.16.3.25/32,172.16.31.1/32 security=private \
     authentication-protocol=SHA1 authentication-password="<AUTH_PASSWORD>" \
     encryption-protocol=AES encryption-password="<PRIV_PASSWORD>" \
     read-access=yes write-access=no

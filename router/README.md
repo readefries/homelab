@@ -390,10 +390,12 @@ out over cellular, even on wifi (the Jolla's Immich app timed out until the mode
 confirmed with the interface counters and by the route vanishing in airplane mode). So AdGuard
 answers **`172.16.3.50`** for the edge-hosted LAN names (byld, syncthing, zigbee, unifi, dns,
 grafana, vaultwarden), a /32 on the router's bridge that [`rb5009-edge-vip.rsc`](rb5009-edge-vip.rsc)
-dst-nats (tcp 80/443, udp 443) to the edge ingress `10.20.0.11` over wg-edge. No masquerade:
+dst-nats (tcp 80/443, udp 443) to the Debian edge ingress `172.16.31.1` over wg-edge. No masquerade:
 Caddy still sees the client's own address, so the `@lan` guards work. A new edge-hosted name
-needs its AdGuard rewrite pointed at `172.16.3.50`, not `10.20.0.11`. Direct use of
-`10.20.0.x` from the router, the shell container and WireGuard clients still works.
+needs its AdGuard rewrite pointed at `172.16.3.50`, not the edge's host address. Direct use of `172.16.31.1` from the
+router, shell container and WireGuard clients still works; regenerated client configs
+include `172.16.31.0/24` so Syncthing can use `172.16.31.1:22000` from anywhere over
+WireGuard.
 
 ### DoT: dropped (2026-11-12)
 
