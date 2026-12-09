@@ -33,13 +33,13 @@ verify_mail() {
 }
 
 verify_caldav() {
-  files=$(podman exec radicale \
+  files=$(podman exec --user radicale radicale \
     find /data/collections -type f | wc -l | tr -d ' ')
   if [ "$files" -eq 0 ]; then
     echo "caldav: no restored collection files found" >&2
     exit 1
   fi
-  podman exec radicale \
+  podman exec --user radicale radicale \
     test -f /data/collections/collection-db/sharing.csv
   echo "caldav: $files restored files"
 }

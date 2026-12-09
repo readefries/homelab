@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -9,6 +10,10 @@ CONFIG = json.loads(Path("/etc/mail-recovery/mailboxes.json").read_text())
 VMAIL_ROOT = Path("/var/mail/vhosts")
 GETMAIL_ROOT = Path("/var/lib/getmail")
 TLS_ROOT = Path("/etc/mail-recovery/tls")
+CONFIG_ROOT = Path(os.environ.get("MAIL_CONFIG_ROOT", "/etc"))
+DOVECOT_ROOT = CONFIG_ROOT / "dovecot"
+POSTFIX_ROOT = CONFIG_ROOT / "postfix"
+UNBOUND_ROOT = CONFIG_ROOT / "unbound"
 
 
 def write(path: str, content: str, mode: int = 0o644) -> None:
@@ -31,6 +36,71 @@ def required_env(name: str) -> str:
     if not value:
         raise SystemExit(f"Required environment variable {name} is not set")
     return value
+
+
+def prepare_runtime() -> None:
+    if CONFIG_ROOT == Path("/etc"):
+        return
+
+    shutil.copytree(
+        "/usr/share/mail-runtime/defaults/dovecot",
+        DOVECOT_ROOT,
+        dirs_exist_ok=True,
+    )
+    shutil.copytree(
+        "/usr/share/mail-runtime/defaults/postfix",
+        POSTFIX_ROOT,
+        dirs_exist_ok=True,
+    )
+    UNBOUND_ROOT.mkdir(parents=True, exist_ok=True)
+
+    spool = Path("/var/spool/postfix")
+    spool.chmod(0o755)
+    subprocess.run(["chown", "root:root", spool], check=True)
+    if not (spool / "private").exists():
+        subprocess.run(
+            [
+                "cp",
+                "-a",
+                "/usr/share/mail-runtime/postfix-spool/.",
+                str(spool),
+            ],
+            check=True,
+        )
+
+    for name in [
+        "active",
+        "bounce",
+        "corrupt",
+        "defer",
+        "deferred",
+        "flush",
+        "hold",
+        "incoming",
+        "private",
+        "saved",
+        "trace",
+    ]:
+        directory = spool / name
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(0o700)
+        subprocess.run(["chown", "-R", "postfix:root", directory], check=True)
+
+    for name, mode in [("maildrop", 0o1730), ("public", 0o2710)]:
+        directory = spool / name
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(mode)
+        subprocess.run(["chown", "-R", "postfix:postdrop", directory], check=True)
+
+    for directory, owner, mode in [
+        (VMAIL_ROOT, "vmail:vmail", 0o755),
+        (Path("/var/lib/postfix"), "postfix:postfix", 0o755),
+        (Path("/var/lib/rspamd"), "_rspamd:_rspamd", 0o750),
+        (Path("/var/log/rspamd"), "_rspamd:_rspamd", 0o750),
+    ]:
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(mode)
+        subprocess.run(["chown", owner, directory], check=True)
 
 
 def generate_tls() -> None:
@@ -76,9 +146,9 @@ def configure_dovecot() -> None:
         )
         users.append(f"{mailbox['login']}:{result.stdout.strip()}")
 
-    write("/etc/dovecot/users", "\n".join(users) + "\n", 0o640)
+    write(str(DOVECOT_ROOT / "users"), "\n".join(users) + "\n", 0o640)
     write(
-        "/etc/dovecot/dovecot.conf",
+        str(DOVECOT_ROOT / "dovecot.conf"),
         f"""protocols = imap lmtp sieve
 listen = *, ::
 ssl = required
@@ -91,7 +161,7 @@ auth_username_format = %Lu
 disable_plaintext_auth = yes
 passdb {{
   driver = passwd-file
-  args = scheme=BLF-CRYPT username_format=%Lu /etc/dovecot/users
+  args = scheme=BLF-CRYPT username_format=%Lu {DOVECOT_ROOT}/users
 }}
 userdb {{
   driver = static
@@ -169,13 +239,13 @@ protocol imap {{
 }}
 plugin {{
   sieve = file:~/sieve;active=~/.dovecot.sieve
-  sieve_before = /etc/dovecot/sieve-before.sieve
+  sieve_before = {DOVECOT_ROOT}/sieve-before.sieve
 }}
 log_path = /dev/stderr
 """,
     )
     write(
-        "/etc/dovecot/sieve-before.sieve",
+        str(DOVECOT_ROOT / "sieve-before.sieve"),
         """require ["fileinto", "mailbox"];
 if header :is "X-Spam" "Yes" {
   fileinto :create "Junk";
@@ -190,7 +260,7 @@ def configure_postfix() -> None:
     relay_host = os.environ.get("MAIL_RELAY_HOST", "smtp.soverin.net")
     relay_port = os.environ.get("MAIL_RELAY_PORT", "587")
     write(
-        "/etc/postfix/main.cf",
+        str(POSTFIX_ROOT / "main.cf"),
         f"""compatibility_level = 3.6
 myhostname = {CONFIG['hostname']}
 mydomain = {CONFIG['domain']}
@@ -202,17 +272,17 @@ local_transport = error:local delivery is disabled
 mynetworks = 127.0.0.0/8 [::1]/128
 relayhost = [{relay_host}]:{relay_port}
 smtp_sasl_auth_enable = yes
-smtp_sasl_password_maps = lmdb:/etc/postfix/sasl_passwd
+smtp_sasl_password_maps = lmdb:{POSTFIX_ROOT}/sasl_passwd
 smtp_sasl_security_options = noanonymous
 smtp_sasl_tls_security_options = noanonymous
 smtp_tls_security_level = secure
 smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
 virtual_mailbox_domains = {domains}
-virtual_mailbox_maps = lmdb:/etc/postfix/vmailbox
-virtual_alias_maps = lmdb:/etc/postfix/virtual
+virtual_mailbox_maps = lmdb:{POSTFIX_ROOT}/vmailbox
+virtual_alias_maps = lmdb:{POSTFIX_ROOT}/virtual
 virtual_transport = lmtp:unix:private/dovecot-lmtp
 recipient_delimiter = +
-smtpd_sender_login_maps = lmdb:/etc/postfix/sender_logins
+smtpd_sender_login_maps = lmdb:{POSTFIX_ROOT}/sender_logins
 smtpd_tls_cert_file = /etc/mail-recovery/tls/fullchain.pem
 smtpd_tls_key_file = /etc/mail-recovery/tls/key.pem
 smtpd_tls_security_level = may
@@ -226,16 +296,18 @@ smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_relay_restrictions = permit_sasl_authenticated, reject
 smtpd_recipient_restrictions = permit_sasl_authenticated, reject
-header_checks = regexp:/etc/postfix/submission_header_checks
+header_checks = regexp:{POSTFIX_ROOT}/submission_header_checks
 message_size_limit = 52428800
 mailbox_size_limit = 0
 alias_maps =
 alias_database =
+maillog_file_prefixes = /dev/stderr
+maillog_file = /dev/stderr
 """,
     )
 
     write(
-        "/etc/postfix/master.cf",
+        str(POSTFIX_ROOT / "master.cf"),
         """smtp inet n - n - - smtpd
   -o smtpd_sasl_auth_enable=no
   -o smtpd_milters=inet:127.0.0.1:11332
@@ -273,6 +345,7 @@ virtual unix - n n - - virtual
 lmtp unix - - n - - lmtp
 anvil unix - - n - 1 anvil
 scache unix - - n - 1 scache
+postlog unix-dgram n - n - 1 postlogd
 """,
     )
 
@@ -299,18 +372,24 @@ scache unix - - n - 1 scache
         "vmailbox": vmailbox,
         "sender_logins": sender_logins,
     }.items():
-        write(f"/etc/postfix/{name}", "\n".join(content) + "\n")
-        subprocess.run(["postmap", f"lmdb:/etc/postfix/{name}"], check=True)
+        write(str(POSTFIX_ROOT / name), "\n".join(content) + "\n")
+        subprocess.run(
+            ["postmap", "-c", str(POSTFIX_ROOT), f"lmdb:{POSTFIX_ROOT / name}"],
+            check=True,
+        )
 
     soverin_password = os.environ.get("MAIL_SOVERIN_PASSWORD", "disabled")
     write(
-        "/etc/postfix/sasl_passwd",
+        str(POSTFIX_ROOT / "sasl_passwd"),
         f"[{relay_host}]:{relay_port} {CONFIG['fallback']}:{soverin_password}\n",
         0o600,
     )
-    subprocess.run(["postmap", "lmdb:/etc/postfix/sasl_passwd"], check=True)
+    subprocess.run(
+        ["postmap", "-c", str(POSTFIX_ROOT), f"lmdb:{POSTFIX_ROOT / 'sasl_passwd'}"],
+        check=True,
+    )
     write(
-        "/etc/postfix/submission_header_checks",
+        str(POSTFIX_ROOT / "submission_header_checks"),
         r"/^Received: from .* by mail\.xs4some\.nl \(Postfix\) with ESMTPSA/ IGNORE"
         "\n",
     )
@@ -318,8 +397,8 @@ scache unix - - n - 1 scache
 
 def configure_rspamd() -> None:
     write(
-        "/etc/unbound/unbound.conf",
-        """server:
+        str(UNBOUND_ROOT / "unbound.conf"),
+        f"""server:
   interface: 127.0.0.1
   port: 5353
   access-control: 127.0.0.0/8 allow
@@ -328,7 +407,7 @@ def configure_rspamd() -> None:
   hide-version: yes
   prefetch: yes
   username: unbound
-  directory: /etc/unbound
+  directory: {UNBOUND_ROOT}
   chroot: ""
 """,
     )
@@ -391,7 +470,7 @@ def prepare_data() -> None:
     Path("/var/log/getmail.log").touch()
     subprocess.run(["chown", "-R", "vmail:vmail", VMAIL_ROOT, GETMAIL_ROOT], check=True)
     subprocess.run(["chown", "vmail:vmail", "/var/log/getmail.log"], check=True)
-    subprocess.run(["chown", "root:dovecot", "/etc/dovecot/users"], check=True)
+    subprocess.run(["chown", "root:dovecot", DOVECOT_ROOT / "users"], check=True)
     for mailbox in CONFIG["mailboxes"]:
         home = VMAIL_ROOT / mailbox["login"].split("@", 1)[1] / mailbox["login"].split("@", 1)[0]
         (home / "sieve").mkdir(parents=True, exist_ok=True)
@@ -399,13 +478,14 @@ def prepare_data() -> None:
 
 
 def main() -> None:
+    prepare_runtime()
     generate_tls()
     configure_dovecot()
     configure_postfix()
     configure_rspamd()
     configure_getmail()
     prepare_data()
-    subprocess.run(["sievec", "/etc/dovecot/sieve-before.sieve"], check=True)
+    subprocess.run(["sievec", DOVECOT_ROOT / "sieve-before.sieve"], check=True)
     os.execvp(os.sys.argv[1], os.sys.argv[1:])
 
 

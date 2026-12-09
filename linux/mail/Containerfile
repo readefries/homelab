@@ -27,8 +27,13 @@ COPY mail-route.py /usr/local/libexec/mail-route
 COPY fetch-mail.sh /usr/local/bin/fetch-mail
 COPY sync-mail-cert.sh /usr/local/bin/sync-mail-cert
 COPY mailboxes.json /etc/mail-recovery/mailboxes.json
+COPY supervisord-readonly.conf /etc/supervisor/supervisord-readonly.conf
 
-RUN chmod 0755 \
+RUN mkdir -p /usr/share/mail-runtime/defaults \
+    && cp -a /etc/dovecot /usr/share/mail-runtime/defaults/dovecot \
+    && cp -a /etc/postfix /usr/share/mail-runtime/defaults/postfix \
+    && cp -a /var/spool/postfix /usr/share/mail-runtime/postfix-spool \
+    && chmod 0755 \
         /usr/local/bin/mail-entrypoint \
         /usr/local/bin/fetch-mail \
         /usr/local/bin/sync-mail-cert \

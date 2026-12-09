@@ -17,6 +17,8 @@ mkdir -p \
   data/mail \
   data/getmail \
   data/mail-tls \
+  data/mail-runtime/postfix-spool \
+  data/mail-runtime/rspamd \
   data/grafana \
   data/victoria-metrics/snapshots \
   data/syncthing-config \

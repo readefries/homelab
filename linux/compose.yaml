@@ -15,18 +15,33 @@ services:
       - ${LINUX_HOST_ROOT:-.}/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
       - caddy-data:/data
       - caddy-config:/config
-    depends_on:
-      vaultwarden:
-        condition: service_healthy
-      radicale:
-        condition: service_healthy
-      pocket-id:
-        condition: service_healthy
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
 
   vaultwarden:
     <<: *common
     container_name: vaultwarden
     image: ${VAULTWARDEN_IMAGE:?set VAULTWARDEN_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
     ports:
       - "127.0.0.1:18080:8080"
     environment:
@@ -47,6 +62,21 @@ services:
     <<: *common
     container_name: radicale
     image: ${RADICALE_IMAGE:?set RADICALE_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
+    environment:
+      TAKE_FILE_OWNERSHIP: "false"
     ports:
       - "127.0.0.1:15232:5232"
     volumes:
@@ -63,6 +93,20 @@ services:
     <<: *common
     container_name: pocket-id
     image: ${POCKET_ID_IMAGE:?set POCKET_ID_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
     ports:
       - "127.0.0.1:11411:1411"
     environment:
@@ -83,6 +127,20 @@ services:
     <<: *common
     container_name: redis
     image: ${REDIS_IMAGE:?set REDIS_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
     command:
       - redis-server
       - --requirepass
@@ -109,7 +167,24 @@ services:
     build:
       context: ./mail
       dockerfile: Containerfile
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - NET_BIND_SERVICE
+      - SYS_CHROOT
+      - SETGID
+      - SETUID
+    read_only: true
+    mem_limit: 1g
+    cpus: 1
     environment:
+      MAIL_CONFIG_ROOT: /run/mail-config
       MAIL_PASSWORD_READEFRIES: ${READEFRIES_MAIL_PASSWORD:?set READEFRIES_MAIL_PASSWORD}
       MAIL_PASSWORD_PITER: ${PITER_MAIL_PASSWORD:?set PITER_MAIL_PASSWORD}
       MAIL_PASSWORD_HANNAH: ${HANNAH_MAIL_PASSWORD:?set HANNAH_MAIL_PASSWORD}
@@ -121,15 +196,30 @@ services:
       MAIL_RELAY_HOST: ${MAIL_RELAY_HOST:-smtp.soverin.net}
       MAIL_RELAY_PORT: ${MAIL_RELAY_PORT:-587}
       TZ: ${TZ:-UTC}
+    command:
+      - /usr/bin/supervisord
+      - -c
+      - /etc/supervisor/supervisord-readonly.conf
+    tmpfs:
+      - /tmp
+      - /run
+      - /var/lib/dovecot
+      - /var/lib/postfix
+      - /var/log
+      - /etc/rspamd/local.d
     volumes:
       - ${LINUX_HOST_ROOT:-.}/data/mail:/var/mail/vhosts:z
       - ${LINUX_HOST_ROOT:-.}/data/getmail:/var/lib/getmail:z
       - ${LINUX_HOST_ROOT:-.}/data/mail-tls:/etc/mail-recovery/tls:z
+      - ${LINUX_HOST_ROOT:-.}/data/mail-runtime/postfix-spool:/var/spool/postfix:z
+      - ${LINUX_HOST_ROOT:-.}/data/mail-runtime/rspamd:/var/lib/rspamd:z
       - caddy-data:/mnt/caddy-data:ro
     healthcheck:
       test:
         - CMD-SHELL
-        - dovecot -a >/dev/null && postfix status && rspamc stat >/dev/null
+        - doveconf -c /run/mail-config/dovecot/dovecot.conf -h protocols >/dev/null
+          && postfix -c /run/mail-config/postfix status
+          && test -S /var/lib/rspamd/rspamd.sock
       interval: 10s
       timeout: 5s
       retries: 30
@@ -139,6 +229,16 @@ services:
     container_name: victoria-metrics
     user: "0"
     image: ${VICTORIA_METRICS_IMAGE:?set VICTORIA_METRICS_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 1g
+    cpus: 1
     command:
       - --storageDataPath=/storage
       - --retentionPeriod=5y
@@ -160,6 +260,20 @@ services:
     container_name: grafana
     user: "0"
     image: ${GRAFANA_IMAGE:?set GRAFANA_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 1g
+    cpus: 1
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       GF_AUTH_GENERIC_OAUTH_CLIENT_ID: ${GRAFANA_OIDC_CLIENT_ID:-}
@@ -190,6 +304,16 @@ services:
     user: "0"
     network_mode: host
     image: ${TELEGRAF_IMAGE:?set TELEGRAF_IMAGE}
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 1g
+    cpus: 1
     entrypoint: ["/usr/bin/telegraf"]
     command: ["--config", "/etc/telegraf/telegraf.conf"]
     environment:
@@ -202,7 +326,6 @@ services:
       TZ: ${TZ:-UTC}
     volumes:
       - ${LINUX_HOST_ROOT:-.}/config/metrics/telegraf.conf:/etc/telegraf/telegraf.conf:ro,z
-      - /:/hostfs:ro
       - /proc:/hostfs/proc:ro
       - /sys:/hostfs/sys:ro
       - /etc:/hostfs/etc:ro
@@ -221,6 +344,20 @@ services:
     build:
       context: ./syncthing
       dockerfile: Containerfile.syncthing
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 1g
+    cpus: 1
     environment:
       SYNCTHING_GUI_PASSWORD: ${SYNCTHING_GUI_PASSWORD:?set SYNCTHING_GUI_PASSWORD}
       TZ: ${TZ:-UTC}
@@ -244,6 +381,16 @@ services:
     build:
       context: ./syncthing
       dockerfile: Containerfile.filen
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 512m
+    cpus: 0.5
     environment:
       FILEN_EMAIL: ${FILEN_EMAIL:?set FILEN_EMAIL}
       FILEN_PASSWORD: ${FILEN_PASSWORD:?set FILEN_PASSWORD}

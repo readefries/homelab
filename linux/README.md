@@ -119,6 +119,16 @@ curl -H 'Host: vaultwarden.localhost' http://127.0.0.1:8080/alive
 curl -H 'Host: auth.localhost' http://127.0.0.1:8080/
 ```
 
+Caddy starts independently of backend health. A stopped backend therefore returns
+502 from Caddy instead of preventing ingress and every unrelated route from starting.
+
+The services proven in the disposable hardening harness use rootless seccomp,
+`no-new-privileges`, dropped capabilities, read-only root filesystems, tmpfs and
+CPU/memory limits. Entry-point ownership setup retains only the capabilities each
+image needs. Radicale, Redis, mail and Telegraf run the profiles proven by their
+disposable checks. Mail generates configuration under `/run/mail-config`, while
+its Postfix queue and Rspamd state remain persistent.
+
 Grafana and Syncthing are LAN-only at `grafana.xs4some.nl` and
 `syncthing.xs4some.nl`. Syncthing peers outside the LAN reach sync traffic at
 `172.16.31.1:22000`; WireGuard client configurations must include
