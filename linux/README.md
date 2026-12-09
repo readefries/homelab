@@ -136,6 +136,12 @@ The mail backup extracts to `data/mail/` with the original
 mail backups include `data/getmail/` as `.getmail-state/`, and `restore-apply.sh`
 restores both locations atomically.
 
+Pocket-ID 2.19.3 stores its persistent database at `/app/data/`, despite older
+Pocket-ID container examples using `/app/backend/data`. The Linux stack mounts the
+restored `data/pocket-id/` volume at `/app/data` so users and WebAuthn credentials
+remain visible. Pocket-ID is pinned to 2.19.3 because the restored database contains
+the October 2026 schema and rejects the older 1.16 image.
+
 Configuration is versioned under `config/`; secrets remain in `.env`, which is
 ignored.
 

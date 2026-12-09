@@ -12,6 +12,7 @@ mkdir -p \
   data/vaultwarden \
   data/radicale \
   data/pocket-id \
+  data/pocket-id-key \
   data/redis \
   data/mail \
   data/getmail \
@@ -26,4 +27,5 @@ mkdir -p \
   restore
 
 ./scripts/configure-radicale-users.sh
+./scripts/configure-pocket-id-key.sh
 ./scripts/configure-grafana-alerting.sh
