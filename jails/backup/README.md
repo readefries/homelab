@@ -1,9 +1,9 @@
 # Backup (FreeBSD jail)
 
-A dedicated jail that backs up other jails' data to [Filen](https://filen.io) — the
-FreeBSD-jail successor to the retired k3s per-service backup CronJobs, without a
-container runtime. One backup jail per host backs up that host's service
-jails (jail data is host-local).
+> Historical mnemonic-era implementation. The active Linux stack is backed up by
+> [`linux/scripts/backup-upload.sh`](../../linux/scripts/backup-upload.sh).
+
+This documents the retired Bastille backup job and retained edge-backup patterns.
 
 ## How it works
 
@@ -95,7 +95,7 @@ done and stored in the vault).
 
 ## Status
 
-**Deployed and running on mnemonic** (2026-07-19) at `172.16.3.10`. Backs up the
+**Historical mnemonic deployment** (2026-07-19) at `172.16.3.10`. It backed up the
 `vaultwarden` jail daily at 03:00 to `filen:/backups/vaultwarden/`, 30-day retention.
 Verified: a real run uploaded an archive that downloads back, extracts, passes
 `PRAGMA integrity_check`, and contains the live cipher count. Existing k3s-era backups

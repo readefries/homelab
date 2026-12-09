@@ -1,6 +1,10 @@
 # Alerting (host-level, no jail)
 
-Lightweight, event/state-change-driven alerting for the FreeBSD jail hosts —
+> Historical mnemonic checks. The active Linux stack uses its user systemd units,
+> fail2ban and metrics alerting; remaining FreeBSD checks apply only to retained
+> `edge` workloads.
+
+Lightweight, event/state-change-driven alerting for retained FreeBSD hosts —
 deliberately **not** a metrics/dashboard stack. The old k3s Prometheus + Alertmanager
 setup was added but never actually used, so this replaces it with just enough to know
 when something genuinely needs attention: a handful of cron-driven shell checks plus
@@ -88,7 +92,7 @@ ansible-playbook -i ../host-config/ansible/inventory \
 
 ## Status
 
-**Deployed and verified on mnemonic** (2026-07-26). All checks run clean; verified
+**Historical mnemonic deployment** (2026-07-26). The old checks ran clean; verified
 end-to-end by forcing each into a `bad` state and back (missing jail, stale backup
 heartbeat, zigbee2mqtt bridge down, and a manually piped CARP failover line) —
 alerts and "Recovered" notices both arrived on the ntfy topic as expected, with no

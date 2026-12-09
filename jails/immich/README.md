@@ -7,17 +7,14 @@
 > reached by the ingress jail on `10.20.0.12`, an address the host owns on `bastille0`
 > (`immich_alias_if`/`immich_jail_ip` in `host_vars/edge.yaml`). Redis is a jail at
 > `10.20.0.16`. The data came over with `zfs send -R zroot/immich` (snapshots `@move1`,
-> `@move2`; mnemonic's copy is the rollback and is stopped, `immich_enable=NO`). The
-> library is backed up from the edge (`backup_sync_jobs` in `host_vars/edge.yaml`).
-> Rolling back: start redis on mnemonic, `sysrc immich_enable=YES`, point the
-> `byld.readefries.nl` CNAME and the AdGuard rewrite back. The sections below describe
-> mnemonic's layout (alias on the LAN NIC, ML container, standby host) and are
-> historical where they differ.
+> `@move2`). The library is backed up from the edge (`backup_sync_jobs` in
+> `host_vars/edge.yaml`). mnemonic no longer exists, so rollback references to it
+> and the historical host layout below are no longer executable.
 
-**Status: DEPLOYED and serving (2026-08-08).** Immich **v3.1.0** is live on mnemonic at
-**`byld.readefries.nl`** ("byld" = Frisian for image), with `immich-ml` co-located on
-mnemonic (moved from asgard 2026-09, see below) and the job queue in the `redis`
-Bastille jail. The Phase 0 spike (2026-08-07) is in `spike/RESULTS.md`.
+**Status: deployed and serving on the FreeBSD `edge` host.** Immich **v3.1.0** is
+available at **`byld.readefries.nl`** ("byld" = Frisian for image), with the job
+queue in the edge `redis` Bastille jail and no ML container. The Phase 0 spike
+(2026-08-07) is in `spike/RESULTS.md`.
 
 > `photos.xs4some.nl` is a **transitional** second hostname on the same Caddy site block,
 > kept only so clients configured before the 2026-08-09 rename keep syncing. Both hostnames
@@ -384,7 +381,7 @@ before you ever need it in anger.
 
 ```sh
 # 1. mnemonic: stop serving.
-ssh mnemonic 'sudo service immich stop'
+ssh <former-host> 'sudo service immich stop'  # historical, host no longer exists
 
 # 2. asgard: final pull, then stop replicating so nothing writes while you move datasets.
 ssh asgard 'sudo zrepl signal wakeup immich_pull'   # wait for state=done

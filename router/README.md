@@ -2,7 +2,7 @@
 
 The RB5009 replaces the **UCG Fiber** as the router: KPN PPPoE, NAT, DHCP, the IPv4
 and IPv6 firewalls, and IPv6 RA for the LAN. **Live since 2026-10-02**: all three
-scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on mnemonic
+scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on the FreeBSD edge host
 (`jails/unifi/`).
 
 | File | When |
@@ -242,8 +242,8 @@ it's the first step towards not needing mnemonic at all.
   `-alpine` is the base image, the 2.1 series has no other tags). A daily
   check alerts when there are newer ones; see [Updating the images](#updating-the-images).
 
-**Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the `dns` and `mqtt`
-jails are stopped with `boot off` (kept for rollback until the cleanup below).
+**Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the old
+mnemonic jails were retired with that host.
 
 ### P1 meter (2026-12-01)
 
@@ -255,8 +255,8 @@ pyserial's RFC 2217 handshake gets rejected, so clients use `socket://`), limite
 `codeberg.org/readefries/p1meter` (public, arm64, built by
 [`p1meter/build.sh`](p1meter/build.sh) from the jail's `p1meter.py`), on veth
 `172.16.3.42`, config mounted from `usb1/p1meter` ([`p1meter/p1meter.json`](p1meter/p1meter.json),
-no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The `p1meter` jail is
-stopped (`boot off`) for rollback. The daily `router_container_images` check watches its
+no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The old
+`p1meter` jail is retired. The daily `router_container_images` check watches its
 base image (`python:3.14.10-alpine`, also pinned in the Containerfile). Bump: Containerfile
 + group_vars tag, `p1meter/build.sh push`, then on the router `/container stop p1meter`,
 `/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`

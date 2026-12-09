@@ -1,9 +1,10 @@
 # MQTT (FreeBSD jail)
 
-Successor to the retired k3s `mqtt` deployment, running as a Bastille
-jail at `172.16.3.15`. Broker for IoT devices — the ESP32 doorbell and the
-[`zigbee2mqtt`](../zigbee2mqtt) jail. Stateless enough (no critical retained state)
-that no CARP/active-passive story is needed — single host, deployed on **mnemonic**.
+> Historical implementation. Production Mosquitto now runs as an RB5009 container
+> at `172.16.3.15`; see [`router/README.md`](../../router/README.md). The former
+> mnemonic jail no longer exists.
+
+This documents the earlier FreeBSD successor to the retired k3s MQTT deployment.
 
 ## Components
 

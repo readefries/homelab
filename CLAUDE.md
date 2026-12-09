@@ -1,67 +1,87 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with this repository.
 
 ## What This Repo Is
 
-Infrastructure for a homelab running on **FreeBSD Bastille jails** on a single host, `mnemonic`, provisioned with Ansible, plus the config for the MikroTik RB5009 router. The primary domains are `xs4some.nl` and `readefries.nl`.
+Homelab infrastructure for the domains `xs4some.nl` and `readefries.nl`.
 
-The old k3s cluster (Traefik, MetalLB, cert-manager, Longhorn, Helm charts, the k8s backup CronJobs) is **fully retired**. Mentions of k3s in jail READMEs and comments are migration history ("ported from the k3s ConfigMap"), not something still running.
+The active application stack runs on the Debian `edge_linux` host with rootless
+Podman Compose. The MikroTik RB5009 provides the home network, WireGuard, LAN
+services and several USB-backed router containers. Public static sites and the
+MTA-STS policies are published from `codeberg.org/readefries/web`.
 
-## Common Commands
+The former FreeBSD host `mnemonic` was wiped and shipped to its new owner on
+2026-12-09. Its Bastille files, FreeBSD roles and historical runbooks remain in
+`jails/` only as reference or for the separately retained `edge` FreeBSD workloads.
+Never suggest SSH access to mnemonic, start a jail there, or treat its stopped
+rollback copies as available.
 
-Ansible is **not** installed on the workstation host; run it from the `develop` distrobox (it has `ansible-core`, the collections from `requirements.yml`, and the vault password file at `~/.ansible_vault_pass` via the shared home dir):
+## Active Linux Deployment
 
-```bash
+The maintained application stack is under `linux/`. Deploy it with:
+
+```sh
 cd jails/host-config/ansible
-distrobox enter develop -- ansible-playbook -i inventory site.yaml                   # everything
-distrobox enter develop -- ansible-playbook -i inventory site.yaml --tags <service>  # one jail, e.g. dns, ingress, caldav
-distrobox enter develop -- ansible-playbook -i inventory site.yaml --tags bootstrap  # host: bastille, pkg branch, resolvers, CARP
+ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 ```
 
-Add `--check --diff` for a dry run — but note most jail roles apply their Bastille template via `command` tasks, which check mode skips, so a clean `--check` doesn't prove the live jail matches the repo.
+The development environment normally has Ansible and the vault password installed.
+The role syncs `linux/`, renders secrets, configures rootless Podman, reconciles
+Compose and manages WireGuard, systemd user units, backups and fail2ban.
 
-Router CLI and a shell inside the network: `ssh -J readefries@172.16.3.46 admin@172.16.3.254` (the `router-shell` container on the RB5009, see `router/README.md`; it works from WireGuard too). Direct access to mnemonic (retiring): `ssh mnemonic`, then `sudo bastille list`, `sudo jexec <jail> ...`, `sudo bastille pkg <jail> ...`.
+Direct host access is through the LAN jump host:
+
+```sh
+ssh -J readefries@172.16.3.46 debian@172.16.31.1
+cd ~/homelab/linux
+./scripts/compose.sh up -d
+```
+
+The old `develop` distrobox command is acceptable on workstations without a native
+Ansible installation.
 
 ## Architecture
 
-See `jails/README.md` for the full picture (addressing table, pkg branch, CARP) and `jails/<service>/README.md` for per-service runbooks.
+- **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, Redis,
+  VictoriaMetrics, Grafana, Syncthing/Filen and supporting workers.
+- **Mail:** the Linux `mail` container is the current production service. Generated
+  daemon config is under `/run/mail-config`; persistent state is under `linux/data/`.
+- **Router:** AdGuard Home, Mosquitto, zigbee2mqtt, p1meter, automations, envoy and
+  backup run as RouterOS containers using USB storage.
+- **Ingress:** Caddy serves public and LAN-only routes. Backend failures return a
+  route-specific 502 without taking unrelated services down.
+- **Network:** home LAN `172.16.0.0/22`, router `.254`, Linux edge
+  `172.16.31.1`, RouterOS VIP `172.16.3.50`, and WireGuard subnets
+  `172.16.30.0/24` and `172.16.31.0/24`.
+- **Off-box:** websites and MTA-STS are on Codeberg Pages; authoritative DNS is on
+  deSEC; Tailscale is retired.
 
-- **One host**: `mnemonic`. A second host, `asgard`, was decommissioned 2026-09 (hardware sold). CARP and the pf redirects are still in place, now always held by mnemonic.
-- **Network**: flat LAN `172.16.0.0/22`; jails get static `/32` aliases in `172.16.3.0/24`; `172.16.3.5` is the CARP VIP; gateway is the RB5009 at `.254`. IPv6 prefix `2a02:a457:f2c0::/48`.
-- **Ingress**: a single Caddy `ingress` jail on the CARP VIP does hostname routing + automatic Let's Encrypt TLS for every HTTP service (`roles/ingress/templates/Caddyfile.j2`). Backends speak plain HTTP on their jail IPs. LAN-only routes carry an `@lan remote_ip` guard and need a split-horizon rewrite in AdGuard (see `router/adguard/AdGuardHome.yaml`; deploy by uploading it to `usb1/adguard/conf/` and restarting the container).
-- **DNS**: AdGuard Home runs as a container on the RB5009 at `172.16.3.7` / `::7` (`router/adguard/`, `router/README.md` "Containers"; cut over from the `dns` jail 2026-11-12), port 53 plus DoH via ingress, upstream Quad9. DoT was dropped. Its `allowed_clients` must include every client subnet (LAN `/22`, WireGuard `172.16.30.0/24`, the IPv6 `/48`) — clients outside it are dropped silently. Authoritative DNS is on deSEC (the `authdns` jail was retired 2026-09).
-- **Where things run** (2026-12-02): **nothing runs on mnemonic any more** — every jail there is stopped with `boot off` (kept as a rollback copy) and mnemonic is only in `freebsd_hosts` in the inventory, ready to be powered off. On the **edge VPS** (`host_vars/edge.yaml`): the `ingress` (all public/LAN HTTP sites, incl. the dns DoH, zigbee and staartklok routes), `backup`, `metrics`, `mail`, `vaultwarden`, `caldav`, `unifi`, `pocket_id`, `syncthing` and `redis` jails, plus Immich (podman containers, no ML container) and the router-image update check. On the RB5009 as containers (state on its USB disk `usb1`, which also carries the ConBee and P1 cable on the hub): AdGuard Home, Mosquitto (`172.16.3.15`), `p1meter`, `zigbee2mqtt`, `automations` and `envoy` (the Enphase solar gateway -> MQTT -> Grafana; see `router/README.md`). The moved jails' plays are commented out of `site.yaml` (or their inventory group now names the edge) so a playbook run doesn't restart the rollback copies. The router's netwatch (`router/rb5009-netwatch.rsc`) watches the edge host, the edge ingress and AdGuard; its WAN forwards to mnemonic (80/443 to the ingress, and port 22 to mnemonic's ssh, IPv4 and IPv6) are disabled, not deleted (re-enable with `/ip firewall nat enable [find comment~"ingress|midgard"]`-style finds). LAN-only names hosted on the edge resolve (AdGuard rewrites) to `172.16.3.50`, a router VIP that dst-nats to the edge ingress (`router/rb5009-edge-vip.rsc`), because a phone's carrier `10.x/8` route captures the edge's `10.20.0.0/24`. The only inbound from the internet now is WireGuard (UDP 51820, and 51821 from the edge) plus whatever UPnP maps.
-- **Off-box**: the websites and the MTA-STS policy hosts are on **Codeberg Pages**, published from `codeberg.org/readefries/web` (since 2026-11-12). Remote access is **WireGuard on the RB5009** (`router/rb5009-wireguard.rsc`); Tailscale was retired 2026-11-11.
+## Security and Backups
 
-### Deployment model
+Production containers use rootless Podman, seccomp, `no-new-privileges`, explicit
+capability subsets, read-only roots and writable tmpfs/bind mounts. Preserve those
+controls when changing `linux/compose.yaml`.
 
-- Each jail has `jails/<service>/bastille/Bastillefile` (+ optional `files/`) and an Ansible role in `jails/host-config/ansible/roles/<service>/` that creates the jail and runs `bastille template`.
-- Templates are applied from the host's copy in `/usr/local/etc/bastille-templates/`. The `bastille-install` sync tasks are tagged `always`, so any `--tags <service>` run refreshes that copy first. A new jail needs entries in both sync loops in `roles/bastille-install/tasks/main.yaml`.
-- Secrets live in `jails/host-config/ansible/group_vars/all/vault.yaml` (ansible-vault) and are rendered by roles from Jinja templates — never `CP`'d through a Bastillefile.
-- Some configs are rewritten by the service itself (AdGuard normalises `AdGuardHome.yaml` on start), so compare semantically, not byte-for-byte.
+Linux application state is under the ignored `linux/data/` directory. The nightly
+`backup-upload.sh` snapshots state and uploads service archives to Filen. The router
+also has an independent USB-to-Filen backup container.
 
-### Packages
+Secrets live in the Ansible vault and ignored `.env.secrets`; never commit them.
 
-Host and jails track the `latest` pkg branch (`pkg_branch` in group_vars). Jails get a nightly ZFS-snapshotted upgrade (`jail-pkg-upgrade.sh`, 03:00, ntfy alert on failure); the host is upgraded by hand. `simdjson` is deliberately `pkg lock`ed in `syncthing` and `zigbee2mqtt` — see `jails/TODO.md`. Host kmods include the NIC driver (`realtek-rge-kmod` → `if_rge.ko`); make a boot environment (`bectl create`) before host upgrades.
+## Repository Layout
 
-### Backups
-
-The `backup` jail tars each service jail's data (read-only nullfs mounts) and uploads it to Filen with rclone (`jails/backup/files/jail-backup.sh`, jobs in `backup_jobs` in group_vars). The router backs up its own containers' state (Z2M, AdGuard config, Mosquitto) to Filen with a container of its own (`router/backup`, `router/rb5009-backup.rsc`); the edge VPS has its own backup jail.
-
-### Monitoring & alerting
-
-`metrics` jail for dashboards/alerts (Grafana → ntfy), host-side Telegraf (`host-metrics` role), and simple check scripts with ntfy alerts on the host (`alerting` role: `check-jails.sh`, `check-zfs.sh`, `check-podman.sh`, …). `net-recover` self-heals mnemonic when it loses the LAN.
-
-## Repo Layout
-
+```text
+linux/                    # active Debian/rootless Podman stack and runbooks
+jails/                    # retained FreeBSD edge/reference configuration and history
+  README.md
+  TODO.md
+  host-config/ansible/
+router/                   # RB5009 RouterOS scripts and container definitions
+doorbell.yaml(.j2)        # ESPHome doorbell configuration
+.devcontainer/            # development environment with Ansible and Podman socket
 ```
-jails/                    # everything that runs on mnemonic
-  README.md               # architecture, addressing, pkg branch
-  TODO.md                 # the board
-  host-config/ansible/    # inventory, site.yaml, group_vars/host_vars, one role per jail
-  <service>/              # bastille/Bastillefile, files/, README.md (runbook)
-router/                   # RB5009 RouterOS scripts (*.rsc) + README (design, cutover, WireGuard)
-doorbell.yaml(.j2)        # ESPHome config for the ESP32 doorbell (talks to the mqtt jail)
-.devcontainer/            # dev container with ansible + collections
-```
+
+Treat current `linux/` and `router/` documentation as operational truth. Treat
+references to mnemonic, k3s, or old Bastille deployments in retained historical
+files as migration notes, not active infrastructure.

@@ -48,11 +48,10 @@ This repo's jail pattern: `jails/<service>/bastille/Bastillefile` (+ optional
 5. **Play in `site.yaml`** — `hosts: <service>_hosts`, `become: true`,
    `tags: [<service>]`.
 6. **Inventory** — add the `<service>_hosts` group naming the target host.
-   Mnemonic jails are retired (rollback copies, `boot off`): new jails go on
-   the **edge VPS** (`edge_nodes`, see `host_vars/edge.yaml`) or stay on
-   mnemonic only if they need the LAN. If a jail replaces a moved one, its
-   play must be commented out of `site.yaml` so a run doesn't restart the
-   rollback copy.
+   `mnemonic` was wiped and shipped on 2026-12-09. New Bastille jails go on the
+   **edge VPS** (`edge_nodes`, see `host_vars/edge.yaml`). LAN-local functionality
+   belongs in the Linux/rootless Podman stack or an RB5009 container instead, not
+   in a new FreeBSD jail.
 7. **Ingress (HTTP services)** — add a route to
    `roles/ingress/templates/Caddyfile.j2`. Backends speak plain HTTP on their
    jail IP. LAN-only routes carry an `@lan remote_ip` guard **and** need a

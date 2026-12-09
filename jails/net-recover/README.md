@@ -1,5 +1,7 @@
 # net-recover (host-level, no jail)
 
+> Retired with mnemonic on 2026-12-09. This document is retained as history.
+
 Lets mnemonic recover by itself when it loses the LAN, instead of needing a manual
 power cycle (which happened once after a router reboot, see `host_vars/mnemonic.yaml`).
 Like [`alerting`](../alerting), a host-level role with no jail of its own.

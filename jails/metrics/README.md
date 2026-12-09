@@ -1,9 +1,9 @@
 # Metrics (FreeBSD jail)
 
-Dashboards and alerting for the homelab: the smart meter, the Zigbee devices, outside
-weather, the mnemonic host itself and the RB5009 router. Bastille jail at `172.16.3.25`
-on **mnemonic**. Grafana is at **https://grafana.xs4some.nl**, reachable from the LAN
-only.
+> Historical mnemonic-era implementation. Production VictoriaMetrics, Grafana and
+> Telegraf run in the Linux stack; see [`linux/compose.yaml`](../../linux/compose.yaml).
+
+This documents the earlier dashboards/alerting layout and the reusable metric names.
 
 ```
                      ┌──────────────────── metrics jail ────────────────────┐

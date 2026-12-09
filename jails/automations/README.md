@@ -5,15 +5,14 @@
 > [`router/automations/build.sh`](../../router/automations/build.sh); router side in
 > [`router/rb5009-automations.rsc`](../../router/rb5009-automations.rsc), config in
 > [`router/automations/automations.json`](../../router/automations/automations.json)).
-> The jail below is stopped with `boot off` and kept for rollback: re-add its play in
-> `site.yaml` and stop the container first (both use MQTT client id `automations`, so two
-> instances would kick each other off the broker and both switch the lights).
+> The old jail is retired with the mnemonic host. The implementation below is
+> historical; do not run it alongside the router container.
 
 ## The original jail
 
-The few Home Assistant automations that mattered, as one small Python daemon talking to
-Mosquitto. zigbee2mqtt does the Zigbee side. Bastille jail at `172.16.3.23`,
-stateless, on **mnemonic**.
+The original implementation ran a few Home Assistant automations as one small
+Python daemon talking to Mosquitto. The former mnemonic jail used
+`172.16.3.23`; it no longer exists.
 
 | Rule | Trigger | Action |
 |---|---|---|
@@ -67,16 +66,16 @@ stateless, on **mnemonic**.
 
 ## Deploy
 
-```bash
-ansible-playbook -i ../host-config/ansible/inventory \
-  ../host-config/ansible/site.yaml --limit mnemonic --tags bootstrap,automations
-```
+Build and apply the RB5009 container with
+[`router/automations/build.sh`](../../router/automations/build.sh) and
+[`router/rb5009-automations.rsc`](../../router/rb5009-automations.rsc).
 
-Changing a rule means editing `automations.py` and re-running this. The role restarts
-the service every run.
+Changing a rule means editing `automations.json`, uploading it to
+`usb1/automations`, and restarting the router container. Rebuild/push the image only
+when the Python implementation changes.
 
 ## Status
 
-**Deployed on mnemonic** (2026-10-02). Connected to Mosquitto; at startup after sunset
+**Historical mnemonic deployment** (2026-10-02). Connected to Mosquitto; at startup after sunset
 it switched the outside light on (`state_right: ON` confirmed on the switch). The
 hallway rule hasn't been verified with real motion yet.

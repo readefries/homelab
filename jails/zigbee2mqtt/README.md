@@ -5,9 +5,8 @@
 > [`router/zigbee2mqtt/build.sh`](../../router/zigbee2mqtt/build.sh); see "Zigbee2MQTT" in
 > [`router/README.md`](../../router/README.md)). The ConBee II is on the router's USB hub.
 > Same address (`172.16.3.16`), same MQTT topics, the network was resumed from the
-> dongle, no re-pairing. The jail below is stopped with `boot off` and kept for rollback:
-> re-add its play in `site.yaml`, plug the ConBee back into mnemonic and copy
-> `usb1/zigbee2mqtt/{database.db,devices.yaml,groups.yaml}` back to `/var/db/z2m`.
+> dongle, no re-pairing. The mnemonic jail no longer exists; the implementation
+> below is historical.
 > Backups of the live data are pulled from the router by the backup jail (see "Backups
 > of the container state" in `router/README.md`), into the same
 > `filen:/backups/zigbee2mqtt`.
@@ -108,13 +107,10 @@ the more common ITead/Sonoff zstack-based dongles).
 
 ## Deploy
 
-```bash
-ansible-playbook -i inventory site.yaml --tags bootstrap,zigbee2mqtt --limit mnemonic
-```
-
-Requires the `mqtt` jail to already be deployed (its IP is baked into this jail's
-config at deploy time). The `bootstrap` tag is needed on a first deploy so the
-Bastillefile/files get synced to the template dir before `bastille template` runs.
+The Bastille deployment command is intentionally omitted: mnemonic no longer
+exists. Deploy the active router container with
+[`router/zigbee2mqtt/build.sh`](../../router/zigbee2mqtt/build.sh) and
+[`router/rb5009-zigbee2mqtt.rsc`](../../router/rb5009-zigbee2mqtt.rsc).
 
 ## Status
 

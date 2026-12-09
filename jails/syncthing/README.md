@@ -1,12 +1,12 @@
 # Syncthing (FreeBSD jail)
 
-> **Moved to the edge VPS (2026-12-02)**, jail `10.20.0.15`. The old jail on mnemonic is
-> stopped (`boot off`, services disabled) as the rollback copy. Never run both: two
-> `filen-sync` instances on the same Filen folders is the incident in "Filen mirror".
+> Historical Bastille implementation. Production Syncthing now runs in the Linux
+> stack; use [`linux/README.md`](../../linux/README.md).
+> Never run two `filen-sync` instances on the same Filen folders.
 > Sync port 22000 (tcp/udp) is published by pf on the edge's public address (IPv4 only);
 > the GUI is LAN-only through the edge ingress. `syncthing.xs4some.nl` needs a public
 > CNAME to `edge.xs4some.nl` so Caddy can get its certificate, plus the AdGuard rewrite to
-> `10.20.0.11`. Data (15 GB) and `.filen-cli-state` were copied with tar through the
+> `10.20.0.11`. Data and `.filen-cli-state` were copied with tar through the
 > workstation (device ID unchanged, so pairings survived). See "Moving it" below.
 
 Bastille jail (was at `172.16.3.13` on mnemonic). Syncthing listens on plain HTTP inside the jail — TLS
@@ -121,7 +121,7 @@ ideally get the fix merged upstream so this workaround can be dropped.
 
 ## Status
 
-Jail deployed and running on mnemonic (2026-07-21) at `172.16.3.13`, GUI reachable at
+Historical mnemonic deployment (2026-07-21) at `172.16.3.13`, with the GUI formerly reachable at
 `https://syncthing.xs4some.nl` (LAN-only + GUI login). `Documents` restored from the
 existing Filen copy (297 MiB / 277 files) after the one-way-sync incidents above;
 Filen-side duplicate objects from those incidents cleaned up via `rclone dedupe`.

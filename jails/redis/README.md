@@ -2,7 +2,8 @@
 
 Job queue and cache for [Immich](../immich/README.md). Nothing else uses it.
 
-**Status: deployed (2026-08-08)** — running on both hosts, serving Immich.
+**Status: deployed on the retained FreeBSD `edge` host for Immich.** A separate
+Redis instance serves the Linux Podman stack; see `linux/compose.yaml`.
 
 > **Do not remove `daemonize`, `pidfile` or `dir` from `redis.conf.j2`.** This file
 > replaces the one the FreeBSD port ships, and the port's rc.d script greps for a pidfile

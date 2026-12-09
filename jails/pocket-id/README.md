@@ -1,5 +1,8 @@
 # Pocket-ID (FreeBSD jail)
 
+> Historical Bastille implementation. Production Pocket-ID now runs in the Linux
+> stack; use [`linux/README.md`](../../linux/README.md).
+
 Self-hosted OIDC provider, running as a Bastille jail. Built as **Tailscale's
 custom-OIDC identity provider**; Tailscale was retired on 2026-11-11 (remote access is
 WireGuard on the router now, see [`router/`](../../router)). Its only client today is
@@ -70,18 +73,18 @@ tested procedure.
 
 ```sh
 # 1. mnemonic (or whichever is currently active): stop serving.
-ssh mnemonic 'sudo bastille stop pocket_id'
+ssh <former-active-host> 'sudo bastille stop pocket_id'
 
 # 2. asgard (or whichever is standby): final pull, then stop replicating so nothing
 #    writes while the dataset moves.
-ssh asgard 'sudo zrepl signal wakeup pocket_id_pull'   # wait for state=done
-ssh asgard 'sudo service zrepl stop'
+ssh <former-standby-host> 'sudo zrepl signal wakeup pocket_id_pull'   # wait for state=done
+ssh <former-standby-host> 'sudo service zrepl stop'
 
 # 3. asgard: move the replica into place. No placeholder to destroy first (unlike
 #    immich) — the standby never had a real zroot/bastille/jails/pocket_id at all.
-ssh asgard 'sudo zfs rename zroot/zrepl-sink/zroot/bastille/jails/pocket_id zroot/bastille/jails/pocket_id'
-ssh asgard 'sudo zfs inherit -r readonly zroot/bastille/jails/pocket_id && sudo zfs mount -a'
-ssh asgard 'zfs get -r -o name,property,value readonly,mountpoint zroot/bastille/jails/pocket_id'  # confirm
+ssh <former-standby-host> 'sudo zfs rename zroot/zrepl-sink/zroot/bastille/jails/pocket_id zroot/bastille/jails/pocket_id'
+ssh <former-standby-host> 'sudo zfs inherit -r readonly zroot/bastille/jails/pocket_id && sudo zfs mount -a'
+ssh <former-standby-host> 'zfs get -r -o name,property,value readonly,mountpoint zroot/bastille/jails/pocket_id'  # confirm
 
 # 4. Flip the variable and re-run:
 #    pocket_id_active_host: asgard   <- group_vars/all/vars.yaml
@@ -141,7 +144,7 @@ uploads to `filen:/backups/pocket_id/`.
 
 ## Status
 
-**Deployed and live on mnemonic** (2026-09-08) at `172.16.3.20:1411`, fronted by
+**Historical mnemonic deployment** (2026-09-08) at `172.16.3.20:1411`, fronted by
 `ingress` at `https://auth.xs4some.nl` — confirmed serving Pocket-ID's login page
 with its own nonce-based CSP intact. zrepl replication to asgard confirmed running at the time
 (both `immich_source`/`pocket_id_source` jobs healthy on mnemonic, both

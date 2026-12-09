@@ -5,17 +5,16 @@
 > [`router/p1meter/build.sh`](../../router/p1meter/build.sh); router side in
 > [`router/rb5009-p1meter.rsc`](../../router/rb5009-p1meter.rsc)). The cable is on the
 > router's USB hub, published by `/port remote-access` (raw stream on TCP 7001, LAN only);
-> the container reads `socket://172.16.3.254:7001`. The jail below is stopped with
-> `boot off` and kept for rollback: re-add its play in `site.yaml`, set
-> `p1meter_serial_url: ""` and move the cable back to mnemonic. Update the image with
+> the container reads `socket://172.16.3.254:7001`. The mnemonic jail no longer
+> exists; the implementation below is historical. Update the image with
 > `build.sh push`, then `/container stop p1meter`, `/container repull p1meter` (or
 > remove+add), `/container start p1meter`.
 
 ## The original jail
 
-Reads the smart meter's P1 port and publishes it to Mosquitto. Bastille jail at
-`172.16.3.24` on **mnemonic**, stateless (the meter is the source of truth, so no
-backup).
+The original implementation read the smart meter's P1 port and published it to
+Mosquitto from the retired mnemonic jail at `172.16.3.24`. It was stateless
+(the meter is the source of truth, so no backup).
 
 - **Meter:** DSMR 5.0 (`/CTA5ZIV-METER`), three-phase, with returned energy (solar) and
   a gas meter on M-Bus channel 1. Sends a telegram every second at 115200 8N1.

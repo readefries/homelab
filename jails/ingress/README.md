@@ -1,10 +1,10 @@
 # Ingress (FreeBSD jail)
 
-The single front door: one external IPv4 address, one Caddy instance doing SNI/hostname
-routing and TLS termination for everything — the job Traefik + cert-manager did on the
-retired k3s cluster. Backend jails (`vaultwarden`, `caldav`, `dns`'s AdGuard Home, …) only
-ever speak plain HTTP internally. The public websites are **not** here anymore: they
-moved to Codeberg Pages (2026-11-12, see `codeberg.org/readefries/web`).
+> Historical mnemonic-era implementation. Production ingress is the Caddy service
+> in [`linux/compose.yaml`](../../linux/compose.yaml).
+
+The old Bastille ingress combined SNI/hostname routing and TLS termination. Public
+websites remain on Codeberg Pages (since 2026-11-12, see `codeberg.org/readefries/web`).
 
 ## Why this exists
 
@@ -78,7 +78,7 @@ So, in order:
 
 ## Status
 
-**Live on mnemonic** (2026-07-19). The router forwards WAN 80/443 to `carp_vip`
+**Historical mnemonic deployment** (2026-07-19). The router formerly forwarded WAN 80/443 to `carp_vip`
 (`172.16.3.5`), pf redirects that to the ingress jail (`172.16.3.11`), and Caddy holds
 valid Let's Encrypt certs (HTTP-01) for all fronted hosts. Verified end to end over
 public HTTPS: `xs4some.nl` + `www.` and `readefries.nl` / `www.` / `de.` → web jail

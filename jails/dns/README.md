@@ -1,9 +1,9 @@
 # DNS (FreeBSD jail)
 
-Bastille jail, single-host on `mnemonic` since asgard's 2026-09 decommission (used to
-run active/passive on both, like [`ingress`](../ingress)). Uses **AdGuard Home** for
-the filtering frontend — a Go binary with official FreeBSD builds covering
-blocklists, DoH/DoT, and a web UI.
+> Historical implementation. AdGuard Home now runs as an RB5009 container at
+> `172.16.3.7`; see [`router/README.md`](../../router/README.md).
+
+The old Bastille DNS service used **AdGuard Home** as the filtering frontend.
 
 ## Components
 
@@ -27,7 +27,7 @@ blocklists, DoH/DoT, and a web UI.
 
 ## Status
 
-**Deployed and serving on mnemonic** (2026-07-19). AdGuard Home answers on the jail
+**Historical mnemonic deployment** (2026-07-19). AdGuard Home answered on the jail
 IP `172.16.3.7:53` (plain DNS) and `:3000` (web UI), forwarding to Unbound on
 `:5335`; the StevenBlack fakenews-gambling blocklist (~89.6k rules) loads and blocks
 (verified: `doubleclick.net` -> `0.0.0.0`, `example.com` resolves recursively). Now
@@ -72,7 +72,7 @@ Resolved during first deploy:
 - [ ] Point `ingress`'s Caddyfile at this jail's IP once `ingress` itself is built
 - [ ] **IPv6 added, not yet deployed/verified live**: `dns_jail_ip6`
   (`{{ ipv6_prefix }}::7`) and a matching `carp_vip6` alias (same vhid as `carp_vip`,
-  confirmed valid via `ifconfig(8)`'s CARP docs and tested live on mnemonic) are wired
+  confirmed valid via `ifconfig(8)`'s CARP docs and historically tested on mnemonic) are wired
   into the jail-create command, the `carp` role, and `dns-pf-redirect`'s pf rules
   (validated with `pfctl -n` against the full combined ruleset). `ipv6_prefix` is
   mnemonic's real SLAAC `/64` (`2a02:a457:f2c0:0::/64`, confirmed via `ifconfig rge0`,

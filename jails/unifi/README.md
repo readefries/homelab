@@ -1,13 +1,13 @@
 # UniFi Network Application (FreeBSD jail)
 
-Controller for the UniFi access points, running as a Bastille jail at `172.16.3.22`.
+Controller for the UniFi access points, running on the retained FreeBSD `edge`
+deployment. The former mnemonic copy was retired on 2026-12-09.
 Replaces the controller built into the **UCG Fiber**, which is being sold — routing,
 DHCP and NAT move to the **RB5009** (until now just the PoE switch); the APs stay. The
 controller only manages the APs: nothing else on the network depends on it being up,
 and APs keep serving clients with their last config while it's down.
 
-Stateful (adoption keys, site config) and pinned to a single host, same rationale as
-`caldav`; deployed on **mnemonic**.
+Stateful (adoption keys, site config) and pinned to the `edge` host.
 
 ## Components
 
@@ -52,12 +52,13 @@ and never broadcasts again. For new devices, either:
 
 ```bash
 ansible-playbook -i ../host-config/ansible/inventory \
-  ../host-config/ansible/site.yaml --limit mnemonic --tags unifi,backup,ingress,dns
+  ../host-config/ansible/site.yaml --limit edge --tags unifi,backup,ingress
 ```
 
 `backup` has to run after `unifi`: its nullfs mount needs the autobackup directory the
-Bastillefile creates. `ingress` and `dns` pick up the new `unifi.xs4some.nl` route and
-split-horizon rewrite. First start takes a minute or two while MongoDB initialises —
+Bastillefile creates. `ingress` picks up the `unifi.xs4some.nl` route; the
+split-horizon rewrite is managed in `router/adguard/AdGuardHome.yaml`. First start
+takes a minute or two while MongoDB initialises —
 watch `logs/server.log` before opening the UI.
 
 After first deploy, in the UI: **Settings → System → General → Inform Host override**
@@ -105,7 +106,7 @@ fresh jail's setup wizard.
 
 ## Status
 
-**Deployed on mnemonic** (2026-10-02) at `172.16.3.22`: unifi10 10.6.106, the setup
+**Historical mnemonic deployment** (2026-10-02) at `172.16.3.22`: unifi10 10.6.106, the setup
 wizard is reachable both directly (`:8443`) and through `ingress`, `27117` is confirmed
 blocked from the LAN, and the backup nullfs mount and cron entry are in place. The APs
 were moved over by remove-and-readopt (not Export Site), with `set-inform` for the
