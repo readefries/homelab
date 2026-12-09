@@ -98,6 +98,10 @@ digest before a real migration. The devcontainer uses the host-resolvable
 `host.containers.internal` name for smoke tests; set `SMOKE_HOST` when the Podman
 service is reached through another host name or address.
 
+Vaultwarden is pinned to 1.37.5 because Bitwarden browser extensions use the newer
+`/identity/accounts/prelogin/password` API shape. Vaultwarden 1.35.3 returned 404 for
+that endpoint and forced extension login compatibility failures.
+
 Getmail is disabled by default so the spike cannot consume Soverin's live inbox.
 Before enabling it on a restored mailbox, run
 `./scripts/bootstrap-getmail-state.sh`. This reads the current Soverin INBOX UIDs
