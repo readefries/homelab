@@ -40,6 +40,7 @@
       - "--exclude=/data/"
       - "--exclude=/backups/"
       - "--exclude=/restore/"
+      - "--exclude=/hardening/run/"
       - "--exclude=/.env"
       - "--exclude=__pycache__/"
       - "--exclude=*.pyc"

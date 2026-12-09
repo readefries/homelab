@@ -1,0 +1,158 @@
+name: homelab-hardening-test
+
+x-hardened: &hardened
+  security_opt:
+    - no-new-privileges=true
+  cap_drop:
+    - ALL
+  read_only: true
+  tmpfs:
+    - /tmp
+    - /run
+  mem_limit: 512m
+  cpus: 0.5
+  restart: "no"
+  environment:
+    TZ: UTC
+
+services:
+  vaultwarden:
+    <<: *hardened
+    container_name: hardening-vaultwarden
+    image: ${VAULTWARDEN_IMAGE}
+    environment:
+      DOMAIN: http://localhost
+      ADMIN_TOKEN: hardening-test-only
+      SIGNUPS_ALLOWED: "false"
+      ROCKET_PORT: "8080"
+    volumes:
+      - hardening-vaultwarden-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/alive"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  radicale:
+    <<: *hardened
+    container_name: hardening-radicale
+    image: ${RADICALE_IMAGE}
+    environment:
+      TAKE_FILE_OWNERSHIP: "false"
+    volumes:
+      - ${LINUX_HOST_ROOT}/config/radicale:/config:ro
+    tmpfs:
+      - /tmp
+      - /run
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "true"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  pocket-id:
+    <<: *hardened
+    container_name: hardening-pocket-id
+    image: ${POCKET_ID_IMAGE}
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    environment:
+      APP_URL: http://localhost
+      TRUST_PROXY: "true"
+      ENCRYPTION_KEY: hardening-test-key-at-least-32-characters
+    volumes:
+      - hardening-pocket-id-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:1411/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *hardened
+    container_name: hardening-redis
+    image: ${REDIS_IMAGE}
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    command: ["redis-server", "--appendonly", "yes"]
+    tmpfs:
+      - /tmp
+      - /run
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  victoria-metrics:
+    <<: *hardened
+    container_name: hardening-victoria-metrics
+    image: ${VICTORIA_METRICS_IMAGE}
+    command:
+      - --storageDataPath=/storage
+      - --retentionPeriod=1d
+      - --httpListenAddr=:8428
+    volumes:
+      - hardening-victoria-metrics-data:/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8428/health | grep -q OK"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  grafana:
+    <<: *hardened
+    container_name: hardening-grafana
+    image: ${GRAFANA_IMAGE}
+    user: "0"
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: hardening-test-only
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - hardening-grafana-data:/var/lib/grafana
+      - ${LINUX_HOST_ROOT}/config/metrics/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ${LINUX_HOST_ROOT}/config/metrics/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/victoriametrics.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health | grep -q ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  syncthing:
+    <<: *hardened
+    container_name: hardening-syncthing
+    build:
+      context: ../syncthing
+      dockerfile: Containerfile.syncthing
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    environment:
+      SYNCTHING_GUI_PASSWORD: hardening-test
+    volumes:
+      - hardening-syncthing-config:/config
+      - hardening-syncthing-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8384/rest/noauth/health | grep -q OK"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  hardening-vaultwarden-data:
+  hardening-pocket-id-data:
+  hardening-victoria-metrics-data:
+  hardening-grafana-data:
+  hardening-syncthing-config:
+  hardening-syncthing-data:

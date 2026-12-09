@@ -1,0 +1,57 @@
+name: homelab-mail-readonly-test
+
+services:
+  mail:
+    container_name: hardening-mail-readonly
+    build:
+      context: ../mail
+      dockerfile: Containerfile
+    read_only: true
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+      - SYS_CHROOT
+    cpus: 1
+    mem_limit: 1g
+    environment:
+      MAIL_CONFIG_ROOT: /run/mail-config
+      MAIL_FETCH_ENABLED: "false"
+      MAIL_PASSWORD_READEFRIES: hardening-test
+      MAIL_PASSWORD_PITER: hardening-test
+      MAIL_PASSWORD_HANNAH: hardening-test
+      MAIL_PASSWORD_OBE: hardening-test
+      MAIL_PASSWORD_GEERTJE: hardening-test
+      MAIL_RELAY_HOST: no-such-relay.invalid
+      MAIL_RELAY_PORT: "587"
+      MAIL_SOVERIN_PASSWORD: hardening-test
+    command:
+      - /usr/bin/supervisord
+      - -c
+      - /etc/supervisor/supervisord-readonly.conf
+    tmpfs:
+      - /run
+      - /tmp
+      - /var/lib/dovecot
+      - /var/lib/postfix
+      - /var/log
+      - /etc/rspamd/local.d
+      - /var/lib/getmail
+      - /etc/mail-recovery/tls
+      - /var/mail/vhosts
+    volumes:
+      - hardening-mail-postfix:/var/spool/postfix
+      - hardening-mail-rspamd:/var/lib/rspamd
+    restart: "no"
+
+volumes:
+  hardening-mail-postfix:
+  hardening-mail-rspamd:
