@@ -89,6 +89,41 @@ services:
       timeout: 5s
       retries: 12
 
+  vdirsyncer:
+    <<: *common
+    container_name: vdirsyncer
+    build:
+      context: ./vdirsyncer
+      dockerfile: Containerfile
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    mem_limit: 256m
+    cpus: 0.25
+    environment:
+      VDIRSYNCER_FEED_PAIRS: ${VDIRSYNCER_FEED_PAIRS:?set VDIRSYNCER_FEED_PAIRS}
+      VDIRSYNCER_RELAY_PAIRS: ${VDIRSYNCER_RELAY_PAIRS:?set VDIRSYNCER_RELAY_PAIRS}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${LINUX_HOST_ROOT:-.}/data/vdirsyncer/status:/state:z
+      - ${LINUX_HOST_ROOT:-.}/data/vdirsyncer/config:/config/config:ro,z
+      - ${LINUX_HOST_ROOT:-.}/data/vdirsyncer/hoomctrl.env:/config/hoomctrl.env:ro,z
+    depends_on:
+      radicale:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -n "$(find /state/healthy -mmin -20 2>/dev/null)"
+      interval: 60s
+      timeout: 5s
+      retries: 5
+
   pocket-id:
     <<: *common
     container_name: pocket-id

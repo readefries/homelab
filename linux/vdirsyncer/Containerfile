@@ -1,0 +1,13 @@
+FROM docker.io/library/python:3.13-alpine
+
+RUN apk add --no-cache ca-certificates tini tzdata \
+    && pip install --no-cache-dir --disable-pip-version-check vdirsyncer==0.20.0
+
+COPY sync.py /usr/local/bin/vdirsyncer-runner
+COPY hoomctrl-feed.py /usr/local/bin/hoomctrl-feed
+RUN chmod 0755 /usr/local/bin/vdirsyncer-runner /usr/local/bin/hoomctrl-feed
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    VDIRSYNCER_CONFIG=/config/config
+
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/vdirsyncer-runner"]

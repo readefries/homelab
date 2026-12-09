@@ -75,6 +75,13 @@ for service in $services; do
       mv "$stage_root/mail/.getmail-state" "$stage_root/getmail"
     fi
   fi
+  if [ "$service" = caldav ]; then
+    if [ ! -d "$stage_root/caldav/.vdirsyncer-state" ]; then
+      echo "caldav: archive has no bundled vdirsyncer state (legacy backup)" >&2
+    else
+      mv "$stage_root/caldav/.vdirsyncer-state" "$stage_root/vdirsyncer"
+    fi
+  fi
   echo "$service: staged $(du -sh "$stage_root/$service" | cut -f1) from ${archive#restore/filen/}"
 done
 
@@ -86,6 +93,7 @@ fi
 compose_services=
 for service in $services; do
   compose_services="$compose_services $(compose_service "$service")"
+  [ "$service" = caldav ] && compose_services="$compose_services vdirsyncer"
 done
 
 # shellcheck disable=SC2086
@@ -117,6 +125,10 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
       if [ "$service" = mail ] && [ -d "/workspace/restore/staged-$STAMP/getmail" ]; then
         mv "/workspace/data/getmail" "/workspace/restore/previous-$STAMP/getmail"
         mv "/workspace/restore/staged-$STAMP/getmail" "/workspace/data/getmail"
+      fi
+      if [ "$service" = caldav ] && [ -d "/workspace/restore/staged-$STAMP/vdirsyncer" ]; then
+        mv "/workspace/data/vdirsyncer/status" "/workspace/restore/previous-$STAMP/vdirsyncer-status"
+        mv "/workspace/restore/staged-$STAMP/vdirsyncer" "/workspace/data/vdirsyncer/status"
       fi
     done
   '

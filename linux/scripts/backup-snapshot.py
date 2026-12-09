@@ -32,6 +32,10 @@ def copy_service(name: str, source: Path) -> None:
         if not getmail.is_dir():
             raise SystemExit(f"Missing getmail state directory: {getmail}")
         shutil.copytree(getmail, destination / ".getmail-state")
+    if name == "caldav":
+        sync_state = workspace / "data/vdirsyncer/status"
+        if sync_state.is_dir():
+            shutil.copytree(sync_state, destination / ".vdirsyncer-state")
 
     for database in destination.glob("*.db"):
         if database.read_bytes()[:15] != b"SQLite format 3":

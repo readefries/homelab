@@ -41,7 +41,18 @@ verify_caldav() {
   fi
   podman exec --user radicale radicale \
     test -f /data/collections/collection-db/sharing.csv
+  health=$(podman inspect vdirsyncer --format \
+    '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
+  [ "$health" = healthy ] || {
+    echo "caldav: vdirsyncer is $health" >&2
+    exit 1
+  }
+  for pair in hannah_via_elizabeth piter_via_elizabeth elizabeth_personal \
+    readefries_holidays readefries_trash; do
+    podman exec vdirsyncer test -s "/state/$pair.items"
+  done
   echo "caldav: $files restored files"
+  echo "caldav: vdirsyncer state and worker healthy"
 }
 
 verify_sqlite() {

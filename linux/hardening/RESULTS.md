@@ -58,10 +58,14 @@ Focused disposable checks then completed:
 - Telegraf ran with zero capabilities and only `/proc`, `/sys`, `/etc` host mounts;
   live host and router metrics continued arriving.
 - Filen ran with zero capabilities and a read-only root; two-way sync completed.
+- vdirsyncer ran with zero capabilities and a read-only root; all five pairs
+  discovered and synchronized, HomeCtrl fetched successfully, and its state survived
+  recreation.
 
 Production now uses `no-new-privileges`, reduced capabilities and resource limits
 for every container. Caddy, Vaultwarden, Pocket-ID, VictoriaMetrics, Grafana,
 Syncthing, Radicale, Redis, Telegraf and Filen also use read-only roots.
+The vdirsyncer worker also uses a read-only root with no capabilities.
 
 The separate mail read-only disposable test passed. Mail ran with a read-only
 root, `no-new-privileges`, one CPU, 1 GiB and exactly the existing eight

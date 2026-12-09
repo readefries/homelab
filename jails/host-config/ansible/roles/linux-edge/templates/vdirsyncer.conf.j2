@@ -1,0 +1,40 @@
+[general]
+status_path = "/state/"
+{% for feed in caldav_feeds %}
+
+[pair {{ feed.name }}]
+a = "{{ feed.name }}_feed"
+b = "{{ feed.name }}_radicale"
+collections = null
+conflict_resolution = "a wins"
+
+[storage {{ feed.name }}_feed]
+type = "http"
+url = "{{ feed.url }}"
+
+[storage {{ feed.name }}_radicale]
+type = "caldav"
+url = "http://radicale:5232{{ feed.collection }}"
+username = "{{ feed.user }}"
+password = "{{ caldav_user_passwords[feed.user] }}"
+{% endfor %}
+{% for relay in caldav_soverin_relays %}
+
+[pair {{ relay.name }}]
+a = "{{ relay.name }}_radicale"
+b = "{{ relay.name }}_soverin"
+collections = null
+conflict_resolution = "a wins"
+
+[storage {{ relay.name }}_radicale]
+type = "caldav"
+url = "http://radicale:5232{{ relay.collection }}"
+username = "{{ relay.user }}"
+password = "{{ caldav_user_passwords[relay.user] }}"
+
+[storage {{ relay.name }}_soverin]
+type = "caldav"
+url = "{{ relay.soverin_url }}"
+username = "{{ caldav_soverin_accounts[relay.account].username }}"
+password = "{{ caldav_soverin_accounts[relay.account].password }}"
+{% endfor %}

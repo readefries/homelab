@@ -2,6 +2,8 @@
 
 > Historical Bastille implementation. Production Radicale now runs in the Linux
 > stack; use [`linux/README.md`](../../linux/README.md) for its deployment model.
+> Its `.ics` feeds, Soverin relays and HomeCtrl feed run in the Linux `vdirsyncer`
+> container with persisted, backed-up reconciliation state.
 
 Self-hosted CalDAV/CardDAV server, running as a Bastille jail at `172.16.3.14`.
 Replaces ~7 shared Soverin calendar accounts (several only ever used for calendar

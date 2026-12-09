@@ -24,6 +24,9 @@
 - Identify which client still writes calendar/contact changes to Soverin. Keep the
   bidirectional synchronization pairs until that is known.
 - Preserve feed synchronization and the existing Radicale mirror shares.
+- The two `.ics` feeds, three Soverin relay pairs and HomeCtrl feed now run in the
+  Linux `vdirsyncer` container; keep its status under `data/vdirsyncer/status/` and
+  remove pairs only after their source account has moved.
 
 ## Documentation and cleanup
 
