@@ -21,10 +21,10 @@ case "$uid:$gid" in
   *[!0-9:]*|:*) echo "Could not determine UniFi abc UID/GID: $ids" >&2; exit 1 ;;
 esac
 
-chmod 0600 data/unifi-data/system.properties
 podman unshare chown -R "$uid:$gid" \
   data/unifi-config \
   data/unifi-data \
   data/unifi-logs \
   data/unifi-run
+podman unshare chmod 0600 data/unifi-data/system.properties
 echo "Prepared UniFi writable mounts for abc:$uid:$gid."
