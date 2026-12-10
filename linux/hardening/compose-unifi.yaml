@@ -1,0 +1,100 @@
+name: homelab-unifi-trial
+
+services:
+  unifi-db:
+    container_name: hardening-unifi-db
+    image: docker.io/library/mongo:8.0.38
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: trial-root-only
+      MONGO_USER: unifi
+      MONGO_PASS: trial-unifi-only
+      MONGO_DBNAME: unifi
+      MONGO_AUTHSOURCE: admin
+    volumes:
+      - hardening-unifi-db:/data/db
+      - ./unifi-init-mongo.sh:/docker-entrypoint-initdb.d/init-mongo.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p
+          "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval
+          'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: "no"
+    mem_limit: 1g
+    cpus: 1
+
+  unifi:
+    container_name: hardening-unifi
+    image: lscr.io/linuxserver/unifi-network-application:10.6.109-ls158
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Amsterdam
+      MONGO_HOST: unifi-db
+      MONGO_PORT: "27017"
+      MONGO_USER: unifi
+      MONGO_PASS: trial-unifi-only
+      MONGO_DBNAME: unifi
+      MONGO_AUTHSOURCE: admin
+      MEM_LIMIT: "1536"
+      MEM_STARTUP: "1024"
+    volumes:
+      - hardening-unifi-config:/config
+      - ./unifi-system.properties:/config/data/system.properties:ro
+      - hardening-unifi-data:/usr/lib/unifi/data
+      - hardening-unifi-logs:/usr/lib/unifi/logs
+      - hardening-unifi-run:/usr/lib/unifi/run
+    ports:
+      - "127.0.0.1:18443:8443"
+      - "127.0.0.1:19080:8080"
+      - "127.0.0.1:19478:3478/udp"
+      - "127.0.0.1:19001:10001/udp"
+    depends_on:
+      unifi-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fk https://127.0.0.1:8443/status >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 80
+    restart: "no"
+    mem_limit: 2g
+    cpus: 2
+
+volumes:
+  hardening-unifi-db:
+  hardening-unifi-config:
+  hardening-unifi-data:
+  hardening-unifi-logs:
+  hardening-unifi-run:
