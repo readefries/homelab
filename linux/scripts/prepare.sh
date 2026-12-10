@@ -20,6 +20,11 @@ mkdir -p \
   data/mail-runtime/postfix-spool \
   data/mail-runtime/rspamd \
   data/vdirsyncer/status \
+  data/unifi-config \
+  data/unifi-data \
+  data/unifi-logs \
+  data/unifi-run \
+  data/unifi-mongo \
   data/grafana \
   data/victoria-metrics/snapshots \
   data/syncthing-config \

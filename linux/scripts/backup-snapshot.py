@@ -15,6 +15,7 @@ directories = {
     "pocket_id": workspace / "data/pocket-id",
     "vaultwarden": workspace / "data/vaultwarden",
     "metrics_grafana": workspace / "data/grafana",
+    "unifi": workspace / "data/unifi-data/backup/autobackup",
 }
 selected = sys.argv[2:] or list(directories)
 unknown = set(selected) - set(directories)

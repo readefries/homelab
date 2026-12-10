@@ -38,6 +38,8 @@
   restore checks have passed for a quiet period.
 - Doorbell hardware remains retired until repaired or replaced; its ESPHome config
   is retained for that purpose.
+- Remove the temporary UniFi `10.20.0.22:8080` DNAT after all adopted devices have
+  permanently learned `172.16.31.1:8080`.
 
 ## Completed
 
@@ -48,3 +50,6 @@
   containers.
 - The active mail, web, identity, calendar, metrics and sync workloads moved to the
   Debian/rootless Podman recovery stack.
+- UniFi moved to Linux on 2026-12-10. The backup restored 2 U7NHD access points,
+  1 Flex Mini switch and 3 WLANs; all three devices report fresh timestamps to the
+  Linux controller.

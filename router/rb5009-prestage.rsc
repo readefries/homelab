@@ -61,8 +61,8 @@
 # detection (on by default in v7) ARP-pings before offering, as a second line.
 /ip pool add name=lan ranges=172.16.0.20-172.16.0.243,172.16.0.245-172.16.1.250
 /ip dhcp-server add name=lan interface=bridge address-pool=lan lease-time=12h disabled=yes
-# The existing network entry already has gateway .254, DNS .7 and option 43 (UniFi
-# inform -> 172.16.3.22), so it's reused as-is.
+# The existing network entry already has gateway .254, DNS .7 and option 43. The
+# UniFi option is updated by rb5009-unifi-controller.rsc to 172.16.31.1.
 
 # ----------------------------------------------------------------- IPv4 firewall
 /ip firewall filter

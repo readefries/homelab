@@ -43,7 +43,7 @@ Ansible installation.
 
 ## Architecture
 
-- **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, Redis,
+- **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, UniFi, Redis,
   VictoriaMetrics, Grafana, Syncthing/Filen and supporting workers.
 - **Mail:** the Linux `mail` container is the current production service. Generated
   daemon config is under `/run/mail-config`; persistent state is under `linux/data/`.

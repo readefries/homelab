@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 
 service_list=${1:-all}
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
-  *) echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm]" >&2; exit 64 ;;
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi) services=$service_list ;;
+  *) echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi]" >&2; exit 64 ;;
 esac
 
 mail_container=mail
@@ -75,6 +75,29 @@ print('$service: SQLite integrity ok')
 "
 }
 
+verify_unifi() {
+  health=$(podman inspect unifi --format \
+    '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
+  [ "$health" = healthy ] || {
+    echo "unifi: controller is $health" >&2
+    exit 1
+  }
+  counts=$(podman exec unifi-db sh -ec \
+    'mongosh --quiet -u "$MONGO_USER" -p "$MONGO_PASS" \
+      --authenticationDatabase "$MONGO_AUTHSOURCE" "$MONGO_DBNAME" \
+      --eval "JSON.stringify({sites:db.site.countDocuments(),devices:db.device.countDocuments(),wlans:db.wlanconf.countDocuments()})"')
+  printf '%s' "$counts" | jq -e \
+    '.sites > 0 and .devices > 0 and .wlans > 0' >/dev/null
+  backups=$(podman exec unifi \
+    find /usr/lib/unifi/data/backup/autobackup -maxdepth 1 -type f \
+      -name '*.unf' | wc -l | tr -d ' ')
+  [ "$backups" -gt 0 ] || {
+    echo "unifi: no .unf autobackup found" >&2
+    exit 1
+  }
+  echo "unifi: $counts, $backups autobackups"
+}
+
 if [ -z "${LINUX_HOST_ROOT:-}" ]; then
   mount_target=$(findmnt -nr -o TARGET -T "$PWD")
   mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
@@ -94,6 +117,7 @@ for service in $services; do
         test -d data/victoria-metrics/metadata
       echo "metrics_vm: restored VictoriaMetrics snapshot"
       ;;
+    unifi) verify_unifi ;;
   esac
 done
 

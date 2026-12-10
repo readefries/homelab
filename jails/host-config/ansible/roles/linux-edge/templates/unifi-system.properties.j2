@@ -1,0 +1,4 @@
+db.mongo.local=false
+db.mongo.uri=mongodb://unifi:{{ unifi_mongo_password | urlencode }}@unifi-db:27017/unifi?tls=false&authSource=admin
+statdb.mongo.uri=mongodb://unifi:{{ unifi_mongo_password | urlencode }}@unifi-db:27017/unifi_stat?tls=false&authSource=admin
+unifi.db.name=unifi

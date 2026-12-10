@@ -2,8 +2,8 @@
 
 The RB5009 replaces the **UCG Fiber** as the router: KPN PPPoE, NAT, DHCP, the IPv4
 and IPv6 firewalls, and IPv6 RA for the LAN. **Live since 2026-10-02**: all three
-scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller that used to live on the UCG now runs on the FreeBSD edge host
-(`jails/unifi/`).
+scripts below are applied and validated. It doubles as the PoE switch it was before. The UniFi controller now runs on the Debian Linux edge host
+(`linux/`).
 
 | File | When |
 |---|---|
@@ -35,7 +35,9 @@ setup, and it's WAN-side.
 - **Gateway**: `172.16.3.254`. mnemonic has it as a static `defaultrouter`, so it has to
   stay this.
 - **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and mnemonic's static `.0.8`/`.0.244`.
-  DNS `172.16.3.7`, option 43 → UniFi controller `172.16.3.22`.
+  DNS `172.16.3.7`, option 43 → UniFi controller `172.16.31.1`; the temporary
+  `10.20.0.22:8080` DNAT bridge is managed by
+  `rb5009-unifi-controller.rsc`.
 - **IPv6**: `2a02:a457:f2c0::/64` (subnet 0 of the /48), router at `::1`.
   - **RA only**: SLAAC, managed and other flags off, RDNSS `2a02:a457:f2c0::7`. No
     DHCPv6 server.

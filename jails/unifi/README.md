@@ -1,7 +1,10 @@
 # UniFi Network Application (FreeBSD jail)
 
-Controller for the UniFi access points, running on the retained FreeBSD `edge`
-deployment. The former mnemonic copy was retired on 2026-12-09.
+> Historical FreeBSD implementation. Production UniFi Network Application now
+> runs in the Linux stack with MongoDB; see [`linux/README.md`](../../linux/README.md).
+
+Controller for the UniFi access points. The old Bastille controller at the former
+FreeBSD edge address is retired.
 Replaces the controller built into the **UCG Fiber**, which is being sold — routing,
 DHCP and NAT move to the **RB5009** (until now just the PoE switch); the APs stay. The
 controller only manages the APs: nothing else on the network depends on it being up,

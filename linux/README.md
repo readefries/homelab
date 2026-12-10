@@ -12,6 +12,7 @@ It runs with rootless Podman Compose on the `edge_linux` inventory host
 - Radicale
 - vdirsyncer calendar feeds and Soverin relays
 - Pocket-ID
+- UniFi Network Application and private MongoDB
 - Redis
 - VictoriaMetrics and Grafana
 - Telegraf
@@ -89,6 +90,7 @@ Application state is under the ignored `data/` directory:
 - `data/mail`, `data/getmail`, `data/mail-tls`;
 - `data/mail-runtime/postfix-spool`, `data/mail-runtime/rspamd`;
 - `data/vdirsyncer/status` for persisted feed/relay reconciliation state;
+- `data/unifi-*` for UniFi configuration, `.unf` backups and MongoDB;
 - service databases and sync state for the remaining containers.
 
 The nightly backup timer runs `scripts/backup-upload.sh`. A dry restore is
@@ -107,6 +109,11 @@ Apply a real restore only while the target service is stopped:
 ```
 
 The restore code keeps previous data under `restore/previous-<timestamp>/`.
+
+UniFi's local admin password is `unifi_admin_password` in the Ansible vault.
+The controller's Inform Host is `172.16.31.1`; the RB5009 temporarily DNATs the
+old `10.20.0.22:8080` inform destination there until all devices have permanently
+learned the new URL.
 
 CalDAV backups bundle `.vdirsyncer-state` with the Radicale collection archive.
 Restoring CalDAV stops both containers and atomically restores the collection data

@@ -70,7 +70,6 @@ edge
 # On the edge VPS since 2026-11-28; the APs reach it over wg-edge. mnemonic's unifi jail
 # is stopped (rollback copy).
 [unifi_hosts]
-edge
 
 # Redis is Immich's job queue and nothing else uses it. See jails/redis/README.md.
 # On the edge VPS since 2026-12-02 (mnemonic's redis jail is stopped, rollback copy).

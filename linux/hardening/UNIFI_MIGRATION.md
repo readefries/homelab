@@ -57,9 +57,8 @@ Passed:
 
 - MongoDB 8.0.38 initialized authenticated UniFi databases without publishing port
   27017.
-- UniFi 10.6.109 started with a read-only root, `no-new-privileges`, 4 capabilities
-  and a 2 GiB limit. `CAP_KILL` is required for the root s6 supervisor to signal
-  the Java process running as the `abc` UID.
+- UniFi 10.6.109 started with a read-only root, `no-new-privileges`, 3 capabilities
+  and a 2 GiB limit.
 - The latest 4.2 MiB `.unf` backup (`autobackup_10.6.109_20261205...`) uploaded
   and restored through the same endpoint used by the setup UI.
 - Restored data contained:
@@ -79,28 +78,43 @@ Required read-only setup:
   paths.
 - `PUID`/`PGID` are not applied by LinuxServer in read-only mode; the data, log and
   run volumes must be initialized to the image's service UID/GID.
+- The same host directory must be mounted at both `/config/{data,logs,run}` and the
+  corresponding `/usr/lib/unifi/{data,logs,run}` path. A read-only root prevents the
+  image from creating its normal symlinks; separate volumes split setup state and
+  lose restored identity on restart.
 
 Shutdown validation:
 
-- Without `CAP_KILL`, the LinuxServer s6 supervisor could not signal Java (`abc`):
-  an in-container signal test returned `Operation not permitted`, and Podman fell
-  back to SIGKILL after 45-120 seconds.
-- Adding only `CAP_KILL`, with the image's standard entrypoint and no wrapper, made
-  the identical UniFi/MongoDB setup stop in 4 seconds with exit code 0.
-- Readiness now checks `.meta.up == true`, not just an HTTP 200 while Network
+- The LinuxServer image still needs Podman to force-stop it after the normal
+  10-second SIGTERM timeout.
+- With the shared state mounts and a finalized setup, that force-stop is safe: a
+  full container restart retained all 3 devices, 3 WLANs, the local admin and
+  Inform Host.
+- Do not grant `CAP_KILL`; the production boundary is the persistent UniFi/Mongo
+  data, not a capability-bearing supervisor.
+- Readiness checks `.meta.up == true`, not just an HTTP 200 while Network
   Application is still starting.
 
-## Recommended implementation
+## Production rollout (2026-12-10)
 
-Add a production `unifi` and `unifi-db` pair using a private backend network,
-authenticated MongoDB 8.0, read-only roots, pre-rendered `system.properties`, a
-persistent UniFi data/backups bind, and a root-managed preparation task that fixes
-package-volume ownership. Restore exactly the four UniFi capabilities proven by
-the trial: `CHOWN`, `KILL`, `SETGID` and `SETUID`.
+Production now runs the `unifi` and `unifi-db` pair with authenticated MongoDB
+8.0, read-only roots, a private database network and the three trialled UniFi
+capabilities. The `.unf` restore yielded 2 sites, 3 devices and 3 WLANs. Both APs
+and the Flex Mini report fresh `last_seen` values to the Linux controller, Inform
+Host is `172.16.31.1`, Caddy serves the public TLS hostname, and the nightly backup
+has a post-cutover `.unf`.
+
+`system.properties` is writable inside the shared UniFi data volume so UniFi can
+atomically persist its initialized/setup marker, while the container root remains
+read-only.
+
+The final Caddy route is LAN-only. Device discovery uses DHCP option 43 at
+`172.16.31.1`, with a temporary DNAT bridge from the old `10.20.0.22:8080` address
+until every device has permanently learned the new Inform Host.
 
 ## Rollback
 
-Before the real cutover, retain the FreeBSD controller and its data unchanged.
-Rollback consists of resetting Inform Host and DHCP option 43 to the old
-controller address and restarting that controller. AP data-plane service continues
-while the controller is unavailable.
+There is no FreeBSD rollback controller. Restore the previous Linux `.unf` through
+`linux/unifi/restore-backup.sh`, restart UniFi, and verify all three devices before
+removing the old-address DNAT. AP data-plane service continues while the controller
+is unavailable.

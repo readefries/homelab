@@ -51,7 +51,6 @@ services:
       - ALL
     cap_add:
       - CHOWN
-      - KILL
       - SETGID
       - SETUID
     read_only: true
@@ -72,7 +71,9 @@ services:
       MEM_STARTUP: "1024"
     volumes:
       - hardening-unifi-config:/config
-      - ./unifi-system.properties:/config/data/system.properties:ro
+      - hardening-unifi-data:/config/data
+      - hardening-unifi-logs:/config/logs
+      - hardening-unifi-run:/config/run
       - hardening-unifi-data:/usr/lib/unifi/data
       - hardening-unifi-logs:/usr/lib/unifi/logs
       - hardening-unifi-run:/usr/lib/unifi/run
@@ -93,7 +94,6 @@ services:
       timeout: 10s
       retries: 80
     restart: "no"
-    stop_grace_period: 90s
     mem_limit: 2g
     cpus: 2
 

@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 
 service_list=${1:-all}
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi) services=$service_list ;;
   *)
-    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm]" >&2
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi]" >&2
     exit 64
     ;;
 esac

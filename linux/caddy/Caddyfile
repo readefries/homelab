@@ -68,6 +68,21 @@ syncthing.xs4some.nl {
 	}
 }
 
+unifi.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy https://127.0.0.1:18443 {
+			header_up Host {host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 edge.xs4some.nl {
 	import security_headers
 	respond "edge ingress OK" 200
@@ -94,4 +109,13 @@ http://auth.localhost {
 
 http://edge.localhost {
 	respond "Linux recovery lab OK" 200
+}
+
+http://unifi.localhost {
+	reverse_proxy https://127.0.0.1:18443 {
+		header_up Host unifi.xs4some.nl
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
 }

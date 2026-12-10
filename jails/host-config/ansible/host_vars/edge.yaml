@@ -64,7 +64,6 @@ ingress_sites:
   - edge
   - auth # pocket_id, moved 2026-11-28
   - caldav # moved 2026-11-28
-  - unifi # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - vaultwarden # moved 2026-11-28; AdGuard points home at this jail too (/admin is LAN-only)
   - grafana # moved 2026-11-28; LAN-only, AdGuard points it at this jail over the tunnel
   - syncthing # moved 2026-12-02; LAN-only, AdGuard points it at this jail over the tunnel
@@ -115,14 +114,6 @@ backup_jobs:
     src: "/usr/local/bastille/jails/caldav/root/var/db/radicale/collections"
     mount: "/mnt/caldav"
     dest: "filen:/backups/caldav"
-    retention_days: 30
-    schedule: "0 3 * * *"
-  # UniFi's own .unf autobackups (not the live MongoDB). Same Filen destination as on
-  # mnemonic. Needs the autobackup directory, which the unifi Bastillefile creates.
-  - name: unifi
-    src: "/usr/local/bastille/jails/unifi/root/usr/local/share/java/unifi/data/backup/autobackup"
-    mount: "/mnt/unifi"
-    dest: "filen:/backups/unifi"
     retention_days: 30
     schedule: "0 3 * * *"
   # Vaultwarden's data dir (db.sqlite3 + rsa_key.pem, attachments, config.json). Same
