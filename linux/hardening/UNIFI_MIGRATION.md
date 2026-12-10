@@ -57,8 +57,9 @@ Passed:
 
 - MongoDB 8.0.38 initialized authenticated UniFi databases without publishing port
   27017.
-- UniFi 10.6.109 started with a read-only root, `no-new-privileges`, 3 capabilities
-  and a 2 GiB limit.
+- UniFi 10.6.109 started with a read-only root, `no-new-privileges`, 4 capabilities
+  and a 2 GiB limit. `CAP_KILL` is required for the root s6 supervisor to signal
+  the Java process running as the `abc` UID.
 - The latest 4.2 MiB `.unf` backup (`autobackup_10.6.109_20261205...`) uploaded
   and restored through the same endpoint used by the setup UI.
 - Restored data contained:
@@ -79,20 +80,23 @@ Required read-only setup:
 - `PUID`/`PGID` are not applied by LinuxServer in read-only mode; the data, log and
   run volumes must be initialized to the image's service UID/GID.
 
-Open issue:
+Shutdown validation:
 
-- The pinned LinuxServer image does not exit after SIGTERM, SIGINT or SIGQUIT. Both
-  read-only and writable-root trials required Podman SIGKILL after 45-120 seconds.
-  This does not corrupt the external MongoDB in the test, but production migration
-  remains gated on a graceful UniFi stop wrapper or an explicitly accepted and
-  documented force-stop strategy.
+- Without `CAP_KILL`, the LinuxServer s6 supervisor could not signal Java (`abc`):
+  an in-container signal test returned `Operation not permitted`, and Podman fell
+  back to SIGKILL after 45-120 seconds.
+- Adding only `CAP_KILL`, with the image's standard entrypoint and no wrapper, made
+  the identical UniFi/MongoDB setup stop in 4 seconds with exit code 0.
+- Readiness now checks `.meta.up == true`, not just an HTTP 200 while Network
+  Application is still starting.
 
 ## Recommended implementation
 
-Add a production `unifi` and `unifi-db` pair only after resolving the stop behavior.
-Use a private backend network, authenticated MongoDB 8.0, read-only roots,
-pre-rendered `system.properties`, a persistent UniFi data/backups bind, and a
-root-managed preparation task that fixes package-volume ownership.
+Add a production `unifi` and `unifi-db` pair using a private backend network,
+authenticated MongoDB 8.0, read-only roots, pre-rendered `system.properties`, a
+persistent UniFi data/backups bind, and a root-managed preparation task that fixes
+package-volume ownership. Restore exactly the four UniFi capabilities proven by
+the trial: `CHOWN`, `KILL`, `SETGID` and `SETUID`.
 
 ## Rollback
 

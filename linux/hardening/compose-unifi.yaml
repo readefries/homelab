@@ -51,6 +51,7 @@ services:
       - ALL
     cap_add:
       - CHOWN
+      - KILL
       - SETGID
       - SETUID
     read_only: true
@@ -84,11 +85,15 @@ services:
       unifi-db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fk https://127.0.0.1:8443/status >/dev/null"]
+      test:
+        - CMD-SHELL
+        - curl -fk https://127.0.0.1:8443/status |
+          jq -e '.meta.up == true' >/dev/null
       interval: 15s
       timeout: 10s
       retries: 80
     restart: "no"
+    stop_grace_period: 90s
     mem_limit: 2g
     cpus: 2
 
