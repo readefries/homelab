@@ -314,7 +314,22 @@ together. The `automations` jail is stopped (`boot off`).
 
 A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
-[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261202`.
+[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261218`.
+To deploy a new build: `automations/build.sh push`, then `automations/update.sh` (stops the
+container, re-adds it with the newly pinned tag — veth/mounts stay — and starts it; needs LAN ssh
+to the router).
+
+### Nest heating schedules (2026-12-19)
+
+The `nest-schedules` container (`codeberg.org/readefries/nest-schedules`, Go, scratch image,
+built by `container/build.sh` in [codeberg.org/readefries/nest-schedules](https://codeberg.org/readefries/nest-schedules))
+runs the Nest thermostat's schedules through Google's SDM API, on veth `172.16.3.45`, config and
+OAuth tokens mounted from `usb1/nest-schedules` ([`nest-schedules/config.example.json`](nest-schedules/config.example.json);
+secrets). Applied with [`nest-schedules/rb5009-nest-schedules.rsc`](nest-schedules/rb5009-nest-schedules.rsc).
+Fronted by Caddy as `nest.xs4some.nl` (`linux/caddy/Caddyfile`, `@lan` guard, `reverse_proxy
+172.16.3.45:8080`), with the AdGuard rewrite to `172.16.3.50` in
+[`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261219`; updates via
+`nest-schedules/update.sh` on the router.
 
 ### Solar (Envoy) (2026-12-02)
 

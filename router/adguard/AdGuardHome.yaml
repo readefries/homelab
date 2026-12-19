@@ -243,6 +243,9 @@ filtering:
     - domain: grafana.xs4some.nl
       answer: 172.16.3.50 # edge ingress via the router VIP (rb5009-edge-vip.rsc; since 2026-12-02)
       enabled: true
+    - domain: nest.xs4some.nl
+      answer: 172.16.3.50 # LAN-only Caddy route (nest.xs4some.nl @lan guard) via the router VIP, since 2026-12-19
+      enabled: true
     - domain: vaultwarden.xs4some.nl
       answer: 172.16.3.50 # edge ingress via the router VIP (rb5009-edge-vip.rsc): keeps /admin LAN-only from home (since 2026-12-02)
       enabled: true

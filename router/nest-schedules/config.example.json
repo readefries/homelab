@@ -1,0 +1,75 @@
+{
+  "timezone": "Europe/Amsterdam",
+  "latitude": 52.13,
+  "longitude": 5.29,
+  "project_id": "150865e0-b516-4d57-a26d-b524ebf73fa8",
+  "client_id": "700592281219-eufiv0rde3g6mh9g52vq9j5r6u1atp8t.apps.googleusercontent.com",
+  "client_secret": "RENDERED-BY-ANSIBLE",
+  "api_token": "RENDERED-BY-ANSIBLE",
+  "device": "AVPHwEvjBy-tD8Izj0-cbDQ1oqoJOSiL16vkFHJgyC1Vu2nTQxNdsKDjjw6glxk4Y8CnAaZMH6_UeLz7bzHooZzx5F5Glw",
+  "schedules": [
+    {
+      "name": "morning",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "time": "06:30",
+      "mode": "heat",
+      "setpoint": 20.0,
+      "enabled": true,
+      "ignore_when_away": true
+    },
+    {
+      "name": "work",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "time": "08:30",
+      "mode": "eco",
+      "enabled": true,
+      "ignore_when_away": true
+    },
+    {
+      "name": "evening",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "time": "sunset+30",
+      "mode": "heat",
+      "setpoint": 21.0,
+      "enabled": true,
+      "ignore_when_away": true
+    },
+    {
+      "name": "night",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "time": "22:30",
+      "mode": "heat",
+      "setpoint": 16.0,
+      "enabled": true,
+      "ignore_when_away": true
+    }
+  ]
+}
