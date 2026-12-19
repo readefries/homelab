@@ -1,0 +1,11 @@
+{
+  "timezone": {{ nest_schedules_timezone | to_json }},
+  "latitude": {{ nest_schedules_latitude }},
+  "longitude": {{ nest_schedules_longitude }},
+  "project_id": {{ nest_schedules_project_id | to_json }},
+  "client_id": {{ gdm_oauth_client_id | to_json }},
+  "client_secret": {{ gdm_oauth_client_secret | to_json }},
+  "api_token": {{ nest_schedules_api_token | to_json }},
+  "device": {{ nest_schedules_device | to_json }},
+  "schedules": {{ nest_schedules_schedules | to_nice_json }}
+}
