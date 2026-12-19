@@ -4,3 +4,4 @@ transmission
 __pycache__/
 # ESPHome build output/cache for doorbell.yaml (regenerated on every compile)
 .esphome/
+router/nest-schedules/.rendered-*

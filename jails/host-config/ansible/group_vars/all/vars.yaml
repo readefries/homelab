@@ -643,8 +643,8 @@ router_container_images:
 # rotation on one cannot invalidate the other. Get the daemon's refresh token once with
 # sfos-control-nest/tools/nest_auth.py using this client and vault it as
 # nest_schedules_refresh_token.
-nest_schedules_project_id: "150865e0-b516-4d57-a26d-b524ebf73fa8"
-nest_schedules_device: "AVPHwEvjBy-tD8Izj0-cbDQ1oqoJOSiL16vkFHJgyC1Vu2nTQxNdsKDjjw6glxk4Y8CnAaZMH6_UeLz7bzHooZzx5F5Glw"
+nest_schedules_project_id: "ad4b8619-6cb7-4440-935f-0c45e2922ca5"
+nest_schedules_device: "AVPHwEsxbQ0qMpblc1fTUnS7zq-tcuSicc4qW5m9LrerLb_lJJZ9DuEoCXoMduUQb_h1bf0ZnbU5rf7sgefqsjj8hLcwVA"
 nest_schedules_timezone: "Europe/Amsterdam"
 nest_schedules_latitude: 52.13
 nest_schedules_longitude: 5.29
