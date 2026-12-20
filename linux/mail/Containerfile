@@ -9,6 +9,7 @@ RUN apt-get update \
         dovecot-managesieved \
         dovecot-sieve \
         getmail6 \
+        libsasl2-modules \
         openssl \
         postfix \
         postfix-lmdb \
@@ -18,8 +19,14 @@ RUN apt-get update \
         unbound \
     && rm -rf /var/lib/apt/lists/*
 
+# no-new-privileges disables postdrop's setgid, so getmail's vmail user needs the
+# postdrop group itself to write to maildrop/. postdrop only honours a non-default
+# config directory when the default main.cf lists it; mail-route injects with the
+# runtime config (and so its 50 MB message size limit).
 RUN groupadd --gid 5000 vmail \
-    && useradd --uid 5000 --gid 5000 --home-dir /var/mail/vhosts --shell /usr/sbin/nologin vmail
+    && useradd --uid 5000 --gid 5000 --home-dir /var/mail/vhosts --shell /usr/sbin/nologin vmail \
+    && usermod --append --groups postdrop vmail \
+    && postconf -e 'alternate_config_directories = /run/mail-config/postfix'
 
 COPY entrypoint.py /usr/local/bin/mail-entrypoint
 COPY supervisord.conf /etc/supervisor/supervisord.conf

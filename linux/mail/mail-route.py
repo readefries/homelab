@@ -57,7 +57,9 @@ def main() -> int:
     message = os.sys.stdin.buffer.read()
     recipient = pick_recipient(BytesHeaderParser().parsebytes(message))
     result = subprocess.run(
-        ["/usr/sbin/sendmail", "-i", "-f", sender, "--", recipient],
+        # Use the runtime config, not /etc/postfix (whose 10 MB size limit
+        # rejected larger fetched messages with "File too large").
+        ["/usr/sbin/sendmail", "-C", "/run/mail-config/postfix", "-i", "-f", sender, "--", recipient],
         input=message,
     )
     print(f"mail-route: {recipient}", file=sys.stderr if result.returncode else sys.stdout)

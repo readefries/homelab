@@ -212,6 +212,12 @@ service imap-login {{
   }}
 }}
 service lmtp {{
+  # Run as vmail (all mailboxes are uid 5000) with postdrop as a real supplementary
+  # group: sieve redirects/vacation inject via postdrop, whose setgid
+  # no-new-privileges disables. As root, LMTP only seteuid()s per recipient and
+  # never applies mail_access_groups.
+  user = vmail
+  extra_groups = postdrop
   unix_listener /var/spool/postfix/private/dovecot-lmtp {{
     mode = 0600
     user = postfix
@@ -233,6 +239,8 @@ service auth {{
 protocol lmtp {{
   postmaster_address = {CONFIG['fallback']}
   mail_plugins = $mail_plugins sieve
+  # Inject sieve redirects/vacation with the runtime Postfix config.
+  sendmail_path = /usr/sbin/sendmail -C {POSTFIX_ROOT}
 }}
 protocol imap {{
   mail_max_userip_connections = 30
