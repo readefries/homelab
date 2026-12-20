@@ -7,7 +7,6 @@ After=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=@WORKDIR@
-ExecStartPre=@WORKDIR@/scripts/preflight.sh
 ExecStart=@WORKDIR@/scripts/compose.sh up -d --build
 ExecReload=@WORKDIR@/scripts/compose.sh up -d --build
 ExecStop=@WORKDIR@/scripts/compose.sh down

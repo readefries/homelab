@@ -13,6 +13,14 @@ case "$service_list" in
     ;;
 esac
 
+# Staged restores need headroom. Checked here instead of at boot, so a full disk
+# no longer prevents the stack from starting.
+available_kb=$(df -Pk "$PWD" | awk 'NR == 2 { print $4 }')
+if [ "${available_kb:-0}" -lt 10485760 ]; then
+  echo "Less than 10 GiB is available for staged restores." >&2
+  exit 1
+fi
+
 set -a
 # shellcheck source=/dev/null
 . ../.env.secrets

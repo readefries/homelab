@@ -21,6 +21,14 @@ case "$service_list" in
     ;;
 esac
 
+# Staged restores need headroom. Checked here instead of at boot, so a full disk
+# no longer prevents the stack from starting.
+available_kb=$(df -Pk "$PWD" | awk 'NR == 2 { print $4 }')
+if [ "${available_kb:-0}" -lt 10485760 ]; then
+  echo "Less than 10 GiB is available for staged restores." >&2
+  exit 1
+fi
+
 compose_service() {
   case "$1" in
     mail) echo mail ;;
@@ -103,13 +111,18 @@ if [ "$dry_run" = true ]; then
 fi
 
 compose_services=
+profile_args=
 for service in $services; do
   compose_services="$compose_services $(compose_service "$service")"
   [ "$service" = caldav ] && compose_services="$compose_services vdirsyncer"
+  # Immich is parked behind a Compose profile; name it so its service resolves.
+  if [ "$service" = immich ]; then
+    profile_args="--profile immich"
+  fi
 done
 
 # shellcheck disable=SC2086
-./scripts/compose.sh stop $compose_services
+./scripts/compose.sh $profile_args stop $compose_services
 
 mount_target=$(findmnt -nr -o TARGET -T "$PWD")
 mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
@@ -150,7 +163,7 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
   '
 
 # shellcheck disable=SC2086
-./scripts/compose.sh up -d --force-recreate --no-deps $compose_services
+./scripts/compose.sh $profile_args up -d --force-recreate --no-deps $compose_services
 
 for service in $services; do
   container="$(compose_service "$service")"

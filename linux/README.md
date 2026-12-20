@@ -149,7 +149,7 @@ cd ~/homelab/linux
 cp .env.example .env   # local recovery lab; real secrets come from ../.env.secrets
 ./scripts/prepare.sh
 ./scripts/validate-compose.sh
-./scripts/compose.sh up -d --build redis immich-postgres immich-server
+./scripts/compose.sh --profile immich up -d --build redis immich-postgres immich-server
 podman ps   # both immich containers healthy
 
 # ingest something real (or one test photo via the API/UI), then:

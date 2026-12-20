@@ -257,6 +257,7 @@ services:
   redis:
     <<: *common
     container_name: redis
+    profiles: [immich]
     image: ${REDIS_IMAGE:?set REDIS_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -294,6 +295,7 @@ services:
   immich-postgres:
     <<: *common
     container_name: immich-postgres
+    profiles: [immich]
     image: ${IMMICH_POSTGRES_IMAGE:?set IMMICH_POSTGRES_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -333,6 +335,7 @@ services:
   immich-server:
     <<: *common
     container_name: immich-server
+    profiles: [immich]
     image: ${IMMICH_SERVER_IMAGE:?set IMMICH_SERVER_IMAGE}
     security_opt:
       - no-new-privileges=true
