@@ -13,10 +13,10 @@ elif [ -n "${2:-}" ]; then
 fi
 
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm immich" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|immich) services=$service_list ;;
   *)
-    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm] [--dry-run]" >&2
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|immich] [--dry-run]" >&2
     exit 64
     ;;
 esac
@@ -29,6 +29,7 @@ compose_service() {
     vaultwarden) echo vaultwarden ;;
     metrics_grafana) echo grafana ;;
     metrics_vm) echo victoria-metrics ;;
+    immich) echo immich-server ;;
   esac
 }
 
@@ -40,6 +41,7 @@ data_directory() {
     vaultwarden) echo vaultwarden ;;
     metrics_grafana) echo grafana ;;
     metrics_vm) echo victoria-metrics ;;
+    immich) echo immich ;;
   esac
 }
 
@@ -82,6 +84,16 @@ for service in $services; do
       mv "$stage_root/caldav/.vdirsyncer-state" "$stage_root/vdirsyncer"
     fi
   fi
+  if [ "$service" = immich ]; then
+    # Immich refuses to boot when its expected media folders (with .immich
+    # markers) are missing. Backups from the FreeBSD era excluded thumbs/,
+    # encoded-video/ and upload/ entirely, so recreate the markers here —
+    # newer backups already carry them.
+    for folder in library thumbs encoded-video upload profile backups; do
+      mkdir -p "$stage_root/immich/$folder"
+      touch "$stage_root/immich/$folder/.immich"
+    done
+  fi
   echo "$service: staged $(du -sh "$stage_root/$service" | cut -f1) from ${archive#restore/filen/}"
 done
 
@@ -120,7 +132,11 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
     for spec in $MOVE_SPEC; do
       service=${spec%%:*}
       data=${spec#*:}
-      mv "/workspace/data/$data" "/workspace/restore/previous-$STAMP/$data"
+      # The live directory may not exist (fresh host, wiped dataset) — only move
+      # it aside when it does; the staged copy always moves in.
+      if [ -d "/workspace/data/$data" ]; then
+        mv "/workspace/data/$data" "/workspace/restore/previous-$STAMP/$data"
+      fi
       mv "/workspace/restore/staged-$STAMP/$service" "/workspace/data/$data"
       if [ "$service" = mail ] && [ -d "/workspace/restore/staged-$STAMP/getmail" ]; then
         mv "/workspace/data/getmail" "/workspace/restore/previous-$STAMP/getmail"

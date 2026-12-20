@@ -14,6 +14,8 @@ It runs with rootless Podman Compose on the `edge_linux` inventory host
 - Pocket-ID
 - UniFi Network Application and private MongoDB
 - Redis
+- Immich (server + Postgres with VectorChord; no ML container — smart search and
+  face detection are off, 4 vCPU / 8 GB is too small for the ML worker)
 - VictoriaMetrics and Grafana
 - Telegraf
 - Syncthing with an optional two-way Filen mirror
@@ -118,6 +120,65 @@ learned the new URL.
 CalDAV backups bundle `.vdirsyncer-state` with the Radicale collection archive.
 Restoring CalDAV stops both containers and atomically restores the collection data
 and sync state before starting them again.
+
+## Immich
+
+`byld.readefries.nl` (LAN-only in the Caddyfile, same `@lan` shape as grafana) is
+served by `immich-server` on `127.0.0.1:2283`. Postgres runs as `immich-postgres`
+(`data/immich-postgres`, image `ghcr.io/immich-app/postgres:18-vectorchord0.5.3`,
+currently pinned to match the FreeBSD deployment's PG 18 / VectorChord 0.5.3); the
+existing `redis` container is the job queue (`REDIS_HOSTNAME=redis`). The library
+lives at `data/immich` (mounted as `/data`, the v3.2+ media location: `library/`,
+`thumbs/`, `encoded-video/`, `upload/`, `backups/`).
+
+Backups: `immich` is a service in `backup-upload.sh` / `restore-download.sh` /
+`restore-apply.sh` / `verify-restore.sh`. The snapshot copies `data/immich` minus
+the regenerable `thumbs/`, `encoded-video/` and `upload/` trees — Immich's own
+nightly database dump (`data/immich/backups/*.sql.gz`) rides along, and that dump
+is the restore path for the DB (a filesystem copy of `pgdata` is not restorable).
+Note the asymmetry this creates: restoring the `immich` service restores the
+library and the DB *dump*, but the live database in `data/immich-postgres` is only
+covered by that dump's age (24 h RPO). A full database restore is `pg_restore` of the
+newest `backups/*.sql.gz` into a fresh `immich-postgres` — drill that before
+relying on it.
+
+### Trial run (do this before trusting the backup)
+
+```sh
+cd ~/homelab/linux
+cp .env.example .env   # local recovery lab; real secrets come from ../.env.secrets
+./scripts/prepare.sh
+./scripts/validate-compose.sh
+./scripts/compose.sh up -d --build redis immich-postgres immich-server
+podman ps   # both immich containers healthy
+
+# ingest something real (or one test photo via the API/UI), then:
+./scripts/backup-upload.sh immich          # uploads to filen:/backups/immich
+./scripts/restore-download.sh immich
+./scripts/restore-apply.sh immich --dry-run  # extracts + validates the archive
+# then the destructive drill: stop server, delete a file from data/immich/library,
+./scripts/restore-apply.sh immich            # real restore, keeps old data in restore/previous-*/
+./scripts/verify-restore.sh immich
+```
+
+Trial run 2026-12-19 (local lab, v3.4.2 + `postgres:18-vectorchord0.5.3`): bring-up,
+snapshot, full wipe of `data/immich`, restore and `verify-restore.sh immich` all
+passed. Three real bugs were found and fixed by that trial:
+
+1. **PG 18 images mount at `/var/lib/postgresql`, not `/var/lib/postgresql/data`**
+   (pg_ctlcluster layout) — mounting at `.../data` makes the entrypoint refuse to
+   start. The compose file also needs a tmpfs on `/etc/postgresql` (entrypoint
+   renders `postgresql.conf` there) despite `read_only: true`.
+2. **Excluding `thumbs/`, `encoded-video/`, `upload/` wholesale broke cold restores**:
+   Immich's StorageService refuses to boot when those folders (with their `.immich`
+   markers) are missing. `backup-snapshot.py` now excludes only their *contents* and
+   always keeps/recreates the `.immich` markers.
+3. **`restore-apply.sh` assumed `data/<dir>` exists** — on a fresh host the `mv` of
+   the old directory failed and aborted the restore after the service was already
+   stopped. The move-aside is now conditional.
+
+Also: the immich-server image has `curl` but not `wget` — healthcheck uses
+`curl -f http://127.0.0.1:2283/api/server/ping`.
 
 ## Mail
 

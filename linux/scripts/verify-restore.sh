@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 
 service_list=${1:-all}
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi) services=$service_list ;;
-  *) echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi]" >&2; exit 64 ;;
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi immich" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich) services=$service_list ;;
+  *) echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich]" >&2; exit 64 ;;
 esac
 
 mail_container=mail
@@ -75,6 +75,36 @@ print('$service: SQLite integrity ok')
 "
 }
 
+verify_immich() {
+  health=$(podman inspect immich-server --format \
+    '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
+  [ "$health" = healthy ] || [ "$health" = running ] || {
+    echo "immich: server is $health" >&2
+    exit 1
+  }
+  pg=$(podman inspect immich-postgres --format \
+    '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
+  [ "$pg" = healthy ] || [ "$pg" = running ] || {
+    echo "immich: postgres is $pg" >&2
+    exit 1
+  }
+  originals=$(find data/immich/library -type f \
+    ! -name '*.xmp' 2>/dev/null | wc -l | tr -d ' ')
+  [ "$originals" -gt 0 ] || {
+    echo "immich: no restored original assets under data/immich/library" >&2
+    exit 1
+  }
+  dumps=$(find data/immich/backups -maxdepth 1 -name '*.sql.gz' -size +0c 2>/dev/null \
+    | wc -l | tr -d ' ')
+  [ "$dumps" -gt 0 ] || {
+    echo "immich: no database dump under data/immich/backups (run Immich's backup job once first)" >&2
+    exit 1
+  }
+  # The API must answer and the DB must be reachable through it.
+  curl --fail --silent http://127.0.0.1:2283/api/server/ping | grep -q pong
+  echo "immich: $originals original assets, $dumps db dump(s), API ping ok"
+}
+
 verify_unifi() {
   health=$(podman inspect unifi --format \
     '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
@@ -118,6 +148,7 @@ for service in $services; do
       echo "metrics_vm: restored VictoriaMetrics snapshot"
       ;;
     unifi) verify_unifi ;;
+    immich) verify_immich ;;
   esac
 done
 

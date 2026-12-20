@@ -11,10 +11,12 @@
 > `host_vars/edge.yaml`). mnemonic no longer exists, so rollback references to it
 > and the historical host layout below are no longer executable.
 
-**Status: deployed and serving on the FreeBSD `edge` host.** Immich **v3.1.0** is
+**Status: deployed and serving on the FreeBSD `edge` host.** Immich **v3.4.2** is
 available at **`byld.readefries.nl`** ("byld" = Frisian for image), with the job
 queue in the edge `redis` Bastille jail and no ML container. The Phase 0 spike
-(2026-08-07) is in `spike/RESULTS.md`.
+(2026-08-07) is in `spike/RESULTS.md`. The planned move to **v4.0** (Postgres 19 /
+VectorChord 1.5.0 migration, image bumps, `/cache` mount) is drafted in
+[`upgrade-to-v4.md`](upgrade-to-v4.md).
 
 > `photos.xs4some.nl` is a **transitional** second hostname on the same Caddy site block,
 > kept only so clients configured before the 2026-08-09 rename keep syncing. Both hostnames
@@ -154,6 +156,7 @@ exception explicitly, so it is documented rather than just present.
 ```
 jails/immich/
   README.md          # this file
+  upgrade-to-v4.md    # draft plan for the 3.4.2 -> 4.0 upgrade (PG 19 migration etc.)
   spike/             # Phase 0 gate — preflight checks + what was actually verified
   upstream/          # drafted reports for daemonless + ocijail (see "Upstreaming")
 ```
@@ -177,10 +180,10 @@ invocations were verified end to end in the spike.
 
 | Piece | Host | Address | Notes |
 |---|---|---|---|
-| `immich-server` | mnemonic (active) | `172.16.3.17:2283` | floats on failover, see below |
-| `immich-postgres` | with the server | **must be pinned to** `127.0.0.1:5432` | pgvector 0.8.2 + VectorChord 0.5.3 |
-| redis | with the server | **must be pinned to** `127.0.0.1:6379` | job queue; Bastille jail, see below |
-| `immich-ml` | mnemonic | `172.16.3.21:3003` | stateless, see below; formerly asgard |
+| `immich-server` | edge (only host) | `10.20.0.12:2283` | reached by the ingress jail on the same host |
+| `immich-postgres` | with the server | **must be pinned to** `127.0.0.1:5432` | PG 18, pgvector 0.8.2 + VectorChord 0.5.3 (v4 moves to PG 19 / VC 1.5.0, see `upgrade-to-v4.md`) |
+| redis | edge | `10.20.0.16:6379` | job queue; Bastille jail, see below |
+| `immich-ml` | — | — | **disabled on the edge** (4 vCPU / 8 GB can't take it); smart search / face detection off |
 
 ### Networking: host mode, no pf changes
 
@@ -189,11 +192,11 @@ spike: podman's port publishing on FreeBSD needs `cni-rdr` pf anchors, an outbou
 rule and `net.pf.filter_local=1`, and **none of that is required**. The whole stack was
 verified with `/etc/pf.conf` untouched.
 
-Reachability comes from the rge0 alias instead, and was originally confirmed from the
-ingress jail on *both* hosts (asgard's Caddy proxying mnemonic's stack cross-host, which
-the shared `Caddyfile.j2` requires) — back when the stack was split across hosts. Now
-that everything co-locates on mnemonic, that cross-host proxying no longer happens, but
-the shared `Caddyfile.j2` mechanism is unchanged.
+Reachability comes from the `bastille0` alias (`immich_alias_if`/`immich_jail_ip` in
+`host_vars/edge.yaml`) instead — the ingress jail on the same host proxies to
+`10.20.0.12:2283`, and nothing is published on the public interface (pf drops inbound
+2283). Historically this was an `rge0` alias with cross-host proxying while the stack
+was split across asgard/mnemonic; that layout is gone.
 
 The cost is that host networking gives every container the host's addresses, so
 **postgres and redis must be explicitly bound to loopback** — postgres defaults to
@@ -285,10 +288,17 @@ never arrived, and Immich renders those as broken. `immich-cache` sits outside t
 parent precisely so `-r` never picks it up — it is regenerable and must never be
 replicated or backed up.
 
-asgard carries the same `zroot/immich` tree as a receive-only replication target
-(`readonly=on`), plus its own `zroot/immich-cache` for the models it actually uses.
+Historical: asgard used to carry the same `zroot/immich` tree as a receive-only
+replication target (`readonly=on`). Both asgard and mnemonic are gone (2026-12) —
+the edge is the **only** host, so there is no replica anymore and the Filen backup
+below is the only second copy of the library.
 
-## Replication (Phase 6) — DONE 2026-08-09
+## Replication (Phase 6) — DONE 2026-08-09, **HISTORICAL since 2026-12**
+
+The zrepl warm-standby replica onto asgard worked as described below, but both
+standby hosts are gone: the edge is a single host now and **nothing replicates
+`zroot/immich` anymore**. Kept for the record (promote runbook, verified zfs property
+behavior); the data-safety net today is the Filen backup in the next section.
 
 `sysutils/zrepl` 0.7.0, in **pull mode from the standby**. Pull-from-target is zrepl's own
 recommended direction (a compromised source cannot reach into the replica), and one Go
@@ -420,10 +430,10 @@ sync's source mount goes empty. `jail-sync.sh`'s `min_entries` interlock catches
 refuses rather than emptying the remote copy — but backups stop until asgard gets a backup
 jail of its own. That gap is known and unresolved.
 
-### The capacity trap
+### The capacity trap (historical — no standby anymore)
 
-mnemonic's 1.7 T can grow past asgard's 887 G, at which point replication simply stops
-working. `check-zfs.sh` already alerts at 85% pool capacity so the acute case is
+While the standby existed, mnemonic's 1.7 T could grow past asgard's 887 G, at which
+point replication simply stopped working. `check-zfs.sh` already alerts at 85% pool capacity so the acute case is
 covered, but the chronic one is a decision that needs making before the library gets
 big: cap it, add disk to asgard, or fall back to DB-only replication past the
 threshold. (DB-only standby plus the Filen copy of the library is still a real recovery
@@ -431,10 +441,11 @@ path, just a much slower one.)
 
 ## Backup (Phase 7) — DONE 2026-08-09
 
-**Replication is not backup.** zrepl will faithfully copy an accidental deletion to
-asgard. Filen is what recovers from mistakes and from losing both boxes. Both are
-needed; they do different jobs — and Phase 6 is still outstanding, so **Filen is
-currently the only second copy that exists.**
+**Replication is not backup.** zrepl faithfully copied an accidental deletion to the
+standby (it existed until 2026-12); Filen is what recovers from mistakes and from
+losing the box. Since the edge is now the only host, **Filen is again the only second
+copy that exists** — which is why a verified-fresh Filen sync is a pre-flight item in
+[`upgrade-to-v4.md`](upgrade-to-v4.md) before any image bump.
 
 Implemented as a new job type in the `backup` role — `backup_sync_jobs` driven by
 `jail-sync.sh`, alongside the existing tar-based `backup_jobs`. Full rationale in
@@ -469,9 +480,9 @@ copy of the library and is to be deleted once migration is confirmed complete �
 state is ~53 GiB used / ~67 GiB free, not the ~42 GiB the transition briefly shows.
 
 > **Ordering: do not delete Filen `Photos/` until this job has run and been verified.**
-> Until then it is the only second copy of the library that exists — Phase 6 replication
-> is still outstanding, so mnemonic holds the only other one. Peak usage during the overlap
-> is ~78 GiB of 120, which fits.
+> Until then it is the only second copy of the library that existed — the zrepl standby
+> is gone with mnemonic/asgard (2026-12), so since then the edge itself holds the only
+> other copy. Peak usage during the overlap was ~78 GiB of 120, which fit.
 >
 > Also reconcile before deleting: `Photos/` is 24.9 GiB / 7,049 objects against the
 > library's 17.6 GiB / 6,343. Immich *generates* `.xmp` sidecars, which inflates its own

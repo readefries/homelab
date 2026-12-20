@@ -23,7 +23,7 @@ base=http://${smoke_host}:${HTTP_PORT:-80}
 curl --fail --silent --show-error \
   -H 'Host: edge.localhost' "$base/" | grep -q 'Linux recovery lab OK'
 
-for host in vaultwarden.localhost caldav.localhost auth.localhost; do
+for host in vaultwarden.localhost caldav.localhost auth.localhost byld.localhost; do
   curl --fail --silent --show-error --output /dev/null \
     -H "Host: $host" "$base/"
 done
