@@ -1,10 +1,21 @@
+# vdirsyncer runs the configured calendar pairs; the HomeCtrl bouwagenda fetcher is a
+# static Go binary (hoomctrl-feed/) built in the first stage — a Go port of the former
+# caldav jail's hoomctrl-feed.py, which vdirsyncer-runner executes directly (same
+# /usr/local/bin/hoomctrl-feed path and environment contract).
+FROM docker.io/library/golang:1.25-alpine AS hoomctrl-build
+WORKDIR /src
+COPY hoomctrl-feed/go.mod ./
+RUN go mod download
+COPY hoomctrl-feed/main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hoomctrl-feed .
+
 FROM docker.io/library/python:3.13-alpine
 
 RUN apk add --no-cache ca-certificates tini tzdata \
     && pip install --no-cache-dir --disable-pip-version-check vdirsyncer==0.20.0
 
 COPY sync.py /usr/local/bin/vdirsyncer-runner
-COPY hoomctrl-feed.py /usr/local/bin/hoomctrl-feed
+COPY --from=hoomctrl-build /out/hoomctrl-feed /usr/local/bin/hoomctrl-feed
 RUN chmod 0755 /usr/local/bin/vdirsyncer-runner /usr/local/bin/hoomctrl-feed
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
