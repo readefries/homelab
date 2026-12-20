@@ -255,11 +255,12 @@ as a raw stream on TCP 7001 (`protocol=rfc2217` is the only accepted value, but
 pyserial's RFC 2217 handshake gets rejected, so clients use `socket://`), limited to
 `172.16.0.0/22`. The collector is a third container,
 `codeberg.org/readefries/p1meter` (public, arm64, built by
-[`p1meter/build.sh`](p1meter/build.sh) from the jail's `p1meter.py`), on veth
+[`p1meter/build.sh`](p1meter/build.sh) from this directory's Go source; the binary is
+static, so the image is plain Alpine), on veth
 `172.16.3.42`, config mounted from `usb1/p1meter` ([`p1meter/p1meter.json`](p1meter/p1meter.json),
 no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The old
 `p1meter` jail is retired. The daily `router_container_images` check watches its
-base image (`python:3.14.10-alpine`, also pinned in the Containerfile). Bump: Containerfile
+base image (`alpine:3.24.4`, also pinned in the Containerfile). Bump: Containerfile
 + group_vars tag, `p1meter/build.sh push`, then on the router `/container stop p1meter`,
 `/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`
 (triggers the repull), wait for `download/extract done`, `/container start p1meter`.
@@ -302,10 +303,11 @@ user; restoring means dropping the `.txt` suffix.
 
 ### Automations (2026-12-01)
 
-The hallway motion light and sunset/sunrise outside light (`jails/automations`) are a
+The hallway motion light and sunset/sunrise outside light are a
 fifth container, `codeberg.org/readefries/automations` (arm64, built by
-[`automations/build.sh`](automations/build.sh) from the jail's script; the `tzdata`
-package is bundled because the Alpine base has no zoneinfo), on veth `172.16.3.44`, config
+[`automations/build.sh`](automations/build.sh) from this directory's Go source — a port
+of the retired jail's `automations.py`; the zoneinfo database is embedded in the binary
+via `time/tzdata`, so the Alpine base needs nothing extra), on veth `172.16.3.44`, config
 mounted from `usb1/automations` ([`automations/automations.json`](automations/automations.json),
 no secrets). Applied with [`rb5009-automations.rsc`](rb5009-automations.rsc). Stateless,
 so not in the backup jobs. It shares the base image and tag with p1meter, so the daily
