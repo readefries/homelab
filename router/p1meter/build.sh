@@ -5,15 +5,12 @@ set -eu
 cd "$(dirname "$0")"
 IMAGE=${IMAGE:-codeberg.org/readefries/p1meter}
 TAG=${TAG:-$(date +%Y%m%d)}
-rm -rf ctx && mkdir -p ctx/deps
-cp ../../jails/p1meter/files/p1meter.py ctx/p1meter.py
-# Both packages are pure Python, so the host's pip gives arm64-correct files.
-if command -v uv >/dev/null; then
-  uv pip install --quiet --target ctx/deps pyserial paho-mqtt
-else
-  python3 -m pip install --quiet --target ctx/deps --no-compile pyserial paho-mqtt
-fi
-find ctx/deps -name __pycache__ -prune -exec rm -rf {} +
+GOLANG_IMAGE=${GOLANG_IMAGE:-docker.io/library/golang:1.25-alpine}
+rm -rf ctx && mkdir -p ctx
+# Cross-compile a static linux/arm64 binary with a throwaway golang container, so the
+# image build itself needs no RUN step and works on an x86 workstation without emulation.
+podman run --rm -v "$PWD":/src -w /src "$GOLANG_IMAGE" \
+  sh -c 'go mod download && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ctx/p1meter .'
 podman build --platform linux/arm64 -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
 [ "${1:-}" = push ] && { podman push "$IMAGE:$TAG"; podman push "$IMAGE:latest"; }
 echo "built $IMAGE:$TAG"

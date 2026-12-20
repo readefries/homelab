@@ -21,7 +21,7 @@ add bridge=bridge interface=veth-p1meter pvid=1 comment="container: p1meter"
 /container mounts
 add list=p1meter src=usb1/p1meter dst=/config comment="p1meter config (no secrets: Mosquitto is anonymous)"
 /container
-add name=p1meter remote-image=codeberg.org/readefries/p1meter:20261201 interface=veth-p1meter \
+add name=p1meter remote-image=codeberg.org/readefries/p1meter:20261220 interface=veth-p1meter \
     root-dir=usb1/containers/p1meter mountlists=p1meter hostname=p1meter dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=48M \
     comment="P1 meter -> MQTT - see router/README.md"
