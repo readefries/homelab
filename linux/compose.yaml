@@ -389,6 +389,8 @@ services:
   mail:
     <<: *common
     container_name: mail
+    # Runs as a Quadlet unit now (mail.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     network_mode: host
     build:
       context: ./mail

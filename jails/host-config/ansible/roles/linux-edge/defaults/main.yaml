@@ -110,3 +110,4 @@ linux_quadlet_enabled_workloads:
   - sync
   - unifi
   - edge
+  - mail

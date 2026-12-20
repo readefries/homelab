@@ -189,7 +189,11 @@ Progress:
   enabled list also matched the `- unifi` entry in `linux_quadlet_env_files`, so
   the first deploy failed after Caddy was already removed. Edit lists in the
   defaults by section, not by a bare `- name` pattern.
-- ☐ mail
+- ✅ **mail** (2026-12-20). Hardening identical. Same ports and certificate, STARTTLS
+  works, queue empty, no errors; the journal identifier stays `mail`, so the
+  fail2ban mirror keeps working. Switched without removing the Compose container
+  first: the unit's `--replace` took it over, so a failed deploy would have left the
+  old one running.
 
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
