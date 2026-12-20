@@ -1,0 +1,39 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=UniFi MongoDB
+PartOf=unifi.target
+
+[Container]
+ContainerName=unifi-db
+Image={{ linux_images.unifi_mongo }}
+AutoUpdate=registry
+Network=unifi.network
+Environment=MONGO_INITDB_ROOT_USERNAME=root
+Environment=MONGO_USER=unifi
+Environment=MONGO_DBNAME=unifi
+Environment=MONGO_AUTHSOURCE=admin
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/unifi-db.env
+Volume={{ linux_stack_dir }}/data/unifi-mongo:/data/db:z
+Volume={{ linux_stack_dir }}/unifi/init-mongo.sh:/docker-entrypoint-initdb.d/init-mongo.sh:ro,z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=1g --cpus=1
+HealthCmd=mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=30
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=420
+
+[Install]
+WantedBy=unifi.target

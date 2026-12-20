@@ -19,3 +19,87 @@ linux_packages:
   - tar
   - uidmap
   - wireguard-tools
+
+# --- Quadlet (systemd-managed rootless containers); see linux/QUADLET-MIGRATION.md ---
+linux_tz: Europe/Amsterdam
+linux_quadlet_dir: "{{ linux_home }}/.config/containers/systemd"
+linux_systemd_user_dir: "{{ linux_home }}/.config/systemd/user"
+linux_quadlet_env_dir: "{{ linux_home }}/.config/homelab/env"
+# UniFi publishes its inform/STUN ports on the WireGuard address.
+linux_wg_ip: "{{ linux_edge_wg_address.split('/')[0] }}"
+
+linux_vaultwarden_domain: https://vaultwarden.xs4some.nl
+linux_pocket_id_app_url: https://auth.xs4some.nl
+linux_mail_fetch_enabled: true
+linux_filen_sync_enabled: true
+
+# Tags are chosen so AutoUpdate=registry can never cross a major version. Images
+# whose registry only publishes exact versions are pinned (no moving tag to follow).
+linux_images:
+  caddy: docker.io/library/caddy:2-alpine                      # moving: all 2.x
+  pocket_id: ghcr.io/pocket-id/pocket-id:v2                    # moving: all 2.x (v3 is a manual upgrade)
+  unifi_mongo: docker.io/library/mongo:8.0                     # moving: 8.0 patches only
+  unifi: lscr.io/linuxserver/unifi-network-application:10.6.109  # moving: linuxserver rebuilds
+  grafana: docker.io/grafana/grafana:13.3                      # moving: 13.3 patches only
+  telegraf: docker.io/library/telegraf:1.40                    # moving: 1.40 patches only
+  vaultwarden: ghcr.io/dani-garcia/vaultwarden:1.37.5-alpine   # pinned
+  victoria_metrics: docker.io/victoriametrics/victoria-metrics:v1.158.0  # pinned
+  radicale: docker.io/tomsquest/docker-radicale:3.9.3.1        # pinned
+
+# Built on the host at deploy time (never at boot) from the synced linux/ tree.
+linux_local_images:
+  - { name: mail, context: mail, file: Containerfile }
+  - { name: vdirsyncer, context: vdirsyncer, file: Containerfile }
+  - { name: syncthing, context: syncthing, file: Containerfile.syncthing }
+  - { name: filen-sync, context: syncthing, file: Containerfile.filen }
+
+# Workload -> member containers. Each workload gets <name>.target; a container
+# starts only once its workload is listed in linux_quadlet_enabled_workloads.
+linux_quadlet_workloads:
+  edge: [caddy]
+  mail: [mail]
+  vault: [vaultwarden]
+  identity: [pocket-id]
+  calendar: [radicale, vdirsyncer]
+  unifi: [unifi-db, unifi]
+  metrics: [victoria-metrics, grafana, telegraf]
+  sync: [syncthing, filen-sync]
+
+linux_quadlet_units:
+  - caddy-data.volume
+  - caddy-config.volume
+  - vault.network
+  - identity.network
+  - calendar.network
+  - unifi.network
+  - metrics.network
+  - sync.network
+  - caddy.container
+  - mail.container
+  - vaultwarden.container
+  - pocket-id.container
+  - radicale.container
+  - vdirsyncer.container
+  - unifi-db.container
+  - unifi.container
+  - victoria-metrics.container
+  - grafana.container
+  - telegraf.container
+  - syncthing.container
+  - filen-sync.container
+
+# Per-container secret environment (mode 0600), passed with EnvironmentFile=.
+linux_quadlet_env_files:
+  - vaultwarden
+  - mail
+  - unifi-db
+  - unifi
+  - victoria-metrics
+  - grafana
+  - telegraf
+  - syncthing
+  - filen-sync
+
+# Migration switch: workloads moved off Compose (see linux/QUADLET-MIGRATION.md).
+# Each one listed here must also be in the Compose `migrated` profile.
+linux_quadlet_enabled_workloads: []

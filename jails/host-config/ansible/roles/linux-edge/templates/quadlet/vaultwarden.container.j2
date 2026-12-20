@@ -1,0 +1,36 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Vaultwarden
+PartOf=vault.target
+
+[Container]
+ContainerName=vaultwarden
+Image={{ linux_images.vaultwarden }}
+Network=vault.network
+PublishPort=127.0.0.1:18080:8080
+Environment=DOMAIN={{ linux_vaultwarden_domain }}
+Environment=SIGNUPS_ALLOWED=false
+Environment=ROCKET_PORT=8080
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/vaultwarden.env
+Volume={{ linux_stack_dir }}/data/vaultwarden:/data:z
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+HealthCmd=wget -q --spider http://127.0.0.1:8080/alive
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=12
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+
+[Install]
+WantedBy=vault.target

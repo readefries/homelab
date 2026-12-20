@@ -1,0 +1,216 @@
+# Plan: Compose → Podman Quadlet, one systemd unit per container
+
+Status: proposed (2026-12-20). Target: `edge_linux` (Debian 13, Podman 5.4, rootless).
+
+## Why
+
+The whole stack is one oneshot user unit, `homelab-linux.service`, that runs
+`preflight.sh` and then `compose up -d --build`. Any failure stops all services.
+
+Confirmed failure on the 2026-12-20 boot: `preflight.sh` failed
+`less than 10 GiB is available for staged restores` (Immich v4 WIP had filled the
+disk), so nothing started. Other latent boot hazards:
+
+- `After=network-online.target` has no effect in a user unit; UniFi binds
+  `172.16.31.1` (wg0) and races `wg-quick@wg0`.
+- `--build` at boot needs registries and network.
+- The 600 s start timeout covers the sequential health waits of 17 containers.
+- Rootless `restart: unless-stopped` is not applied after a reboot without
+  `podman-restart.service`.
+
+## Target design
+
+### Workloads
+
+| Workload target | Containers | Starts after |
+|---|---|---|
+| `edge.target` | caddy (host net) | nothing; Caddy serves its per-route 502s |
+| `mail.target` | mail (host net) | — |
+| `vault.target` | vaultwarden | — |
+| `identity.target` | pocket-id | — |
+| `calendar.target` | radicale, vdirsyncer | vdirsyncer: radicale healthy |
+| `unifi.target` | unifi-db, unifi | unifi: unifi-db healthy and wg0 address present |
+| `metrics.target` | victoria-metrics, grafana, telegraf | grafana and telegraf: victoria-metrics healthy |
+| `sync.target` | syncthing, filen-sync | filen-sync: syncthing healthy |
+| `immich.target` | immich-postgres, redis, immich-server | **not enabled**: parked until the data moves to the second disk |
+
+`homelab.target` (`WantedBy=default.target`) wants every enabled workload target.
+Workloads have no dependencies on one another. Caddy reaches backends through
+`127.0.0.1` published ports, so no cross-workload network is needed.
+
+### File layout
+
+- Source: Jinja templates in `roles/linux-edge/templates/quadlet/`, rendered by
+  Ansible with absolute paths and image tags (Quadlet does not interpolate `${VAR}`).
+- Rendered Quadlet files: `~/.config/containers/systemd/` — `*.container`,
+  `<workload>.network`, `caddy-data.volume`, `caddy-config.volume`.
+- Rendered plain units: `~/.config/systemd/user/` — `homelab.target`,
+  `<workload>.target`.
+
+### Compose → Quadlet mapping
+
+| Compose | Quadlet |
+|---|---|
+| `container_name` | `ContainerName=` (**keep the current names**: backup, smoke, verify scripts and fail2ban use them) |
+| `security_opt: no-new-privileges` | `NoNewPrivileges=true` |
+| `security_opt: seccomp=…` | `SeccompProfile=` |
+| `cap_drop: ALL` / `cap_add` | `DropCapability=ALL` / `AddCapability=` |
+| `read_only`, `tmpfs` | `ReadOnly=true`, `Tmpfs=` |
+| `mem_limit`, `cpus` | `PodmanArgs=--memory=… --cpus=…` |
+| `ports` | `PublishPort=` |
+| `network_mode: host` | `Network=host` |
+| default project network | `Network=<workload>.network` |
+| `healthcheck` | `HealthCmd=`, `HealthInterval=`, `HealthTimeout=`, `HealthRetries=`, plus `Notify=healthy` and `HealthOnFailure=kill` |
+| `depends_on: service_healthy` | `Requires=` + `After=` on the dependency's `.service` (it reaches *active* only when healthy because of `Notify=healthy`) |
+| `restart: unless-stopped` | `[Service] Restart=on-failure`, `RestartSec=10s` |
+| `environment` from `.env.secrets` | `Secret=<name>,type=env,target=VAR` via Podman secrets (Ansible `containers.podman.podman_secret`); non-secret values as `Environment=` |
+| named volumes | `.volume` with `VolumeName=homelab-linux-spike_caddy-data` (and `_caddy-config`) to **reuse the existing data** |
+| `build:` (mail, vdirsyncer, syncthing, filen-sync) | Ansible builds and tags `localhost/homelab-<svc>:<git-sha>` at deploy time; the `.container` references that tag. No builds at boot |
+
+Each `.container` gets `[Unit] PartOf=<workload>.target` and
+`[Install] WantedBy=<workload>.target`, so `systemctl --user restart metrics.target`
+restarts the whole workload. `TimeoutStartSec=` is set per container from its
+health budget (Immich ~5 min, the rest 1–2 min).
+
+### UniFi and wg0
+
+A user unit cannot order itself after the system unit `wg-quick@wg0`. `unifi.container`
+gets a bounded wait:
+
+```ini
+ExecStartPre=/bin/sh -c 'for i in $(seq 120); do ip -4 -o addr show | grep -q " 172.16.31.1/" && exit 0; sleep 1; done; exit 1'
+```
+
+Alternative: set the `net.ipv4.ip_nonlocal_bind=1` sysctl so the bind succeeds before
+wg0 is up. It is implicit and affects the whole host, so the explicit wait is preferred.
+
+### Preflight
+
+`preflight.sh` no longer runs at boot (done in phase 0). Its secret and tool checks
+become an Ansible deploy step. The 10 GiB free-space check already runs in
+`restore-download.sh` and `restore-apply.sh`, the only places that stage restores.
+
+### Auto-updates: minor versions only
+
+`AutoUpdate=registry` plus the user `podman-auto-update.timer`. Podman follows a
+**tag**, so the tag defines what counts as minor. Each image tracks a moving tag
+that cannot cross a major version. Because of `Notify=healthy`, if an updated
+container does not become healthy, `podman auto-update` rolls it back to the
+previous image.
+
+| Image | Was | Now (`linux_images` in the role defaults) | AutoUpdate |
+|---|---|---|---|
+| caddy | `2.10-alpine` | `2-alpine` | registry: all 2.x |
+| pocket-id | `v2.19.3` | `v2` | registry: all 2.x (**v3 is out**: a manual upgrade) |
+| mongo (UniFi) | `8.0.38` | `8.0` | registry: 8.0 patches (UniFi supports specific minors; FCV bumps are manual) |
+| unifi (linuxserver) | `10.6.109-ls158` | `10.6.109` | registry: linuxserver rebuilds |
+| grafana | `latest` (13.3.2) | `13.3` | registry: 13.3 patches; no major tag is published |
+| telegraf | `latest` (1.40.4) | `1.40` | registry: 1.40 patches; no major tag is published |
+| vaultwarden | `1.37.5-alpine` | same | none: only exact versions published |
+| victoria-metrics | `latest` (v1.158.0) | `v1.158.0` | none: only exact versions published |
+| radicale | `latest` (3.9.3) | `3.9.3.1` | none: only exact versions published |
+| immich | `v3.4.2` | out of scope until the v4 work lands | — |
+
+Verified 2026-12-20 with `podman search --list-tags` on the host.
+
+**Fallback for images with no major tag:** a weekly user timer, `image-track`, lists
+the registry tags with `skopeo`, picks the highest semver within the pinned major,
+rewrites that image's tag drop-in and restarts the container. On failure it restores
+the previous tag. The four `latest` images move off `latest` either way: today a
+single `latest` pull can cross a major version.
+
+Locally built images use `AutoUpdate=local`. Their base images are refreshed at deploy time.
+
+## Migration phases
+
+Throughout the migration, `compose.yaml` keeps running services that are not migrated
+yet. Each migrated service moves into the Compose profile `migrated`. `compose up`
+ignores profiled services, so the old unit and Quadlet never manage the same container.
+
+### Phase 0: stopgap (repo changes done 2026-12-20; deploy pending)
+
+1. ✅ Removed `ExecStartPre=preflight.sh` from `homelab-linux.service.in`. The 10 GiB
+   check now also runs in `restore-download.sh` and `restore-apply.sh`;
+   `preflight.sh` stays available as a manual check.
+2. ✅ `profiles: [immich]` on `immich-postgres`, `redis` and `immich-server`, so
+   `up -d` skips them. `restore-apply.sh` passes `--profile immich` when restoring
+   Immich; the README bring-up command does the same.
+3. ☐ Deploy, then `podman rm` the stopped Immich containers.
+4. ☐ Reboot and confirm everything except Immich starts without manual steps.
+
+### Phase 1: scaffolding (nothing enabled) — done 2026-12-20
+
+Built: `roles/linux-edge/tasks/quadlet.yaml`, `templates/quadlet/` (units, targets,
+`env/` secret files) and the Quadlet variables in `defaults/main.yaml`. Deployed and
+validated on the host (`quadlet -dryrun`, `systemd-analyze --user verify`); no unit
+is loaded until its workload is in `linux_quadlet_enabled_workloads`.
+Still open from this phase: `image-track` and the `podman inspect` comparison script.
+
+Original checklist:
+
+- Templates, targets, Podman secrets and image build/tag tasks in the role.
+- Validation in the role and CI:
+  `/usr/libexec/podman/quadlet -dryrun -user` and `systemd-analyze --user verify`.
+- Check the tracking tags in the table above, then write `image-track` for the fallback images.
+- A comparison script: `podman inspect` on old vs new containers (caps, seccomp,
+  read-only, mounts, limits, ports) so hardening cannot regress.
+
+### Phase 2+: one workload at a time
+
+Progress:
+
+- ✅ **metrics** (2026-12-20). Hardening identical apart from the expected changes:
+  network `homelab-metrics`, VictoriaMetrics auth key via `-envflag.enable`
+  (delete without the key still returns 401), and no extra `/bin/sh -c` around
+  health checks. Data intact, Telegraf writing, Grafana reaches VictoriaMetrics by
+  name, and a killed container is restarted by systemd. Grafana moved
+  13.3.2 → 13.3.3 through the `13.3` tag.
+- ✅ **calendar** (2026-12-20). Hardening identical apart from the network and a
+  new `TZ` for Radicale (Compose's per-service `environment:` had replaced the
+  shared one). Radicale answers directly and through Caddy, vdirsyncer reaches it
+  by name and completes syncs, and 12,687 items are intact.
+- ✅ **identity + vault** (2026-12-20). Hardening identical apart from the networks.
+  Both sites answer through Caddy, the Pocket-ID OIDC issuer is unchanged, the
+  Vaultwarden admin token is loaded, and its 4 users are intact.
+- ☐ sync ☐ unifi ☐ edge ☐ mail
+
+Gotcha: compose links dependent containers, so remove dependents first
+(`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
+also covers leftovers.
+
+Compare hardening with `scripts/inspect-hardening.sh <containers>` before and after.
+
+Gotcha: Quadlet drops a trailing `"` from `HealthCmd=`. vdirsyncer's
+`test -n "$(…)"` became a shell syntax error, so it was always unhealthy. Write
+health checks so they don't end in a double quote; check the stored command with
+`podman inspect <c> --format '{{json .Config.Healthcheck.Test}}'`.
+
+Order, from lowest to highest risk: **metrics → calendar → identity → vault → sync →
+unifi → edge (caddy) → mail**.
+
+Per workload:
+
+1. Render units; `systemctl --user daemon-reload`.
+2. `compose.sh stop <svcs> && compose.sh rm -f <svcs>`; add the services to profile `migrated`.
+3. `systemctl --user enable --now <workload>.target`.
+4. Run the inspect comparison, `smoke-test.sh` and the service's checks in
+   `verify-restore.sh`.
+5. Rollback: `systemctl --user disable --now <workload>.target`, remove the profile,
+   then `compose.sh up -d <svcs>`.
+
+Extra checks for mail: the fail2ban journal mirror (`homelab-mail-journal.service`)
+still matches, and `smoke-mail.sh` passes. Do mail in a quiet window.
+
+### Final cut-over
+
+- Reboot and confirm every enabled workload comes up; `systemctl --user list-dependencies homelab.target`.
+- Remove `homelab-linux.service` and the Compose reconcile tasks from the role.
+- Backup unit: `After=homelab.target`.
+- `restore-apply.sh`: replace `compose.sh stop/up` with `systemctl --user stop/start <svc>.service`.
+- Retire `compose.yaml`, `compose.sh` and `validate-compose.sh`; update `README.md`
+  and `CLAUDE.md` deploy instructions.
+
+### Later
+
+Immich, once its data is on the second disk: `immich.target`, data volume on the
+second disk, a `RequiresMountsFor=` on the mount, and its own disk-usage alert in Grafana.

@@ -1,0 +1,49 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Mail (Postfix, Dovecot, rspamd, getmail)
+PartOf=mail.target
+
+[Container]
+ContainerName=mail
+Image=localhost/homelab-mail:latest
+AutoUpdate=local
+Network=host
+Exec=/usr/bin/supervisord -c /etc/supervisor/supervisord-readonly.conf
+Environment=MAIL_CONFIG_ROOT=/run/mail-config
+Environment=MAIL_FETCH_ENABLED={{ linux_mail_fetch_enabled | string | lower }}
+Environment=MAIL_FETCH_HOST=imap.soverin.net
+Environment=MAIL_RELAY_HOST=smtp.soverin.net
+Environment=MAIL_RELAY_PORT=587
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/mail.env
+Volume={{ linux_stack_dir }}/data/mail:/var/mail/vhosts:z
+Volume={{ linux_stack_dir }}/data/getmail:/var/lib/getmail:z
+Volume={{ linux_stack_dir }}/data/mail-tls:/etc/mail-recovery/tls:z
+Volume={{ linux_stack_dir }}/data/mail-runtime/postfix-spool:/var/spool/postfix:z
+Volume={{ linux_stack_dir }}/data/mail-runtime/rspamd:/var/lib/rspamd:z
+Volume=caddy-data.volume:/mnt/caddy-data:ro
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER KILL NET_BIND_SERVICE SYS_CHROOT SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+Tmpfs=/var/lib/dovecot
+Tmpfs=/var/lib/postfix
+Tmpfs=/var/log
+Tmpfs=/etc/rspamd/local.d
+PodmanArgs=--memory=1g --cpus=1
+HealthCmd=doveconf -c /run/mail-config/dovecot/dovecot.conf -h protocols >/dev/null && postfix -c /run/mail-config/postfix status && test -S /var/lib/rspamd/rspamd.sock
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=30
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=420
+
+[Install]
+WantedBy=mail.target

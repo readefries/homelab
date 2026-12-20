@@ -1,0 +1,58 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+# Its inform/STUN ports bind the WireGuard address. A user unit cannot order
+# itself after the system unit wg-quick@wg0, so ExecStartPre waits for the address.
+[Unit]
+Description=UniFi Network Application
+PartOf=unifi.target
+Requires=unifi-db.service
+After=unifi-db.service
+
+[Container]
+ContainerName=unifi
+Image={{ linux_images.unifi }}
+AutoUpdate=registry
+Network=unifi.network
+PublishPort=127.0.0.1:18443:8443
+PublishPort={{ linux_wg_ip }}:8080:8080
+PublishPort={{ linux_wg_ip }}:3478:3478/udp
+PublishPort={{ linux_wg_ip }}:10001:10001/udp
+Environment=PUID=1000
+Environment=PGID=1000
+Environment=MONGO_HOST=unifi-db
+Environment=MONGO_PORT=27017
+Environment=MONGO_USER=unifi
+Environment=MONGO_DBNAME=unifi
+Environment=MONGO_AUTHSOURCE=admin
+Environment=MEM_LIMIT=1536
+Environment=MEM_STARTUP=1024
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/unifi.env
+Volume={{ linux_stack_dir }}/data/unifi-config:/config:z
+Volume={{ linux_stack_dir }}/data/unifi-data:/config/data:z
+Volume={{ linux_stack_dir }}/data/unifi-logs:/config/logs:z
+Volume={{ linux_stack_dir }}/data/unifi-run:/config/run:z
+Volume={{ linux_stack_dir }}/data/unifi-data:/usr/lib/unifi/data:z
+Volume={{ linux_stack_dir }}/data/unifi-logs:/usr/lib/unifi/logs:z
+Volume={{ linux_stack_dir }}/data/unifi-run:/usr/lib/unifi/run:z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=2g --cpus=2
+HealthCmd=curl -fk https://127.0.0.1:8443/status | jq -e '.meta.up == true' >/dev/null
+HealthInterval=15s
+HealthTimeout=10s
+HealthRetries=80
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+ExecStartPre=/bin/sh -c 'for i in $$(seq 120); do ip -4 -o addr show | grep -q " {{ linux_wg_ip }}/" && exit 0; sleep 1; done; echo "{{ linux_wg_ip }} is not configured (wg0 down?)" >&2; exit 1'
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=1500
+
+[Install]
+WantedBy=unifi.target

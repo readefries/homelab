@@ -1,0 +1,37 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=VictoriaMetrics
+PartOf=metrics.target
+
+[Container]
+ContainerName=victoria-metrics
+Image={{ linux_images.victoria_metrics }}
+Network=metrics.network
+User=0
+# -envflag.enable reads deleteAuthKey/snapshotAuthKey from the env file, which
+# keeps the key out of this unit and the container's command line.
+Exec=--storageDataPath=/storage --retentionPeriod=5y --httpListenAddr=:8428 -envflag.enable
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/victoria-metrics.env
+PublishPort=127.0.0.1:18428:8428
+Volume={{ linux_stack_dir }}/data/victoria-metrics:/storage:z
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=1g --cpus=1
+HealthCmd=wget -qO- http://127.0.0.1:8428/health | grep -q OK
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=20
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=360
+
+[Install]
+WantedBy=metrics.target

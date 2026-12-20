@@ -1,0 +1,45 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Telegraf
+PartOf=metrics.target
+Requires=victoria-metrics.service
+After=victoria-metrics.service
+
+[Container]
+ContainerName=telegraf
+Image={{ linux_images.telegraf }}
+AutoUpdate=registry
+Network=host
+User=0
+Entrypoint=/usr/bin/telegraf
+Exec=--config /etc/telegraf/telegraf.conf
+Environment=HOST_PROC=/hostfs/proc
+Environment=HOST_SYS=/hostfs/sys
+Environment=HOST_ETC=/hostfs/etc
+Environment=HOST_MOUNT_PREFIX=/hostfs
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/telegraf.env
+Volume={{ linux_stack_dir }}/config/metrics/telegraf.conf:/etc/telegraf/telegraf.conf:ro,z
+Volume=/proc:/hostfs/proc:ro
+Volume=/sys:/hostfs/sys:ro
+Volume=/etc:/hostfs/etc:ro
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=1g --cpus=1
+HealthCmd=kill -0 1
+HealthInterval=30s
+HealthTimeout=20s
+HealthRetries=5
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=180
+
+[Install]
+WantedBy=metrics.target

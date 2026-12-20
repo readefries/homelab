@@ -1,0 +1,7 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Homelab workload: {{ item.key }} ({{ item.value | join(', ') }})
+PartOf=homelab.target
+
+[Install]
+WantedBy=homelab.target

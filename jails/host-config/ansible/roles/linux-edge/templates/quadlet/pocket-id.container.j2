@@ -1,0 +1,38 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Pocket-ID
+PartOf=identity.target
+
+[Container]
+ContainerName=pocket-id
+Image={{ linux_images.pocket_id }}
+AutoUpdate=registry
+Network=identity.network
+PublishPort=127.0.0.1:11411:1411
+Environment=APP_URL={{ linux_pocket_id_app_url }}
+Environment=TRUST_PROXY=true
+Environment=ENCRYPTION_KEY_FILE=/run/secrets/pocket-id-encryption.key
+Environment=TZ={{ linux_tz }}
+Volume={{ linux_stack_dir }}/data/pocket-id:/app/data:z
+Volume={{ linux_stack_dir }}/data/pocket-id-key/encryption.key:/run/secrets/pocket-id-encryption.key:ro,z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+HealthCmd=wget -q --spider http://127.0.0.1:1411/healthz
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=12
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+
+[Install]
+WantedBy=identity.target

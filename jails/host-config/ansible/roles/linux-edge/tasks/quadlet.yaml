@@ -1,0 +1,139 @@
+---
+# Quadlet: one systemd user unit per container, grouped into <workload>.target.
+# Rendering is inert. A workload only runs once it is listed in
+# linux_quadlet_enabled_workloads (and moved out of Compose); see
+# linux/QUADLET-MIGRATION.md.
+
+- name: Create Quadlet, user unit and secret env directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ linux_quadlet_dir }}", mode: "0755" }
+    - { path: "{{ linux_systemd_user_dir }}", mode: "0755" }
+    - { path: "{{ linux_home }}/.config/homelab", mode: "0700" }
+    - { path: "{{ linux_quadlet_env_dir }}", mode: "0700" }
+
+- name: Render Quadlet secret environment files
+  ansible.builtin.template:
+    src: "quadlet/env/{{ item }}.env.j2"
+    dest: "{{ linux_quadlet_env_dir }}/{{ item }}.env"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0600"
+  loop: "{{ linux_quadlet_env_files }}"
+  register: linux_quadlet_env
+  no_log: true
+
+- name: Render Quadlet units
+  ansible.builtin.template:
+    src: "quadlet/{{ item }}.j2"
+    dest: "{{ linux_quadlet_dir }}/{{ item }}"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0644"
+  loop: "{{ linux_quadlet_units }}"
+  register: linux_quadlet_rendered
+
+- name: Render homelab target
+  ansible.builtin.template:
+    src: quadlet/homelab.target.j2
+    dest: "{{ linux_systemd_user_dir }}/homelab.target"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0644"
+
+- name: Render workload targets
+  ansible.builtin.template:
+    src: quadlet/workload.target.j2
+    dest: "{{ linux_systemd_user_dir }}/{{ item.key }}.target"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0644"
+  loop: "{{ linux_quadlet_workloads | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Find Ansible-managed Quadlet units
+  ansible.builtin.find:
+    paths: "{{ linux_quadlet_dir }}"
+    patterns: ["*.container", "*.volume", "*.network"]
+    contains: "Managed by Ansible \\(linux-edge role\\)"
+  register: linux_quadlet_found
+
+- name: Remove Quadlet units that are no longer managed
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ linux_quadlet_found.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: item.path | basename not in linux_quadlet_units
+
+- name: Build local container images
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      tag=localhost/homelab-{{ item.name }}:latest
+      before=$(podman images --no-trunc --quiet "$tag")
+      podman build --pull=newer --tag "$tag" \
+        --file {{ linux_stack_dir }}/{{ item.context }}/{{ item.file }} \
+        {{ linux_stack_dir }}/{{ item.context }} >/dev/null
+      after=$(podman images --no-trunc --quiet "$tag")
+      [ "$before" = "$after" ] || echo IMAGE-CHANGED
+  loop: "{{ linux_local_images }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: linux_local_builds
+  # Inside a loop, the registered name refers to the current item's result.
+  changed_when: "'IMAGE-CHANGED' in linux_local_builds.stdout"
+
+- name: Validate Quadlet units
+  become: false
+  ansible.builtin.command:
+    argv: [/usr/libexec/podman/quadlet, -dryrun, -user]
+  register: linux_quadlet_dryrun
+  changed_when: false
+  failed_when: >-
+    linux_quadlet_dryrun.rc != 0
+    or 'rror' in linux_quadlet_dryrun.stderr
+
+- name: Reload the user systemd manager
+  become: false
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  changed_when: false
+
+- name: Enable the homelab target
+  become: false
+  ansible.builtin.systemd_service:
+    name: homelab.target
+    scope: user
+    enabled: true
+    state: started
+
+- name: Enable and start migrated workloads
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ item }}.target"
+    scope: user
+    enabled: true
+    state: started
+  loop: "{{ linux_quadlet_enabled_workloads }}"
+
+- name: Restart migrated containers whose image, unit or secrets changed
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ item }}.service"
+    scope: user
+    state: restarted
+  loop: "{{ linux_quadlet_workloads | dict2items | selectattr('key', 'in', linux_quadlet_enabled_workloads) | map(attribute='value') | flatten }}"
+  when: >-
+    (item ~ '.container') in (linux_quadlet_rendered.results | selectattr('changed') | map(attribute='item') | list)
+    or item in (linux_quadlet_env.results | selectattr('changed') | map(attribute='item') | list)
+    or item in (linux_local_builds.results | selectattr('changed') | map(attribute='item.name') | list)

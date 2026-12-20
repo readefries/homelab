@@ -1,0 +1,44 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Grafana
+PartOf=metrics.target
+Requires=victoria-metrics.service
+After=victoria-metrics.service
+
+[Container]
+ContainerName=grafana
+Image={{ linux_images.grafana }}
+AutoUpdate=registry
+Network=metrics.network
+User=0
+PublishPort=127.0.0.1:13000:3000
+Environment=GF_USERS_DEFAULT_THEME=system
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/grafana.env
+Volume={{ linux_stack_dir }}/data/grafana:/var/lib/grafana:z
+Volume={{ linux_stack_dir }}/config/metrics/grafana.ini:/etc/grafana/grafana.ini:ro,z
+Volume={{ linux_stack_dir }}/config/metrics/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/victoriametrics.yaml:ro,z
+Volume={{ linux_stack_dir }}/config/metrics/grafana-dashboards.yaml:/etc/grafana/provisioning/dashboards/repo.yaml:ro,z
+Volume={{ linux_stack_dir }}/data/grafana-provisioning/homelab-alerting.yaml:/etc/grafana/provisioning/alerting/homelab.yaml:ro,z
+Volume={{ linux_repo }}/jails/metrics/files/dashboards:/var/lib/grafana/dashboards:ro,z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=1g --cpus=1
+HealthCmd=wget -qO- http://127.0.0.1:3000/api/health | grep -q ok
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=20
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=360
+
+[Install]
+WantedBy=metrics.target

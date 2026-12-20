@@ -1,0 +1,30 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+# No dependencies on purpose: Caddy answers per-route 502s while a backend is down.
+[Unit]
+Description=Caddy ingress
+PartOf=edge.target
+
+[Container]
+ContainerName=caddy
+Image={{ linux_images.caddy }}
+AutoUpdate=registry
+Network=host
+Volume={{ linux_stack_dir }}/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+Volume=caddy-data.volume:/data
+Volume=caddy-config.volume:/config
+Environment=TZ={{ linux_tz }}
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=NET_BIND_SERVICE
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=120
+
+[Install]
+WantedBy=edge.target

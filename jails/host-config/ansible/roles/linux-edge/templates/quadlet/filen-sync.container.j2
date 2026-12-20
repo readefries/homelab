@@ -1,0 +1,35 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Filen two-way sync of the Syncthing data
+PartOf=sync.target
+Requires=syncthing.service
+After=syncthing.service
+
+[Container]
+ContainerName=filen-sync
+Image=localhost/homelab-filen-sync:latest
+AutoUpdate=local
+Network=sync.network
+Environment=FILEN_SYNC_ENABLED={{ linux_filen_sync_enabled | string | lower }}
+Environment=HOME=/data
+Environment=FILEN_CLI_DATA_DIR=/data/.filen-cli-state
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/filen-sync.env
+Volume={{ linux_stack_dir }}/data/syncthing:/data:z
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+# It ignores SIGTERM for a while mid-sync; give it time before SIGKILL.
+StopTimeout=60
+
+[Service]
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=120
+TimeoutStopSec=90
+
+[Install]
+WantedBy=sync.target

@@ -1,0 +1,36 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Radicale CalDAV/CardDAV
+PartOf=calendar.target
+
+[Container]
+ContainerName=radicale
+Image={{ linux_images.radicale }}
+Network=calendar.network
+PublishPort=127.0.0.1:15232:5232
+Environment=TAKE_FILE_OWNERSHIP=false
+Environment=TZ={{ linux_tz }}
+Volume={{ linux_stack_dir }}/config/radicale:/config:ro,z
+Volume={{ linux_stack_dir }}/data/radicale-users/users:/config/users:ro,z
+Volume={{ linux_stack_dir }}/data/radicale:/data/collections:z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+HealthCmd=wget -q --spider http://127.0.0.1:5232/
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=12
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+
+[Install]
+WantedBy=calendar.target

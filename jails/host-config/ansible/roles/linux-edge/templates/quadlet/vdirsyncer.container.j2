@@ -1,0 +1,39 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+# Its health only says "synced in the last 20 minutes", which an upstream outage
+# also breaks: report it, but don't gate startup on it or restart on it.
+[Unit]
+Description=vdirsyncer calendar feeds and relays
+PartOf=calendar.target
+Requires=radicale.service
+After=radicale.service
+
+[Container]
+ContainerName=vdirsyncer
+Image=localhost/homelab-vdirsyncer:latest
+AutoUpdate=local
+Network=calendar.network
+Environment="VDIRSYNCER_FEED_PAIRS={{ caldav_feeds | map(attribute='name') | join(' ') }}"
+Environment="VDIRSYNCER_RELAY_PAIRS={{ caldav_soverin_relays | map(attribute='name') | join(' ') }}"
+Environment=TZ={{ linux_tz }}
+Volume={{ linux_stack_dir }}/data/vdirsyncer/status:/state:z
+Volume={{ linux_stack_dir }}/data/vdirsyncer/config:/config/config:ro,z
+Volume={{ linux_stack_dir }}/data/vdirsyncer/hoomctrl.env:/config/hoomctrl.env:ro,z
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=256m --cpus=0.25
+# No quotes: Quadlet drops a trailing double quote from HealthCmd.
+HealthCmd=find /state/healthy -mmin -20 2>/dev/null | grep -q .
+HealthInterval=60s
+HealthTimeout=5s
+HealthRetries=5
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=120
+
+[Install]
+WantedBy=calendar.target
