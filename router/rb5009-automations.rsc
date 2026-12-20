@@ -20,8 +20,12 @@ add bridge=bridge interface=veth-automations pvid=1 comment="container: automati
 /container mounts
 add list=automations src=usb1/automations dst=/config comment="automations config (no secrets)"
 /container
-add name=automations remote-image=codeberg.org/readefries/automations:20261202 interface=veth-automations \
+add name=automations remote-image=codeberg.org/readefries/automations:20261218 interface=veth-automations \
     root-dir=usb1/containers/automations mountlists=automations hostname=automations dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=48M \
     comment="Home automations (hallway + outside light) - see router/README.md"
 # Wait for status=stopped (/container print), then: /container start automations
+#
+# Image updates: build.sh push, bump the tag below, then automations/update.sh
+# (the router can't change a container's image in place: it stops, removes and
+# re-adds the container; the veth/mounts above are unaffected).

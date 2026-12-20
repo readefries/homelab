@@ -1,0 +1,138 @@
+package main
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	mqtt "github.com/eclipse/paho.mqtt.golang"
+)
+
+type fakeMessage struct {
+	topic   string
+	payload []byte
+}
+
+func (m fakeMessage) Duplicate() bool   { return false }
+func (m fakeMessage) Qos() byte         { return 0 }
+func (m fakeMessage) Retained() bool    { return false }
+func (m fakeMessage) Topic() string     { return m.topic }
+func (m fakeMessage) MessageID() uint16 { return 0 }
+func (m fakeMessage) Payload() []byte   { return m.payload }
+func (m fakeMessage) Ack()              {}
+
+func fakeMsg(topic string, payload []byte) mqtt.Message { return fakeMessage{topic, payload} }
+
+func testAutomations(t *testing.T) *automations {
+	t.Helper()
+	cfg := &config{
+		MqttHost:             "127.0.0.1",
+		BaseTopic:            "zigbee2mqtt",
+		Timezone:             "Europe/Amsterdam",
+		Latitude:             json.Number("52.13"),
+		Longitude:            json.Number("5.29"),
+		Sensor:               "hallway_sensor",
+		Switch:               "hallway",
+		InsideChannel:        "left",
+		OutsideChannel:       "right",
+		HallwayOnSeconds:     json.Number("0.2"),
+		HallwayMaxOnSeconds:  json.Number("0.4"),
+		Schedules:            []map[string]interface{}{},
+		Scenes:               map[string]map[string]interface{}{},
+	}
+	a, err := newAutomations(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func occupancyMsg(v bool) []byte {
+	b, _ := json.Marshal(map[string]interface{}{"occupancy": v})
+	return b
+}
+
+// Motion turns the light on and the off-timer switches it off again.
+func TestHallwayMotionCycle(t *testing.T) {
+	a := testAutomations(t)
+	a.onMessage(nil, fakeMsg(a.sensorTopic, occupancyMsg(true)))
+	a.mu.Lock()
+	if a.light != "" || a.offTimer == nil { // light unknown yet: no state report, but timer armed
+		a.mu.Unlock()
+		t.Fatalf("after motion: light=%q offTimer=%v", a.light, a.offTimer)
+	}
+	a.mu.Unlock()
+	// The switch echoes our ON command; the echo must not be treated as manual.
+	a.onMessage(nil, fakeMsg(a.switchTopic, []byte(`{"state_left":"ON"}`)))
+	a.mu.Lock()
+	manual, light := a.manual, a.light
+	a.mu.Unlock()
+	if manual || light != "ON" {
+		t.Fatalf("echo treated as manual: manual=%v light=%q", manual, light)
+	}
+	time.Sleep(400 * time.Millisecond) // hallway_on_seconds=0.2, then OFF command + echo
+	a.onMessage(nil, fakeMsg(a.switchTopic, []byte(`{"state_left":"OFF"}`)))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.light != "OFF" || a.manual || a.offTimer != nil {
+		t.Fatalf("after off timer: light=%q manual=%v offTimer=%v", a.light, a.manual, a.offTimer)
+	}
+}
+
+// A manual ON is left alone by motion and switched off by the max-on timer.
+func TestManualOnMaxOff(t *testing.T) {
+	a := testAutomations(t)
+	a.onMessage(nil, fakeMsg(a.switchTopic, []byte(`{"state_left":"ON"}`)))
+	a.mu.Lock()
+	if !a.manual || a.maxTimer == nil {
+		a.mu.Unlock()
+		t.Fatalf("manual ON not detected: manual=%v maxTimer=%v", a.manual, a.maxTimer)
+	}
+	a.mu.Unlock()
+	// Motion while manually on: no new command, timers untouched.
+	a.onMessage(nil, fakeMsg(a.sensorTopic, occupancyMsg(true)))
+	a.mu.Lock()
+	if a.offTimer != nil {
+		a.mu.Unlock()
+		t.Fatal("motion started an off timer on a manually-on light")
+	}
+	a.mu.Unlock()
+	time.Sleep(600 * time.Millisecond) // max_on=0.4 -> max-off fires, commands OFF
+	a.onMessage(nil, fakeMsg(a.switchTopic, []byte(`{"state_left":"OFF"}`)))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.light != "OFF" || a.manual {
+		t.Fatalf("after max-off: light=%q manual=%v", a.light, a.manual)
+	}
+}
+
+// Occupancy republished without a change must not retrigger.
+func TestOccupancyRisingEdgeOnly(t *testing.T) {
+	a := testAutomations(t)
+	a.onMessage(nil, fakeMsg(a.sensorTopic, occupancyMsg(true)))
+	a.onMessage(nil, fakeMsg(a.sensorTopic, occupancyMsg(true)))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.offTimer == nil {
+		t.Fatal("first rising edge did not arm the off timer")
+	}
+}
+
+// Schedules hot-reload from the MQTT topic; invalid payloads are ignored.
+func TestSchedulesReload(t *testing.T) {
+	a := testAutomations(t)
+	a.onMessage(nil, fakeMsg(a.schedulesTopic, []byte(`[{"name":"x","time":"06:45"}]`)))
+	a.schedulesMu.Lock()
+	n := len(a.schedules)
+	fromMQ := a.schedulesFromMQ
+	a.schedulesMu.Unlock()
+	if n != 1 || !fromMQ {
+		t.Fatalf("schedules not reloaded: n=%d fromMQ=%v", n, fromMQ)
+	}
+	a.onMessage(nil, fakeMsg(a.schedulesTopic, []byte(`{"not":"a list"}`)))
+	a.schedulesMu.Lock()
+	defer a.schedulesMu.Unlock()
+	if len(a.schedules) != 1 {
+		t.Fatal("invalid schedules payload replaced the list")
+	}
+}
