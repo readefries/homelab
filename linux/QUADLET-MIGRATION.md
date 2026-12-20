@@ -178,7 +178,12 @@ Progress:
   `music`) have relative paths that don't exist in the container ("folder path
   missing"), so the Filen → edge → Syncthing → phones chain has been broken since
   the Linux move. Fix separately: point `docs` at `/data/Documents`.
-- ☐ unifi ☐ edge ☐ mail
+- ✅ **unifi** (2026-12-20). Hardening identical apart from the network and a new
+  `TZ` for MongoDB. Controller 10.6.109 up with both sites; inform/STUN ports bound
+  on the WireGuard address after the ExecStartPre wait; all three access points back
+  in contact within about two minutes. Both containers healthy about 1 minute after
+  the start.
+- ☐ edge ☐ mail
 
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`

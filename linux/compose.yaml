@@ -133,6 +133,8 @@ services:
   unifi-db:
     <<: *common
     container_name: unifi-db
+    # Runs as a Quadlet unit now (unifi.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     image: ${UNIFI_MONGO_IMAGE:?set UNIFI_MONGO_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -174,6 +176,8 @@ services:
   unifi:
     <<: *common
     container_name: unifi
+    # Runs as a Quadlet unit now (unifi.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     image: ${UNIFI_IMAGE:?set UNIFI_IMAGE}
     security_opt:
       - no-new-privileges=true

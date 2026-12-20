@@ -108,3 +108,4 @@ linux_quadlet_enabled_workloads:
   - identity
   - vault
   - sync
+  - unifi
