@@ -31,6 +31,8 @@ services:
   vaultwarden:
     <<: *common
     container_name: vaultwarden
+    # Runs as a Quadlet unit now (vault.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     image: ${VAULTWARDEN_IMAGE:?set VAULTWARDEN_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -61,6 +63,8 @@ services:
   radicale:
     <<: *common
     container_name: radicale
+    # Runs as a Quadlet unit now (calendar.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     image: ${RADICALE_IMAGE:?set RADICALE_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -92,6 +96,8 @@ services:
   vdirsyncer:
     <<: *common
     container_name: vdirsyncer
+    # Runs as a Quadlet unit now (calendar.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     build:
       context: ./vdirsyncer
       dockerfile: Containerfile
@@ -223,6 +229,8 @@ services:
   pocket-id:
     <<: *common
     container_name: pocket-id
+    # Runs as a Quadlet unit now (identity.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     image: ${POCKET_ID_IMAGE:?set POCKET_ID_IMAGE}
     security_opt:
       - no-new-privileges=true
@@ -439,6 +447,8 @@ services:
   victoria-metrics:
     <<: *common
     container_name: victoria-metrics
+    # Runs as a Quadlet unit now (metrics.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     user: "0"
     image: ${VICTORIA_METRICS_IMAGE:?set VICTORIA_METRICS_IMAGE}
     security_opt:
@@ -470,6 +480,8 @@ services:
   grafana:
     <<: *common
     container_name: grafana
+    # Runs as a Quadlet unit now (metrics.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     user: "0"
     image: ${GRAFANA_IMAGE:?set GRAFANA_IMAGE}
     security_opt:
@@ -513,6 +525,8 @@ services:
   telegraf:
     <<: *common
     container_name: telegraf
+    # Runs as a Quadlet unit now (metrics.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     user: "0"
     network_mode: host
     image: ${TELEGRAF_IMAGE:?set TELEGRAF_IMAGE}

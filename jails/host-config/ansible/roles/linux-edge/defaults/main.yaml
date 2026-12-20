@@ -102,4 +102,8 @@ linux_quadlet_env_files:
 
 # Migration switch: workloads moved off Compose (see linux/QUADLET-MIGRATION.md).
 # Each one listed here must also be in the Compose `migrated` profile.
-linux_quadlet_enabled_workloads: []
+linux_quadlet_enabled_workloads:
+  - metrics
+  - calendar
+  - identity
+  - vault
