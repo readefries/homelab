@@ -35,8 +35,17 @@ The `linux-edge` role:
 - synchronizes this directory while preserving `data/`, `backups/` and `restore/`;
 - renders `.env` and `.env.secrets` values from the Ansible vault;
 - configures rootless Podman, WireGuard, systemd user units and fail2ban;
-- validates and reconciles Compose;
+- renders one Quadlet unit per container (`templates/quadlet/` in the role), builds
+  the local images and starts the workloads listed in
+  `linux_quadlet_enabled_workloads`;
 - enables the nightly backup timer.
+
+Each container is a systemd user unit, grouped per workload: `edge.target` (Caddy),
+`mail.target`, `vault.target`, `identity.target`, `calendar.target`,
+`unifi.target`, `metrics.target` and `sync.target`, all under `homelab.target`,
+which starts at boot. Startup waits for health checks, failed or unhealthy
+containers are restarted, and workloads don't depend on each other. See
+[QUADLET-MIGRATION.md](QUADLET-MIGRATION.md).
 
 Direct host access:
 
@@ -48,9 +57,11 @@ cd ~/homelab/linux
 ## Start and validate
 
 ```sh
-./scripts/prepare.sh
-./scripts/validate-compose.sh
-./scripts/compose.sh up -d --build
+systemctl --user status homelab.target          # everything
+systemctl --user restart metrics.target         # one workload
+systemctl --user status mail.service            # one container
+journalctl --user -u mail.service -f            # its logs
+./scripts/preflight.sh
 ./scripts/smoke-test.sh
 ./scripts/smoke-mail.sh
 ./scripts/verify-restore.sh

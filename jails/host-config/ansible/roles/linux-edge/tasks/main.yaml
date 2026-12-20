@@ -145,23 +145,6 @@
       - "{{ linux_stack_dir }}/scripts/prepare-unifi.sh"
   changed_when: false
 
-- name: Validate Linux Compose configuration
-  become: false
-  ansible.builtin.command:
-    argv:
-      - "{{ linux_stack_dir }}/scripts/validate-compose.sh"
-  changed_when: false
-
-- name: Reconcile Linux Compose containers
-  become: false
-  ansible.builtin.command:
-    argv:
-      - "{{ linux_stack_dir }}/scripts/compose.sh"
-      - up
-      - -d
-      - --build
-  changed_when: false
-
 - name: Protect Linux UniFi MongoDB connection properties
   ansible.builtin.file:
     path: "{{ linux_stack_dir }}/data/unifi-data/system.properties"
@@ -209,13 +192,21 @@
       - "{{ linux_stack_dir }}/scripts/install-host-units.sh"
   changed_when: false
 
-- name: Enable the recovery stack user service
+# The stack runs as Quadlet units now (quadlet.yaml). Retire the old Compose
+# unit without stopping it: its ExecStop ran `compose down`. The next reboot
+# unloads it.
+- name: Disable the retired Compose stack unit
   become: false
   ansible.builtin.systemd_service:
     name: homelab-linux.service
     scope: user
-    enabled: true
-    state: started
+    enabled: false
+  failed_when: false
+
+- name: Remove the retired Compose stack unit
+  ansible.builtin.file:
+    path: "{{ linux_systemd_user_dir }}/homelab-linux.service"
+    state: absent
 
 - name: Enable nightly recovery backup timer
   become: false

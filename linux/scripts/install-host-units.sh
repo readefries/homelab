@@ -18,8 +18,8 @@ done
 
 systemctl --user daemon-reload
 
-echo "Installed $unit_dir/homelab-linux.service."
+echo "Installed the backup units in $unit_dir."
+echo "The containers are Quadlet units rendered by Ansible (homelab.target)."
 echo "After restoring and verifying data:"
 echo "  loginctl enable-linger $USER"
-echo "  systemctl --user enable --now homelab-linux.service"
 echo "  systemctl --user enable --now homelab-linux-backup.timer"

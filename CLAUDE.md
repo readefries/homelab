@@ -27,15 +27,17 @@ ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 ```
 
 The development environment normally has Ansible and the vault password installed.
-The role syncs `linux/`, renders secrets, configures rootless Podman, reconciles
-Compose and manages WireGuard, systemd user units, backups and fail2ban.
+The role syncs `linux/`, renders secrets, configures rootless Podman, renders one
+Quadlet unit per container and manages WireGuard, systemd user units, backups and
+fail2ban. Containers are grouped into workload targets (`mail.target`,
+`edge.target`, ...) under `homelab.target`, which starts at boot.
 
 Direct host access is through the LAN jump host:
 
 ```sh
 ssh -J readefries@172.16.3.46 debian@172.16.31.1
-cd ~/homelab/linux
-./scripts/compose.sh up -d
+systemctl --user status homelab.target
+systemctl --user restart mail.service
 ```
 
 The old `develop` distrobox command is acceptable on workstations without a native
@@ -43,8 +45,9 @@ Ansible installation.
 
 ## Architecture
 
-- **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, UniFi, Redis,
-  VictoriaMetrics, Grafana, Syncthing/Filen and supporting workers.
+- **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, UniFi,
+  VictoriaMetrics, Grafana, Syncthing/Filen and supporting workers, each a Quadlet
+  unit. Immich and its Redis are parked until their data moves to the second disk.
 - **Mail:** the Linux `mail` container is the current production service. Generated
   daemon config is under `/run/mail-config`; persistent state is under `linux/data/`.
 - **Router:** AdGuard Home, Mosquitto, zigbee2mqtt, p1meter, automations, envoy and
@@ -61,7 +64,9 @@ Ansible installation.
 
 Production containers use rootless Podman, seccomp, `no-new-privileges`, explicit
 capability subsets, read-only roots and writable tmpfs/bind mounts. Preserve those
-controls when changing `linux/compose.yaml`.
+controls when changing the Quadlet templates in
+`jails/host-config/ansible/roles/linux-edge/templates/quadlet/`. `linux/compose.yaml`
+only holds the parked Immich lab.
 
 Linux application state is under the ignored `linux/data/` directory. The nightly
 `backup-upload.sh` snapshots state and uploads service archives to Filen. The router

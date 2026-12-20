@@ -66,10 +66,13 @@ else
   fail "less than 10 GiB is available for staged restores"
 fi
 
-if ./scripts/compose.sh --env-file .env.example config >/dev/null; then
-  pass "Compose configuration is valid with synthetic secrets"
+quadlet=/usr/libexec/podman/quadlet
+if [ ! -x "$quadlet" ]; then
+  pass "Quadlet generator not installed here; skipping unit validation"
+elif "$quadlet" -dryrun -user >/dev/null 2>&1; then
+  pass "Quadlet units generate cleanly"
 else
-  fail "Compose configuration is invalid"
+  fail "Quadlet units do not generate (run: $quadlet -dryrun -user)"
 fi
 
 if [ "$failures" -ne 0 ]; then

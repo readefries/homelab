@@ -222,7 +222,18 @@ Per workload:
 Extra checks for mail: the fail2ban journal mirror (`homelab-mail-journal.service`)
 still matches, and `smoke-mail.sh` passes. Do mail in a quiet window.
 
-### Final cut-over
+### Final cut-over — done 2026-12-20
+
+- `homelab-linux.service` and the Compose validate/reconcile tasks are gone from
+  the role; the role disables and removes the old unit.
+- The backup unit runs `After=homelab.target`.
+- `restore-apply.sh` stops units and starts their workload targets; Immich still
+  goes through the Compose `immich` profile.
+- `compose.yaml` keeps only the parked Immich lab; `compose.sh` stays for that and
+  the `hardening/` labs. `preflight.sh` validates the Quadlet units instead.
+- README and CLAUDE.md describe the Quadlet workflow.
+
+Original checklist:
 
 - Reboot and confirm every enabled workload comes up; `systemctl --user list-dependencies homelab.target`.
 - Remove `homelab-linux.service` and the Compose reconcile tasks from the role.

@@ -29,7 +29,7 @@ if [ "${available_kb:-0}" -lt 10485760 ]; then
   exit 1
 fi
 
-compose_service() {
+container_name() {
   case "$1" in
     mail) echo mail ;;
     caldav) echo radicale ;;
@@ -38,6 +38,18 @@ compose_service() {
     metrics_grafana) echo grafana ;;
     metrics_vm) echo victoria-metrics ;;
     immich) echo immich-server ;;
+  esac
+}
+
+# Quadlet workload target that owns a service's containers. Immich has no Quadlet
+# units yet; it stays on the Compose "immich" profile.
+workload_target() {
+  case "$1" in
+    mail) echo mail.target ;;
+    caldav) echo calendar.target ;;
+    pocket_id) echo identity.target ;;
+    vaultwarden) echo vault.target ;;
+    metrics_grafana|metrics_vm) echo metrics.target ;;
   esac
 }
 
@@ -110,19 +122,32 @@ if [ "$dry_run" = true ]; then
   exit 0
 fi
 
-compose_services=
-profile_args=
+units=
+targets=
+immich=false
 for service in $services; do
-  compose_services="$compose_services $(compose_service "$service")"
-  [ "$service" = caldav ] && compose_services="$compose_services vdirsyncer"
-  # Immich is parked behind a Compose profile; name it so its service resolves.
   if [ "$service" = immich ]; then
-    profile_args="--profile immich"
+    immich=true
+    continue
   fi
+  units="$units $(container_name "$service").service"
+  [ "$service" = caldav ] && units="$units vdirsyncer.service"
+  case " $targets " in
+    *" $(workload_target "$service") "*) ;;
+    *) targets="$targets $(workload_target "$service")" ;;
+  esac
 done
 
-# shellcheck disable=SC2086
-./scripts/compose.sh $profile_args stop $compose_services
+# Stopping a unit also stops the units that Require it (e.g. grafana and
+# telegraf with victoria-metrics); starting the workload target afterwards brings
+# all of them back.
+if [ -n "$units" ]; then
+  # shellcheck disable=SC2086
+  systemctl --user stop $units
+fi
+if [ "$immich" = true ]; then
+  ./scripts/compose.sh --profile immich stop immich-server
+fi
 
 mount_target=$(findmnt -nr -o TARGET -T "$PWD")
 mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
@@ -162,11 +187,18 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
     done
   '
 
-# shellcheck disable=SC2086
-./scripts/compose.sh $profile_args up -d --force-recreate --no-deps $compose_services
+# Quadlet containers are health-gated (Notify=healthy): the start returns once
+# they are healthy, and fails if they never get there.
+if [ -n "$targets" ]; then
+  # shellcheck disable=SC2086
+  systemctl --user start $targets
+fi
+if [ "$immich" = true ]; then
+  ./scripts/compose.sh --profile immich up -d --force-recreate --no-deps immich-server
+fi
 
 for service in $services; do
-  container="$(compose_service "$service")"
+  container="$(container_name "$service")"
   attempt=0
   while [ "$attempt" -lt 60 ]; do
     health=$(podman inspect --format \
