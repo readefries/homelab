@@ -107,3 +107,4 @@ linux_quadlet_enabled_workloads:
   - calendar
   - identity
   - vault
+  - sync

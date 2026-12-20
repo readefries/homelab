@@ -567,6 +567,8 @@ services:
   syncthing:
     <<: *common
     container_name: syncthing
+    # Runs as a Quadlet unit now (sync.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     build:
       context: ./syncthing
       dockerfile: Containerfile.syncthing
@@ -604,6 +606,8 @@ services:
   filen-sync:
     <<: *common
     container_name: filen-sync
+    # Runs as a Quadlet unit now (sync.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     build:
       context: ./syncthing
       dockerfile: Containerfile.filen

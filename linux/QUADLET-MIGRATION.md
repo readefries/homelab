@@ -172,7 +172,13 @@ Progress:
 - ✅ **identity + vault** (2026-12-20). Hardening identical apart from the networks.
   Both sites answer through Caddy, the Pocket-ID OIDC issuer is unchanged, the
   Vaultwarden admin token is loaded, and its 4 users are intact.
-- ☐ sync ☐ unifi ☐ edge ☐ mail
+- ✅ **sync** (2026-12-20). Hardening identical apart from the network. Syncthing is
+  healthy with its device connected; filen-sync now runs only the Documents pair.
+  Found while migrating, not caused by it: both Syncthing folders (`docs`,
+  `music`) have relative paths that don't exist in the container ("folder path
+  missing"), so the Filen → edge → Syncthing → phones chain has been broken since
+  the Linux move. Fix separately: point `docs` at `/data/Documents`.
+- ☐ unifi ☐ edge ☐ mail
 
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
