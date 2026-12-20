@@ -109,3 +109,4 @@ linux_quadlet_enabled_workloads:
   - vault
   - sync
   - unifi
+  - edge

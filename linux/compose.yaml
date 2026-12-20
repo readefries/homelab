@@ -9,6 +9,8 @@ services:
   caddy:
     <<: *common
     container_name: caddy
+    # Runs as a Quadlet unit now (edge.target); see QUADLET-MIGRATION.md.
+    profiles: [migrated]
     network_mode: host
     image: ${CADDY_IMAGE:?set CADDY_IMAGE}
     volumes:

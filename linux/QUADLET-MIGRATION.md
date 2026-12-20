@@ -183,7 +183,13 @@ Progress:
   on the WireGuard address after the ExecStartPre wait; all three access points back
   in contact within about two minutes. Both containers healthy about 1 minute after
   the start.
-- ☐ edge ☐ mail
+- ✅ **edge** (Caddy, 2026-12-20). Hardening identical; all 10 sites return the same
+  status and the same certificates (volume reuse worked, nothing re-issued).
+  Outage of about 3.5 minutes instead of seconds: a `sed` that appended to the
+  enabled list also matched the `- unifi` entry in `linux_quadlet_env_files`, so
+  the first deploy failed after Caddy was already removed. Edit lists in the
+  defaults by section, not by a bare `- name` pattern.
+- ☐ mail
 
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
