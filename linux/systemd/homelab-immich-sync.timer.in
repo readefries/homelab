@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Immich library sync to Filen
+
+[Timer]
+# Ahead of the 03:00 archive backup, like the old 01:00 FreeBSD job.
+OnCalendar=*-*-* 01:00:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
