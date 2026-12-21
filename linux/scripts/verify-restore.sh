@@ -64,7 +64,7 @@ verify_sqlite() {
   podman run --rm \
     --volume "$host_source:/restore-check:ro,z" \
     --entrypoint python3 \
-    localhost/homelab-linux-spike_mail:latest \
+    localhost/homelab-mail:latest \
     -c "
 import sqlite3
 db = sqlite3.connect('file:/restore-check/$database?mode=ro&immutable=1', uri=True)

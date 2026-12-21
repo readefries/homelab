@@ -5,7 +5,9 @@ cd "$(dirname "$0")/.."
 
 service_list=${1:-all}
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi immich" ;;
+  # Immich is parked (no data on this host; see QUADLET-MIGRATION.md), so it is
+  # only backed up when named.
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi" ;;
   mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich) services=$service_list ;;
   *)
     echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich]" >&2
@@ -23,7 +25,7 @@ set +a
 : "${FILEN_API_KEY:?set FILEN_API_KEY in ../.env.secrets}"
 
 rclone_image=${RCLONE_IMAGE:-docker.io/rclone/rclone:latest}
-mail_image=${MAIL_BACKUP_IMAGE:-localhost/homelab-linux-spike_mail:latest}
+mail_image=${MAIL_BACKUP_IMAGE:-localhost/homelab-mail:latest}
 stamp=$(date +%Y%m%d-%H%M%S)
 snapshot="backups/snapshot-$stamp"
 mkdir -p "$snapshot"
@@ -33,9 +35,9 @@ mount_root=$(findmnt -nr -o FSROOT -T "$PWD")
 host_linux="${mount_root}${PWD#"$mount_target"}"
 
 if echo " $services " | grep -q ' metrics_vm '; then
-  curl --fail --silent --output /dev/null \
+  curl --fail --silent --output /dev/null --request POST \
     "http://127.0.0.1:18428/snapshot/delete_all?authKey=$METRICS_VM_AUTH_KEY"
-  curl --fail --silent --output /dev/null \
+  curl --fail --silent --output /dev/null --request POST \
     "http://127.0.0.1:18428/snapshot/create?authKey=$METRICS_VM_AUTH_KEY"
 fi
 
