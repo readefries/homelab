@@ -267,6 +267,14 @@ timestamp, because the daemons log in Europe/Amsterdam on a UTC host and fail2ba
 `fail2ban-client -t` passes; the role now checks that the jail runs). The filter now
 matches Dovecot 2.3's `Disconnected: … (auth failed, N attempts …)` lines.
 
+Mail size limit (2026-12-21): 100 MiB (`message_size_limit = 104857600`) in the
+runtime main.cf and the image's default main.cf; `mailbox_size_limit` and
+`virtual_mailbox_limit` are 0 (delivery is LMTP, so they would only undercut it).
+Nothing else on the path caps size: Dovecot has no quota plugin, rspamd 3.4 has no
+`max_message` (a 95 MB scan peaked the container at ~420 MB of its 1 GiB), and getmail
+has no `max_message_size`. Outgoing mail is still capped by the Soverin relay, which
+advertises `SIZE 52428800` (50 MiB).
+
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
 also covers leftovers.

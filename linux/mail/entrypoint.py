@@ -305,8 +305,12 @@ smtpd_sasl_path = private/auth
 smtpd_relay_restrictions = permit_sasl_authenticated, reject
 smtpd_recipient_restrictions = permit_sasl_authenticated, reject
 header_checks = regexp:{POSTFIX_ROOT}/submission_header_checks
-message_size_limit = 52428800
+# 100 MiB. Inbound only in practice: the Soverin relay advertises SIZE 52428800
+# (50 MiB), so larger outgoing mail bounces there. Delivery is LMTP, so the
+# mailbox/virtual limits are unused; 0 keeps them from undercutting this one.
+message_size_limit = 104857600
 mailbox_size_limit = 0
+virtual_mailbox_limit = 0
 alias_maps =
 alias_database =
 # `postfix start-fg` (not PID 1) runs `master -s`, which keeps only stdout open:

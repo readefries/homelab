@@ -57,8 +57,9 @@ def main() -> int:
     message = os.sys.stdin.buffer.read()
     recipient = pick_recipient(BytesHeaderParser().parsebytes(message))
     result = subprocess.run(
-        # Use the runtime config, not /etc/postfix (whose 10 MB size limit
-        # rejected larger fetched messages with "File too large").
+        # Use the runtime config, not /etc/postfix (its old 10 MB size limit
+        # rejected larger fetched messages with "File too large"; the image
+        # default now matches, but the runtime config stays the one source).
         ["/usr/sbin/sendmail", "-C", "/run/mail-config/postfix", "-i", "-f", sender, "--", recipient],
         input=message,
     )
