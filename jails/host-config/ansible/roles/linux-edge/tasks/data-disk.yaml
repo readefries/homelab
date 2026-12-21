@@ -1,0 +1,65 @@
+---
+# Second disk (OVH additional volume). It is deliberately kept out of the boot
+# path: root, /boot and GRUB live on the first disk only, and this filesystem is
+# mounted with nofail and a short device timeout. A missing or broken volume
+# therefore never stops the VPS from booting; only units that declare
+# RequiresMountsFor= on it stay down. (On FreeBSD, striping this volume into the
+# root pool made the host unbootable: the BIOS loader cannot see it.)
+#
+# The filesystem itself is created by hand once (see linux/README.md); Ansible
+# only mounts it, never formats it.
+
+- name: Check whether the data disk is mounted
+  ansible.builtin.command: findmnt --noheadings --mountpoint {{ linux_data_disk_mount }}
+  register: linux_data_disk_findmnt
+  changed_when: false
+  failed_when: false
+
+# While unmounted, the mount point is an immutable, root-owned directory on the
+# root disk, so nothing can fill the root disk by writing into it.
+- name: Create the data disk mount point
+  ansible.builtin.file:
+    path: "{{ linux_data_disk_mount }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: linux_data_disk_findmnt.rc != 0
+
+- name: Read the attributes of the unmounted data disk mount point
+  ansible.builtin.command: lsattr -d {{ linux_data_disk_mount }}
+  register: linux_data_disk_lsattr
+  changed_when: false
+  when: linux_data_disk_findmnt.rc != 0
+
+- name: Make the unmounted data disk mount point immutable
+  ansible.builtin.command: chattr +i {{ linux_data_disk_mount }}
+  changed_when: true
+  when:
+    - linux_data_disk_findmnt.rc != 0
+    - "'i' not in linux_data_disk_lsattr.stdout.split()[0]"
+
+- name: Mount the data disk without making boot depend on it
+  ansible.posix.mount:
+    path: "{{ linux_data_disk_mount }}"
+    src: "UUID={{ linux_data_disk_uuid }}"
+    fstype: ext4
+    opts: "{{ linux_data_disk_opts }}"
+    dump: "0"
+    passno: "2"
+    state: mounted
+  register: linux_data_disk_mount_result
+
+# Regenerates srv-data2.mount from fstab, so boot uses the nofail entry.
+- name: Reload systemd after an fstab change
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: linux_data_disk_mount_result is changed
+
+- name: Create the stack directory on the data disk
+  ansible.builtin.file:
+    path: "{{ linux_data_disk_mount }}/homelab"
+    state: directory
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0750"

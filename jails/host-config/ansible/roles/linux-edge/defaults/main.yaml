@@ -128,3 +128,10 @@ linux_quadlet_enabled_workloads:
   - unifi
   - edge
   - mail
+
+# Second disk: the OVH additional volume, formatted once by hand as ext4 with
+# label data2 (see linux/README.md). nofail plus a short device timeout keep a
+# missing volume from blocking boot.
+linux_data_disk_uuid: 31118a63-9906-4b8f-8913-427134049efc
+linux_data_disk_mount: /srv/data2
+linux_data_disk_opts: rw,noatime,discard,nofail,x-systemd.device-timeout=10s

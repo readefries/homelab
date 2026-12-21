@@ -216,6 +216,10 @@
     enabled: true
     state: started
 
+- name: Mount the data disk
+  ansible.builtin.import_tasks: data-disk.yaml
+  when: linux_data_disk_uuid | default('') | length > 0
+
 - name: Render and reconcile Quadlet units
   ansible.builtin.import_tasks: quadlet.yaml
 

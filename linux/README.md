@@ -132,6 +132,42 @@ CalDAV backups bundle `.vdirsyncer-state` with the Radicale collection archive.
 Restoring CalDAV stops both containers and atomically restores the collection data
 and sync state before starting them again.
 
+## Second disk
+
+The OVH additional volume (50 GiB, `sdb`) is an ext4 filesystem labelled `data2`,
+mounted at `/srv/data2`. Stack data for it goes under `/srv/data2/homelab`, owned
+by `debian`.
+
+It is kept out of the boot path on purpose. On the old FreeBSD host this volume
+was striped into the root ZFS pool, and the VPS no longer booted: its BIOS loader
+only sees the boot disk. So here:
+
+- root, `/boot` and GRUB stay on `sda`; never use LVM, RAID or a root-filesystem
+  grow across both disks;
+- `/etc/fstab` mounts it by UUID with
+  `nofail,x-systemd.device-timeout=10s` (the role's `data-disk.yaml`), so boot
+  only *wants* `srv-data2.mount`; a missing or broken volume costs 10 seconds,
+  not the host;
+- the unmounted mount point is an immutable root-owned directory, so nothing
+  fills the root disk while the volume is absent;
+- a Quadlet unit that stores data there must declare
+  `RequiresMountsFor=/srv/data2` in `[Unit]`, so it stays down without the
+  volume instead of starting on an empty directory.
+
+Ansible mounts the volume but never formats it. The one-time setup (done
+2026-12-21) was:
+
+```sh
+d=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_83f55a48-c695-4686-b729-44300c6782b5
+sudo wipefs -a "$d"
+printf 'label: gpt\ntype=linux, name=data2\n' | sudo sfdisk "$d"
+sudo mkfs.ext4 -L data2 -m 1 "$d-part1"
+sudo blkid "$d-part1"   # copy the UUID into linux_data_disk_uuid
+```
+
+To check that a missing volume doesn't block boot: detach it in the OVH panel,
+reboot, confirm `homelab.target` is active, then reattach it.
+
 ## Immich
 
 `byld.readefries.nl` (LAN-only in the Caddyfile, same `@lan` shape as grafana) is
