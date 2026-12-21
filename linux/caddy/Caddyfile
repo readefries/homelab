@@ -70,6 +70,21 @@ nest.xs4some.nl {
 	}
 }
 
+# AdGuard Home (container on the RB5009, 172.16.3.7:3000, reached over wg0): admin UI
+# and DoH (/dns-query). LAN-only: AdGuard's allowed_clients refuses anything outside
+# the LAN and WireGuard ranges anyway. AdGuard rewrites this name to the router VIP
+# .50. DoH needs 172.16.31.1 in AdGuard's dns.trusted_proxies; otherwise it judges
+# the edge's own address, not X-Forwarded-For, and answers REFUSED.
+dns.xs4some.nl {
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24 2a02:a457:f2c0::/48
+	handle @lan {
+		reverse_proxy 172.16.3.7:3000
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 syncthing.xs4some.nl {
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
 	handle @lan {

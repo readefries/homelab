@@ -185,6 +185,16 @@
     or item in (linux_local_builds.results | selectattr('changed') | map(attribute='item.name') | list)
     or item in (linux_image_reconcile.stdout | from_json).removed
 
+# Caddy mounts linux/caddy/ (synced above); a reload applies a changed Caddyfile
+# without dropping connections, is a no-op when nothing changed, and leaves the old
+# config running (failing the deploy) when the new one is invalid.
+- name: Reload Caddy configuration
+  become: false
+  ansible.builtin.command:
+    argv: [podman, exec, caddy, caddy, reload, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+  changed_when: false
+  when: "'edge' in linux_quadlet_enabled_workloads"
+
 # Updates run on timers, after the containers are up: podman-auto-update.timer
 # (daily, moving tags) and homelab-image-track.timer (weekly, minor bumps).
 - name: Enable image update timers

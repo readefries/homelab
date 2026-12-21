@@ -9,7 +9,9 @@ ContainerName=caddy
 Image={{ linux_images.caddy }}
 AutoUpdate=registry
 Network=host
-Volume={{ linux_stack_dir }}/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+# The directory, not the file: the deploy's rsync replaces the Caddyfile (new
+# inode), which a single-file bind mount never sees. The role reloads Caddy.
+Volume={{ linux_stack_dir }}/caddy:/etc/caddy:ro,z
 Volume=caddy-data.volume:/data
 Volume=caddy-config.volume:/config
 Environment=TZ={{ linux_tz }}

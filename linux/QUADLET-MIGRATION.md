@@ -275,6 +275,16 @@ Nothing else on the path caps size: Dovecot has no quota plugin, rspamd 3.4 has 
 has no `max_message_size`. Outgoing mail is still capped by the Soverin relay, which
 advertises `SIZE 52428800` (50 MiB).
 
+dns.xs4some.nl (2026-12-21): AdGuard rewrites it to the edge VIP and public DNS
+CNAMEs it to edge, but the Linux Caddyfile had no site for it. Caddy had no
+certificate for that SNI and answered with a TLS `internal_error` alert. The site now
+exists (LAN-only, proxied to AdGuard at 172.16.3.7:3000 over wg0). Caddy mounts the
+`linux/caddy/` directory rather than the file (rsync replaces the file, which a
+single-file bind mount never sees), and the role runs `caddy reload` on every
+deploy. Still pending on the router: DoH answers REFUSED until AdGuard's
+`dns.trusted_proxies` includes `172.16.31.1/32` (it still lists the retired
+mnemonic ingress `172.16.3.11/32`).
+
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
 also covers leftovers.
