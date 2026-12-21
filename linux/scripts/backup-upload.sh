@@ -61,6 +61,13 @@ obscured_api_key=$(
   podman run --rm "$rclone_image" obscure "$FILEN_API_KEY"
 )
 
+# Retention prunes only this script's own archives: backup-*.tar.gz directly in
+# filen:/backups/<service>, older than 30 days. It must never recurse. Filters on
+# modification time see a photo's original date, not its upload date, and an
+# unfiltered recursive prune of filen:/backups/immich on 2026-12-19 deleted every
+# photo older than 30 days from the library copy under current/. set -e means the
+# prune only runs after this run's upload succeeded, so a fresh archive always
+# remains.
 for service in $services; do
   archive="$snapshot/backup-$stamp-$service.tar.gz"
   if [ "$service" = metrics_vm ]; then
@@ -87,7 +94,8 @@ for service in $services; do
     --env RCLONE_CONFIG_FILEN_PASSWORD="$obscured_password" \
     --env RCLONE_CONFIG_FILEN_API_KEY="$obscured_api_key" \
     "$rclone_image" \
-    delete --min-age 30d "filen:/backups/$service"
+    delete --min-age 30d --max-depth 1 --include 'backup-*.tar.gz' \
+      "filen:/backups/$service"
   echo "$service: uploaded backup-$stamp.tar.gz"
 done
 
