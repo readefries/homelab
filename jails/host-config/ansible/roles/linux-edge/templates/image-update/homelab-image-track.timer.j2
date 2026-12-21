@@ -1,0 +1,11 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Weekly minor image updates within the pinned major
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

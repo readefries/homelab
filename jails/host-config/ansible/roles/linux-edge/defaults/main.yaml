@@ -33,18 +33,35 @@ linux_pocket_id_app_url: https://auth.xs4some.nl
 linux_mail_fetch_enabled: true
 linux_filen_sync_enabled: true
 
-# Tags are chosen so AutoUpdate=registry can never cross a major version. Images
-# whose registry only publishes exact versions are pinned (no moving tag to follow).
+# Tags are chosen so AutoUpdate=registry (podman-auto-update.timer, daily) can never
+# cross a major version. Images whose registry only publishes exact versions are
+# pinned; they, and the minor-only tags (grafana, telegraf, unifi), get their minor
+# bumps from image-track (linux_image_track below).
 linux_images:
   caddy: docker.io/library/caddy:2-alpine                      # moving: all 2.x
   pocket_id: ghcr.io/pocket-id/pocket-id:v2                    # moving: all 2.x (v3 is a manual upgrade)
   unifi_mongo: docker.io/library/mongo:8.0                     # moving: 8.0 patches only
   unifi: lscr.io/linuxserver/unifi-network-application:10.6.109  # moving: linuxserver rebuilds
-  grafana: docker.io/grafana/grafana:13.3                      # moving: 13.3 patches only
-  telegraf: docker.io/library/telegraf:1.40                    # moving: 1.40 patches only
-  vaultwarden: ghcr.io/dani-garcia/vaultwarden:1.37.5-alpine   # pinned
-  victoria_metrics: docker.io/victoriametrics/victoria-metrics:v1.158.0  # pinned
-  radicale: docker.io/tomsquest/docker-radicale:3.9.3.1        # pinned
+  grafana: docker.io/grafana/grafana:13.4                      # moving: 13.4 patches only
+  telegraf: docker.io/library/telegraf:1.41                    # moving: 1.41 patches only
+  vaultwarden: ghcr.io/dani-garcia/vaultwarden:1.38.0-alpine   # pinned floor; minors via image-track
+  victoria_metrics: docker.io/victoriametrics/victoria-metrics:v1.159.0  # pinned floor; minors via image-track
+  radicale: docker.io/tomsquest/docker-radicale:3.9.3.1        # pinned floor; minors via image-track
+
+# Minor updates for images without a tag that follows a whole major version
+# (linux/scripts/image-update.py track, weekly). The pattern fixes the major: the
+# tracker only moves to a tag that matches it and sorts higher (numerically, by
+# the captured groups) than what runs. It writes a Quadlet drop-in, so the
+# linux_images value above stays the floor; see linux/QUADLET-MIGRATION.md for
+# how a bump on the host is carried back into the repo. A major upgrade means
+# changing the pin and the pattern together. mongo stays on 8.0 (not tracked).
+linux_image_track:
+  - { container: vaultwarden, var: vaultwarden, pattern: '^1\.(\d+)\.(\d+)-alpine$' }
+  - { container: victoria-metrics, var: victoria_metrics, pattern: '^v1\.(\d+)\.(\d+)$' }
+  - { container: radicale, var: radicale, pattern: '^3\.(\d+)\.(\d+)\.(\d+)$' }
+  - { container: grafana, var: grafana, pattern: '^13\.(\d+)$' }
+  - { container: telegraf, var: telegraf, pattern: '^1\.(\d+)$' }
+  - { container: unifi, var: unifi, pattern: '^10\.(\d+)\.(\d+)$' }
 
 # Built on the host at deploy time (never at boot) from the synced linux/ tree.
 linux_local_images:

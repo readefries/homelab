@@ -1,0 +1,7 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+# Run podman auto-update through the wrapper: same update and rollback, plus a
+# lock shared with image-track and an ntfy report of what changed.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 {{ linux_stack_dir }}/scripts/image-update.py auto-update
+TimeoutStartSec=2h

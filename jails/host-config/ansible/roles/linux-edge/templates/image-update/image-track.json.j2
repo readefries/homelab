@@ -1,0 +1,10 @@
+{#- Managed by Ansible (linux-edge role). Read by linux/scripts/image-update.py. -#}
+{%- set images = [] -%}
+{%- for e in linux_image_track -%}
+{%-   set ref = linux_images[e.var].rsplit(':', 1) -%}
+{%-   set _ = images.append({'container': e.container, 'var': e.var, 'image': ref[0], 'pin': ref[1], 'pattern': e.pattern}) -%}
+{%- endfor -%}
+{{ {'quadlet_dir': linux_quadlet_dir,
+    'secrets_file': linux_repo ~ '/.env.secrets',
+    'state_file': linux_home ~ '/.local/state/homelab/image-track.json',
+    'images': images} | to_nice_json }}

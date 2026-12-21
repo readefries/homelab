@@ -113,11 +113,72 @@ previous image.
 
 Verified 2026-12-20 with `podman search --list-tags` on the host.
 
-**Fallback for images with no major tag:** a weekly user timer, `image-track`, lists
-the registry tags with `skopeo`, picks the highest semver within the pinned major,
-rewrites that image's tag drop-in and restarts the container. On failure it restores
-the previous tag. The four `latest` images move off `latest` either way: today a
-single `latest` pull can cross a major version.
+Re-checked 2026-12-21: vaultwarden, victoria-metrics and unifi still publish only
+exact versions (plus `latest`/`alpine`, which cross majors); grafana and telegraf
+publish minor tags (`13.4`, `1.41`) but no major tag. Radicale now has `3` and `3.9`
+tags, but they point at a rolling build that matches no release tag, so radicale stays
+on exact releases.
+
+#### How updates run (done 2026-12-21)
+
+Everything goes through `linux/scripts/image-update.py`, which takes one lock (so
+the two jobs never restart containers at the same time) and reports to ntfy.
+
+- **Moving tags: `podman-auto-update.timer`** (Podman's own user timer, daily around
+  midnight), enabled by the role. A drop-in
+  (`~/.config/systemd/user/podman-auto-update.service.d/homelab.conf`) runs
+  `image-update.py auto-update` instead of the plain `podman auto-update`. Same
+  update and rollback, plus a report of every container it updated, rolled back or
+  failed on.
+- **Minor bumps within the major: `homelab-image-track.timer`** (weekly, Sunday
+  05:00). Applies to vaultwarden, victoria-metrics, radicale, grafana, telegraf and
+  unifi: `linux_image_track` in the role defaults holds one regex per container, and
+  the regex fixes the major (`^1\.(\d+)\.(\d+)-alpine$`, `^13\.(\d+)$`, …).
+  `image-update.py track` lists the registry tags, takes the highest that matches and
+  sorts above what runs, pulls it, and writes the Quadlet drop-in
+  `~/.config/containers/systemd/<container>.container.d/90-image-track.conf`
+  (`Image=<repo>:<new tag>`). Then it reloads systemd and restarts the unit.
+  `Notify=healthy` makes the restart wait for a healthy container. If the new
+  container does not become healthy, the tracker restores the previous drop-in,
+  restarts again, and records the tag as failed (it is skipped until a newer one
+  appears). Either way, it then starts `homelab.target`, because a failed start stops
+  the units that `Requires=` it (grafana and telegraf on victoria-metrics, vdirsyncer
+  on radicale), and restarting the dependency does not bring them back.
+- mongo is not tracked: it stays on `8.0` patches.
+
+**The repo pin is the floor; the host may run ahead of it, visibly.** A deploy never
+reverts a tracker bump: the drop-in overrides the rendered unit. On every deploy,
+`image-update.py reconcile`:
+
+- removes drop-ins that the repo pin has caught up with or passed, or whose image or
+  pattern no longer matches (a major upgrade), and restarts those containers;
+- fails the deploy if a pin doesn't match its own pattern;
+- prints every container the host runs ahead of the repo as a deploy warning
+  ("Bump linux_images in roles/linux-edge/defaults/main.yaml").
+
+The weekly tracker report repeats the same drift list until the repo is updated.
+
+**Bumping the repo pins:** run `python3 ~/homelab/linux/scripts/image-update.py status`
+on the host (or read the ntfy report), copy the running tag into `linux_images` in
+`roles/linux-edge/defaults/main.yaml`, commit and deploy. The deploy removes the
+now-redundant drop-in, and the container restarts on the same image. For a **major**
+upgrade, change the pin and the pattern together; the tracker never does that.
+
+Other commands: `image-update.py track --dry-run` lists candidates without changing
+anything; `IMAGE_TRACK_CONFIG=<file>` points the script at another configuration.
+
+**ntfy goes over IPv4.** ntfy.sh rate-limits anonymous publishers per IPv6 /64, and
+the VPS shares its /64 with other OVH customers: over IPv6 every publish got
+`429 daily message quota reached`, while IPv4 worked. The script uses `curl -4`.
+Grafana's ntfy contact point, on the same host, is probably affected the same way.
+
+**Verified 2026-12-21:** a forced bad update (victoria-metrics `-scratch` image, which
+has no shell for the health check) was rolled back automatically. The drop-in was
+removed and v1.158.0 came back healthy. That test exposed the `Requires=` gap, now
+covered by the `homelab.target` start. The first real run then moved vaultwarden
+1.37.5 → 1.38.0, victoria-metrics v1.158.0 → v1.159.0, grafana 13.3 → 13.4 and
+telegraf 1.40 → 1.41, all healthy. The pins were bumped in the repo, and the next
+deploy removed the four drop-ins (the table above shows the tags before that run).
 
 Locally built images use `AutoUpdate=local`. Their base images are refreshed at deploy time.
 
@@ -144,7 +205,7 @@ Built: `roles/linux-edge/tasks/quadlet.yaml`, `templates/quadlet/` (units, targe
 `env/` secret files) and the Quadlet variables in `defaults/main.yaml`. Deployed and
 validated on the host (`quadlet -dryrun`, `systemd-analyze --user verify`); no unit
 is loaded until its workload is in `linux_quadlet_enabled_workloads`.
-Still open from this phase: `image-track` and the `podman inspect` comparison script.
+`image-track` and the `podman inspect` comparison script were added later (2026-12-21 and 2026-12-20).
 
 Original checklist:
 

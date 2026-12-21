@@ -1,0 +1,10 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Minor image updates within the pinned major (image-update.py track)
+Wants=network-online.target
+After=network-online.target homelab.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ linux_stack_dir }}/scripts/image-update.py track
+TimeoutStartSec=4h

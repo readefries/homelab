@@ -73,6 +73,30 @@
     label: "{{ item.path | basename }}"
   when: item.path | basename not in linux_quadlet_units
 
+# Minor image updates (linux/scripts/image-update.py). The tracker writes
+# <container>.container.d/90-image-track.conf drop-ins; the repo pin is the floor,
+# so drop-ins the repo has caught up with are removed here, and the ones still
+# ahead of the repo are reported as drift.
+- name: Render the image-track configuration
+  ansible.builtin.template:
+    src: image-update/image-track.json.j2
+    dest: "{{ linux_home }}/.config/homelab/image-track.json"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0644"
+
+- name: Reconcile image-track drop-ins with the repo pins
+  become: false
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, "{{ linux_stack_dir }}/scripts/image-update.py", reconcile]
+  register: linux_image_reconcile
+  changed_when: (linux_image_reconcile.stdout | from_json).removed | length > 0
+
+- name: Report image tags the host runs ahead of the repo pins
+  ansible.builtin.debug:
+    msg: "{{ ['Bump linux_images in roles/linux-edge/defaults/main.yaml:'] + (linux_image_reconcile.stdout | from_json).drift }}"
+  when: (linux_image_reconcile.stdout | from_json).drift | length > 0
+
 - name: Build local container images
   become: false
   ansible.builtin.shell:
@@ -101,6 +125,28 @@
   failed_when: >-
     linux_quadlet_dryrun.rc != 0
     or 'rror' in linux_quadlet_dryrun.stderr
+
+- name: Create the podman-auto-update drop-in directory
+  ansible.builtin.file:
+    path: "{{ linux_systemd_user_dir }}/podman-auto-update.service.d"
+    state: directory
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0755"
+
+- name: Render image update units
+  ansible.builtin.template:
+    src: "image-update/{{ item.src }}"
+    dest: "{{ linux_systemd_user_dir }}/{{ item.dest }}"
+    owner: "{{ linux_user }}"
+    group: "{{ linux_user }}"
+    mode: "0644"
+  loop:
+    - { src: podman-auto-update.conf.j2, dest: podman-auto-update.service.d/homelab.conf }
+    - { src: homelab-image-track.service.j2, dest: homelab-image-track.service }
+    - { src: homelab-image-track.timer.j2, dest: homelab-image-track.timer }
+  loop_control:
+    label: "{{ item.dest }}"
 
 - name: Reload the user systemd manager
   become: false
@@ -137,3 +183,17 @@
     (item ~ '.container') in (linux_quadlet_rendered.results | selectattr('changed') | map(attribute='item') | list)
     or item in (linux_quadlet_env.results | selectattr('changed') | map(attribute='item') | list)
     or item in (linux_local_builds.results | selectattr('changed') | map(attribute='item.name') | list)
+    or item in (linux_image_reconcile.stdout | from_json).removed
+
+# Updates run on timers, after the containers are up: podman-auto-update.timer
+# (daily, moving tags) and homelab-image-track.timer (weekly, minor bumps).
+- name: Enable image update timers
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    enabled: true
+    state: started
+  loop:
+    - podman-auto-update.timer
+    - homelab-image-track.timer
