@@ -4,7 +4,7 @@ After=systemd-journald.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/journalctl -f --lines=0 --no-pager -o cat SYSLOG_IDENTIFIER=mail
+ExecStart=/usr/bin/journalctl -f --lines=0 --no-pager -o short-iso SYSLOG_IDENTIFIER=mail
 StandardOutput=append:/var/log/homelab-mail.log
 Restart=always
 RestartSec=5

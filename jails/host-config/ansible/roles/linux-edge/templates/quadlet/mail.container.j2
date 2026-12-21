@@ -33,7 +33,9 @@ Tmpfs=/var/lib/postfix
 Tmpfs=/var/log
 Tmpfs=/etc/rspamd/local.d
 PodmanArgs=--memory=1g --cpus=1
-HealthCmd=doveconf -c /run/mail-config/dovecot/dovecot.conf -h protocols >/dev/null && postfix -c /run/mail-config/postfix status && test -S /var/lib/rspamd/rspamd.sock
+# Postfix liveness via the master PID: `postfix status` logs a line on every run,
+# which since Postfix logging works meant one line every 10 s.
+HealthCmd=doveconf -c /run/mail-config/dovecot/dovecot.conf -h protocols >/dev/null && kill -0 $$(cat /var/spool/postfix/pid/master.pid) && test -S /var/lib/rspamd/rspamd.sock
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=30

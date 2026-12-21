@@ -256,6 +256,17 @@ Progress:
   first: the unit's `--replace` took it over, so a failed deploy would have left the
   old one running.
 
+Mail logging (fixed 2026-12-21): `postfix start-fg` (not PID 1) runs `master -s`,
+which keeps only stdout open, so `maillog_file = /dev/stderr` sent every Postfix line
+to /dev/null. Now `maillog_file = /dev/stdout`, and submission logs as
+`postfix/submission/smtpd`. The health check checks the master PID instead of running
+`postfix status`, which logs a line on every run. The fail2ban mirror writes
+`journalctl -o short-iso` and the filter anchors its `datepattern` to that UTC
+timestamp, because the daemons log in Europe/Amsterdam on a UTC host and fail2ban's
+`logtimezone` only takes fixed offsets (a named zone crashes fail2ban at start, though
+`fail2ban-client -t` passes; the role now checks that the jail runs). The filter now
+matches Dovecot 2.3's `Disconnected: … (auth failed, N attempts …)` lines.
+
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`
 also covers leftovers.

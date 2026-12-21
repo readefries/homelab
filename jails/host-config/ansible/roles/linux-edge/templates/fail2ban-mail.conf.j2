@@ -1,5 +1,19 @@
 [Definition]
-failregex = ^.*imap-login:.*(?:Aborted login|Login failed).*rip=<HOST>,.*$
-            ^.*postfix/(?:submission|smtp-in)/smtpd\[\d+\]: warning: .*\[<HOST>\]: SASL .* authentication failed:.*$
-            ^.*postfix/(?:submission|smtp-in)/smtpd\[\d+\]: warning: \[<HOST>\]: .*authentication failure.*$
+# Lines come from /var/log/homelab-mail.log: homelab-mail-journal.service mirrors
+# the mail container's journal with `journalctl -o short-iso`. The journal's own
+# timestamp (with UTC offset) leads each line and is the only one used (datepattern).
+# The daemons' own timestamps after it are in the container's TZ ({{ linux_tz }}),
+# an hour or two off from the UTC host, and fail2ban's logtimezone only takes fixed
+# offsets.
+#
+# Dovecot 2.3: "imap-login: Info: Disconnected: Connection closed (auth failed,
+# 1 attempts in 2 secs): user=<...>, method=PLAIN, rip=..."; also "Login aborted"
+# on newer releases. The old 2.2 wording is kept for completeness.
+# Postfix: smtpd logs as postfix/submission/smtpd (syslog_name in master.cf) or
+# postfix/smtpd; SASL is only offered on submission.
+failregex = ^.*(?:imap|managesieve)-login: .*(?:Aborted login|Login failed|Login aborted|Disconnected).*\(auth failed, \d+ attempts.*rip=<HOST>,.*$
+            ^.*(?:imap|managesieve)-login: .*(?:Aborted login|Login failed).*rip=<HOST>,.*$
+            ^.*postfix(?:/[\w.-]+)*/smtpd\[\d+\]: warning: [^\s\[]*\[<HOST>\]: SASL \S+ authentication failed.*$
+            ^.*postfix(?:/[\w.-]+)*/smtpd\[\d+\]: warning: [^\s\[]*\[<HOST>\]: .*authentication failure.*$
+datepattern = {^LN-BEG}%%Y-%%m-%%dT%%H:%%M:%%S%%z
 ignoreregex =

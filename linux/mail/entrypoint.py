@@ -309,8 +309,10 @@ message_size_limit = 52428800
 mailbox_size_limit = 0
 alias_maps =
 alias_database =
-maillog_file_prefixes = /dev/stderr
-maillog_file = /dev/stderr
+# `postfix start-fg` (not PID 1) runs `master -s`, which keeps only stdout open:
+# postlogd's /dev/stderr went to /dev/null, so only postfix-script lines arrived.
+maillog_file_prefixes = /dev/stdout
+maillog_file = /dev/stdout
 """,
     )
 
@@ -325,6 +327,7 @@ maillog_file = /dev/stderr
   -o smtpd_tls_security_level=may
   -o smtpd_tls_received_header=yes
 submission inet n - n - - smtpd
+  -o syslog_name=postfix/submission
   -o smtpd_tls_security_level=encrypt
   -o smtpd_sasl_auth_enable=yes
   -o smtpd_client_restrictions=permit_sasl_authenticated,reject
