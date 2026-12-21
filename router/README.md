@@ -316,7 +316,7 @@ together. The `automations` jail is stopped (`boot off`).
 
 A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
-[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261218`.
+[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261221`.
 To deploy a new build: `automations/build.sh push`, then `automations/update.sh` (stops the
 container, re-adds it with the newly pinned tag — veth/mounts stay — and starts it; needs LAN ssh
 to the router).

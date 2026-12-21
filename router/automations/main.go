@@ -32,6 +32,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/signal"
 	"strconv"
@@ -79,18 +80,29 @@ type config struct {
 }
 
 // num accepts both JSON numbers and quoted numbers (the config is rendered through
-// Jinja, so numbers can arrive as strings) and returns the float value.
+// Jinja, so numbers can arrive as strings) and returns the float value. NaN and ±Inf
+// are rejected: ParseFloat accepts "NaN"/"Inf", and FormatFloat turns them back into a
+// json.Number that json.Marshal refuses, which would drop the whole payload.
 func num(v interface{}) (float64, error) {
+	var f float64
+	var err error
 	switch n := v.(type) {
 	case json.Number:
-		return n.Float64()
+		f, err = n.Float64()
 	case string:
-		return strconv.ParseFloat(n, 64)
+		f, err = strconv.ParseFloat(n, 64)
 	case nil:
 		return 0, fmt.Errorf("missing number")
 	default:
 		return 0, fmt.Errorf("not a number: %v", v)
 	}
+	if err != nil {
+		return 0, err
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, fmt.Errorf("not a finite number: %v", v)
+	}
+	return f, nil
 }
 
 func numDefault(v interface{}, def float64) float64 {
@@ -221,10 +233,26 @@ func (a *automations) onConnect(c mqtt.Client) {
 func publish(c mqtt.Client, topic string, payload interface{}, retain bool) {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		logg.Printf("marshal %s: %v", topic, err)
+		logg.Printf("not published to %s: %v", topic, err)
 		return
 	}
-	c.Publish(topic, 0, retain, body)
+	publishBody(c, topic, body, retain)
+}
+
+// publishBody publishes an already-encoded payload. It never sends an empty body (a
+// retained empty message deletes the retained state instead of updating it) and logs
+// a publish that fails, e.g. a command dropped while the client is reconnecting.
+func publishBody(c mqtt.Client, topic string, body []byte, retain bool) {
+	if len(body) == 0 {
+		logg.Printf("not published to %s: empty payload", topic)
+		return
+	}
+	tok := c.Publish(topic, 0, retain, body)
+	go func() {
+		if tok.WaitTimeout(10*time.Second) && tok.Error() != nil {
+			logg.Printf("publish to %s failed: %v", topic, tok.Error())
+		}
+	}()
 }
 
 func decode(payload []byte) (map[string]interface{}, bool) {
@@ -442,11 +470,29 @@ func (a *automations) scheduleFireTime(sched map[string]interface{}, now time.Ti
 }
 
 func (a *automations) setTargets(targets []interface{}, payload map[string]interface{}) {
-	body, _ := json.Marshal(payload)
+	body, err := json.Marshal(payload)
+	if err != nil {
+		logg.Printf("schedule -> %v: not published: %v", targets, err)
+		return
+	}
 	for _, t := range targets {
 		logg.Printf("schedule -> %v: %s", t, body)
-		publish(a.client, fmt.Sprintf("%s/%v/set", a.cfg.BaseTopic, t), payload, false)
+		publishBody(a.client, fmt.Sprintf("%s/%v/set", a.cfg.BaseTopic, t), body, false)
 	}
+}
+
+// scenePayload is the /set payload for a named scene: its configured attributes plus
+// state ON, and scene_transition_seconds unless the scene sets its own transition.
+func (a *automations) scenePayload(name string) map[string]interface{} {
+	payload := map[string]interface{}{"state": "ON"}
+	for k, v := range a.cfg.Scenes[name] {
+		payload[k] = v
+	}
+	if _, ok := payload["transition"]; !ok {
+		payload["transition"] = json.Number(strconv.FormatFloat(
+			numDefault(a.cfg.SceneTransitionSeconds, 5), 'f', -1, 64))
+	}
+	return payload
 }
 
 func (a *automations) runSchedule(sched map[string]interface{}) {
@@ -469,19 +515,7 @@ func (a *automations) runSchedule(sched map[string]interface{}) {
 			})
 		}
 	case "scene":
-		sceneName := str(sched["scene"])
-		scene, ok := a.cfg.Scenes[sceneName]
-		payload := map[string]interface{}{"state": "ON"}
-		if ok {
-			for k, v := range scene {
-				payload[k] = v
-			}
-		}
-		if _, ok := payload["transition"]; !ok {
-			payload["transition"] = json.Number(strconv.FormatFloat(
-				numDefault(a.cfg.SceneTransitionSeconds, 5), 'f', -1, 64))
-		}
-		a.setTargets(targets, payload)
+		a.setTargets(targets, a.scenePayload(str(sched["scene"])))
 	default: // off / go to sleep
 		a.setTargets(targets, map[string]interface{}{"state": "OFF"})
 	}
@@ -568,18 +602,7 @@ func (a *automations) onDimmer(payload map[string]interface{}) {
 	a.sceneIdx++
 	a.mu.Unlock()
 	logg.Printf("dimmer scene button (%s) -> scene %s on %s", action, scene, cfg.Group)
-	scenePayload, ok := a.cfg.Scenes[scene]
-	payload = map[string]interface{}{"state": "ON"}
-	if ok {
-		for k, v := range scenePayload {
-			payload[k] = v
-		}
-	}
-	if _, ok := payload["transition"]; !ok {
-		payload["transition"] = json.Number(strconv.FormatFloat(
-			numDefault(a.cfg.SceneTransitionSeconds, 5), 'f', -1, 64))
-	}
-	publish(a.client, fmt.Sprintf("%s/%s/set", a.cfg.BaseTopic, cfg.Group), payload, false)
+	publish(a.client, fmt.Sprintf("%s/%s/set", a.cfg.BaseTopic, cfg.Group), a.scenePayload(scene), false)
 }
 
 // ------------------------------------------------------------------ main

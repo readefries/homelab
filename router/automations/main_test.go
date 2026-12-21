@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
@@ -134,5 +135,69 @@ func TestSchedulesReload(t *testing.T) {
 	defer a.schedulesMu.Unlock()
 	if len(a.schedules) != 1 {
 		t.Fatal("invalid schedules payload replaced the list")
+	}
+}
+
+// recordingClient records publishes; every other mqtt.Client method is unused here.
+type recordingClient struct {
+	mqtt.Client
+	mu        sync.Mutex
+	published map[string][]byte
+}
+
+func (c *recordingClient) Publish(topic string, qos byte, retained bool, payload interface{}) mqtt.Token {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.published == nil {
+		c.published = map[string][]byte{}
+	}
+	c.published[topic] = payload.([]byte)
+	return &mqtt.DummyToken{}
+}
+
+// NaN/Inf parse as floats but are not JSON numbers: num must reject them so the
+// defaults apply instead of producing a payload json.Marshal refuses.
+func TestNumRejectsNonFinite(t *testing.T) {
+	for _, v := range []interface{}{"NaN", "Inf", "-Inf", json.Number("NaN"), json.Number("+Inf")} {
+		if f, err := num(v); err == nil {
+			t.Errorf("num(%#v) = %v, want an error", v, f)
+		}
+	}
+	if f, err := num("2.5"); err != nil || f != 2.5 {
+		t.Errorf("num(\"2.5\") = %v, %v", f, err)
+	}
+}
+
+// A non-finite scene_transition_seconds used to become json.Number("NaN"), so the
+// scene payload failed to marshal and the scene was silently never sent.
+func TestScenePayloadNonFiniteTransition(t *testing.T) {
+	a := testAutomations(t)
+	rc := &recordingClient{}
+	a.client = rc
+	a.cfg.Scenes["relax"] = map[string]interface{}{"brightness": json.Number("120")}
+	a.cfg.SceneTransitionSeconds = json.Number("NaN")
+	a.runSchedule(map[string]interface{}{"kind": "scene", "scene": "relax", "targets": []interface{}{"Living_room"}})
+	body := rc.published["zigbee2mqtt/Living_room/set"]
+	var got map[string]interface{}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("scene not published as JSON: %q (%v)", body, err)
+	}
+	if got["state"] != "ON" || got["brightness"] != 120.0 || got["transition"] != 5.0 {
+		t.Fatalf("scene payload = %v", got)
+	}
+}
+
+// A payload that cannot be marshalled is logged and dropped, never published as an
+// empty body (which, retained, would clear the topic).
+func TestUnmarshallablePayloadNotPublished(t *testing.T) {
+	a := testAutomations(t)
+	rc := &recordingClient{}
+	a.client = rc
+	bad := map[string]interface{}{"state": "ON", "brightness": json.Number("0120")}
+	a.setTargets([]interface{}{"Living_room"}, bad)
+	publish(rc, "automations/schedules", bad, true)
+	publishBody(rc, "automations/schedules", nil, true)
+	if len(rc.published) != 0 {
+		t.Fatalf("published %q", rc.published)
 	}
 }
