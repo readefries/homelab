@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -132,14 +133,27 @@ func dsmrTime(value string) (string, error) {
 	return t.Format("2006-01-02T15:04:05-07:00"), nil
 }
 
-// number keeps the raw digits as a JSON number: "006033.755*kWh" -> 6033.755,
-// "00021" -> 21.
+// number turns a DSMR value into a JSON number: "006033.755*kWh" -> 6033.755,
+// "00021" -> 21. The meter zero-pads every value, and a zero-padded literal is not
+// valid JSON: json.Marshal rejects a json.Number like "006033.755", so the digits must
+// be re-formatted, not passed through.
 func number(value string) (json.Number, error) {
 	raw := strings.SplitN(value, "*", 2)[0]
-	if _, err := strconv.ParseFloat(raw, 64); err != nil {
+	if !strings.Contains(raw, ".") {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return "", err
+		}
+		return json.Number(strconv.FormatInt(n, 10)), nil
+	}
+	f, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
 		return "", err
 	}
-	return json.Number(raw), nil
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return "", fmt.Errorf("not a finite number: %q", raw)
+	}
+	return json.Number(strconv.FormatFloat(f, 'f', -1, 64)), nil
 }
 
 func parse(telegram string) map[string]interface{} {
@@ -240,11 +254,11 @@ func newMeter(cfg *config) *meter {
 	m.liveInterval = time.Duration(interval * float64(time.Second))
 
 	opts := mqtt.NewClientOptions().
-		AddBroker("tcp://" + cfg.MqttHost + ":1883").
+		AddBroker("tcp://"+cfg.MqttHost+":1883").
 		SetClientID("p1meter").
 		SetAutoReconnect(true).
 		SetConnectRetry(true).
-		SetConnectRetryInterval(5 * time.Second).
+		SetConnectRetryInterval(5*time.Second).
 		SetWill(cfg.BaseTopic+"/availability", "offline", 0, true).
 		SetOnConnectHandler(m.onConnect)
 	if cfg.MqttUsername != "" {
@@ -273,13 +287,13 @@ func (m *meter) publishDiscovery() {
 	sensors = append(sensors, obisInfo{"gas_delivered", "m³", "gas", "total_increasing"})
 	for _, s := range sensors {
 		payload := map[string]interface{}{
-			"name":              strings.ReplaceAll(s.key, "_", " "),
-			"unique_id":         "p1meter_" + s.key,
-			"object_id":         "p1meter_" + s.key,
-			"state_topic":       m.base + "/state",
-			"value_template":    "{{ value_json." + s.key + " }}",
+			"name":               strings.ReplaceAll(s.key, "_", " "),
+			"unique_id":          "p1meter_" + s.key,
+			"object_id":          "p1meter_" + s.key,
+			"state_topic":        m.base + "/state",
+			"value_template":     "{{ value_json." + s.key + " }}",
 			"availability_topic": m.base + "/availability",
-			"device":            device,
+			"device":             device,
 		}
 		if s.unit != "" {
 			payload["unit_of_measurement"] = s.unit
@@ -299,7 +313,13 @@ func (m *meter) handle(state map[string]interface{}) {
 	now := time.Now()
 	changed := state["tariff"] != m.last["tariff"] || state["gas_timestamp"] != m.last["gas_timestamp"]
 	if changed || now.Sub(m.lastPublish) >= m.liveInterval {
-		body, _ := json.Marshal(state)
+		body, err := json.Marshal(state)
+		if err != nil {
+			// Never publish the nil body: an empty retained message deletes the
+			// retained state instead of updating it.
+			logg.Printf("state not published: %v", err)
+			return
+		}
 		m.client.Publish(m.base+"/state", 0, true, body)
 		m.lastPublish = now
 		m.last = state
@@ -322,6 +342,23 @@ func (s *serialReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// connReader is the socket:// counterpart: a net.Conn has no read timeout of its own,
+// so without a deadline a stream that goes quiet would block forever (and a stop
+// signal would never be seen). Each read gets 5 s, like the serial port.
+type connReader struct {
+	conn net.Conn
+}
+
+func (c *connReader) Read(p []byte) (int, error) {
+	c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	n, err := c.conn.Read(p)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return n, errTimeout
+	}
+	return n, err
+}
+
 // readTelegrams reads CRC-verified telegrams until the port errors or goes quiet.
 func (m *meter) readTelegrams(port string) error {
 	var reader *bufio.Reader
@@ -333,7 +370,7 @@ func (m *meter) readTelegrams(port string) error {
 		if err != nil {
 			return err
 		}
-		reader = bufio.NewReader(conn)
+		reader = bufio.NewReader(&connReader{conn: conn})
 		closer = conn
 	} else {
 		p, err := serial.Open(port, &serial.Mode{
@@ -352,19 +389,31 @@ func (m *meter) readTelegrams(port string) error {
 	defer closer.Close()
 	logg.Printf("reading %s", port)
 
-	var buf []byte
+	var buf, partial []byte
 	quietSince := time.Now()
 	for !m.isStopped() {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
-			if errors.Is(err, errTimeout) || errors.Is(err, io.EOF) && len(line) == 0 {
+			if errors.Is(err, errTimeout) {
+				// bufio hands back what it read before the timeout; keep it for the
+				// next read instead of losing half a line.
+				partial = append(partial, line...)
 				if time.Since(quietSince) > 30*time.Second {
 					logg.Printf("no data from %s for 30s, reopening", port)
 					return nil
 				}
 				continue
 			}
+			if errors.Is(err, io.EOF) {
+				// The far end closed the stream; reopen after the usual back-off
+				// rather than spinning on EOF.
+				return fmt.Errorf("%s closed the connection", port)
+			}
 			return err
+		}
+		if len(partial) > 0 {
+			line = append(partial, line...)
+			partial = nil
 		}
 		quietSince = time.Now()
 		switch {
@@ -374,7 +423,7 @@ func (m *meter) readTelegrams(port string) error {
 			continue // mid-telegram at startup; wait for the next header
 		case strings.HasPrefix(string(line), "!"):
 			buf = append(buf, '!')
-			expected := strings.TrimSpace(string(line[1 : min(5, len(line))]))
+			expected := strings.TrimSpace(string(line[1:min(5, len(line))]))
 			if fmt.Sprintf("%04X", crc16(buf)) == strings.ToUpper(expected) {
 				m.handle(parse(string(buf)))
 			} else {
