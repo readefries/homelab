@@ -304,9 +304,25 @@ func (m *meter) publishDiscovery() {
 		if s.stateClass != "" {
 			payload["state_class"] = s.stateClass
 		}
-		body, _ := json.Marshal(payload)
-		m.client.Publish(m.cfg.DiscoveryPrefix+"/sensor/p1meter/"+s.key+"/config", 0, true, body)
+		topic := m.cfg.DiscoveryPrefix + "/sensor/p1meter/" + s.key + "/config"
+		body, err := json.Marshal(payload)
+		if err != nil {
+			// As with the state: an empty retained message would delete the sensor.
+			logg.Printf("discovery for %s not published: %v", s.key, err)
+			continue
+		}
+		logPublishError(topic, m.client.Publish(topic, 0, true, body))
 	}
+}
+
+// logPublishError logs a publish that fails (e.g. dropped while reconnecting) instead
+// of discarding the token's error.
+func logPublishError(topic string, tok mqtt.Token) {
+	go func() {
+		if tok.WaitTimeout(10*time.Second) && tok.Error() != nil {
+			logg.Printf("publish to %s failed: %v", topic, tok.Error())
+		}
+	}()
 }
 
 func (m *meter) handle(state map[string]interface{}) {
@@ -320,7 +336,7 @@ func (m *meter) handle(state map[string]interface{}) {
 			logg.Printf("state not published: %v", err)
 			return
 		}
-		m.client.Publish(m.base+"/state", 0, true, body)
+		logPublishError(m.base+"/state", m.client.Publish(m.base+"/state", 0, true, body))
 		m.lastPublish = now
 		m.last = state
 	}
