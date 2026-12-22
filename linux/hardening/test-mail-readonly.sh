@@ -117,6 +117,14 @@ wait_for route-known "$maildir/new"
 wait_for route-forged "$maildir/.Junk"
 wait_for route-spam "$maildir/.Junk"
 
+# blocked_senders: Junk for that mailbox only, whichever way the mail came in.
+for login in geertje readefries; do
+  printf 'From: a@news.voordeelpakkers.com\nTo: %s@xs4some.nl\nSubject: blocked-%s\n\nbody\n' "$login" "$login" |
+    podman exec -i "$container" sendmail -C /run/mail-config/postfix -i "$login@xs4some.nl"
+done
+wait_for blocked-geertje /var/mail/vhosts/xs4some.nl/geertje/Maildir/.Junk
+wait_for blocked-readefries "$maildir/new"
+
 # Moving mail over IMAP trains Bayes: into Junk is spam, out of Junk is ham.
 podman exec -i "$container" python3 - <<'PY'
 import imaplib, ssl, subprocess, time

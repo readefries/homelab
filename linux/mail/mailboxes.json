@@ -57,6 +57,13 @@
         "geertjeharingsma@xs4some.nl",
         "gharingsma@xs4some.nl",
         "gaharingsma@xs4some.nl"
+      ],
+      "blocked_senders": [
+        "voordeelpakkers.com",
+        "cashhier.nl",
+        "seniorenvoordeelpas.nl",
+        "centmail.nl",
+        "clicktobuy.nl"
       ]
     }
   ]

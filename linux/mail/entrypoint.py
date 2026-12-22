@@ -34,6 +34,29 @@ def destinations(mailbox: dict) -> str:
     return ", ".join([mailbox["login"], *mailbox.get("copy_to", [])])
 
 
+def blocked_senders_sieve() -> str:
+    """Per mailbox: these domains (and subdomains) always go to Junk.
+
+    In Sieve rather than mail-route, so redirected mail is covered too.
+    """
+    rules = []
+    for mailbox in CONFIG["mailboxes"]:
+        domains = mailbox.get("blocked_senders", [])
+        if domains:
+            patterns = json.dumps([p for d in domains for p in (d, f"*.{d}")])
+            rules.append(
+                f"""if allof (
+  envelope :is "to" "{mailbox['login']}",
+  address :domain :matches "from" {patterns}
+) {{
+  fileinto :create "Junk";
+  stop;
+}}
+"""
+            )
+    return "".join(rules)
+
+
 def required_env(name: str) -> str:
     value = os.environ.get(name, "")
     if not value:
@@ -271,12 +294,13 @@ log_path = /dev/stderr
     )
     write(
         str(DOVECOT_ROOT / "sieve-before.sieve"),
-        """require ["fileinto", "mailbox"];
+        """require ["fileinto", "mailbox", "envelope"];
 if header :is "X-Spam" "Yes" {
   fileinto :create "Junk";
   stop;
 }
-""",
+"""
+        + blocked_senders_sieve(),
     )
     write(
         str(DOVECOT_ROOT / "learn-spam.sieve"),

@@ -106,6 +106,9 @@ Junk, Spam, Trash and Unknown) or was sent to it; at shared providers such as Gm
 the full address counts. `known-senders` rebuilds that list hourly. The reason is in
 each message's `X-Spam-Reason`. Nothing is rejected.
 
+`blocked_senders` in `mail/mailboxes.json` lists domains that always go to `Junk` for
+that one mailbox, known or not.
+
 Rspamd scans every fetched message too, but its score is only recorded, in
 `X-Rspamd-Score`: on real mail it missed the spam and flagged good messages.
 
