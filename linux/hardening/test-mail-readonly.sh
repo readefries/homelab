@@ -23,7 +23,9 @@ trap cleanup EXIT INT TERM
 attempt=0
 while [ "$attempt" -lt 30 ]; do
   if podman exec "$container" postfix -c /run/mail-config/postfix status \
-    >/dev/null 2>&1; then
+    >/dev/null 2>&1 &&
+    podman exec "$container" rspamc -h 127.0.0.1:11334 -t 2 stat \
+      >/dev/null 2>&1; then
     break
   fi
   attempt=$((attempt + 1))
@@ -81,6 +83,90 @@ while [ "$attempt" -lt 10 ]; do
   sleep 2
 done
 [ "$attempt" -lt 10 ]
+
+# Fetched mail: Soverin's level decides, except for known senders that pass DMARC.
+maildir=/var/mail/vhosts/xs4some.nl/readefries/Maildir
+wait_for() {
+  tries=0
+  until podman exec "$container" grep -Rlq "Subject: $1" "$2" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 15 ] || { echo "Not found in $2: $1" >&2; exit 1; }
+    sleep 1
+  done
+}
+# route SUBJECT SENDER-DOMAIN DMARC-RESULT STARS
+route() {
+  {
+    printf 'Received: from mx.soverin.net ([10.0.0.1]) by storage.soverin.net with LMTP; Tue, 22 Dec 2026 10:00:00 +0100\n'
+    printf 'Received: from dns.google (dns.google [8.8.4.4]) by mx.soverin.net; Tue, 22 Dec 2026 10:00:00 +0100\n'
+    printf 'Authentication-Results: mx.soverin.net; spf=pass smtp.mailfrom=a@%s;\n\tdmarc=%s header.from=%s\n' "$2" "$3" "$2"
+    printf 'From: a@%s\nTo: readefries@xs4some.nl\nSubject: %s\n' "$2" "$1"
+    printf 'Date: Tue, 22 Dec 2026 10:00:00 +0100\nMessage-ID: <%s@%s>\nX-Soverin-Spam-Level: %s\n\n' "$1" "$2" "$4"
+    # The number keeps the text unique: Rspamd won't learn the same message twice.
+    printf 'Shall we have lunch together tomorrow, or does the day after suit you better? Bring the drawings of kitchen %s along please.\n' "$(date +%s%N)"
+  } | podman exec -i -u vmail "$container" /usr/local/libexec/mail-route "a@$2"
+}
+route route-ham known.invalid pass '***'
+wait_for route-ham "$maildir/new"
+podman exec "$container" grep -Rq 'client=8.8.4.4' "$maildir/new"
+podman exec -u vmail "$container" /usr/local/libexec/known-senders
+route route-known news.known.invalid pass '*********'
+route route-forged known.invalid fail '*********'
+route route-spam stranger.invalid pass '*****'
+wait_for route-known "$maildir/new"
+wait_for route-forged "$maildir/.Junk"
+wait_for route-spam "$maildir/.Junk"
+
+# Moving mail over IMAP trains Bayes: into Junk is spam, out of Junk is ham.
+podman exec -i "$container" python3 - <<'PY'
+import imaplib, ssl, subprocess, time
+
+def learned():
+    # From Redis itself: the counters in `rspamc stat` lag behind.
+    values = subprocess.run(
+        ["redis-cli", "-s", "/run/mail-redis/redis.sock", "HMGET", "RS", "learns_spam", "learns_ham"],
+        check=True, capture_output=True, text=True,
+    ).stdout.split("\n")
+    return {"spam": int(values[0] or 0), "ham": int(values[1] or 0)}
+
+def move(source, target, subject):
+    imap.select(source)
+    uid = imap.uid("SEARCH", "SUBJECT", subject)[1][0].decode()
+    assert uid, f"{subject} not in {source}"
+    assert imap.uid("MOVE", uid, target)[0] == "OK"
+
+def expect(kind, count):
+    for _ in range(20):
+        if learned()[kind] == count:
+            return
+        time.sleep(1)
+    raise SystemExit(f"{kind}: expected {count}, got {learned()}")
+
+imaplib.Commands.setdefault("MOVE", ("SELECTED",))
+imap = imaplib.IMAP4_SSL("127.0.0.1", ssl_context=ssl._create_unverified_context())
+imap.login("readefries@xs4some.nl", "hardening-test")
+before = learned()
+move("INBOX", "Junk", "route-ham")
+expect("spam", before["spam"] + 1)
+move("Junk", "INBOX", "route-ham")
+expect("ham", before["ham"] + 1)
+after = learned()
+move("Junk", "Trash", "route-spam")
+time.sleep(3)
+assert learned() == after, "moving Junk to Trash must not train"
+PY
+
+# A stopped filter must not hold up mail: the message passes, marked unscanned.
+podman exec -i "$container" python3 - <<'PY'
+from importlib.machinery import SourceFileLoader
+
+route = SourceFileLoader("route", "/usr/local/libexec/mail-route").load_module()
+route.RSPAMD_URL = "http://127.0.0.1:9/checkv2"
+route.time.sleep = lambda _: None
+headers = route.BytesHeaderParser().parsebytes(b"Subject: x\n\nbody\n")
+result = route.scan(b"Subject: x\n\nbody\n", headers, "", "readefries@xs4some.nl")
+assert result == b"X-Spam-Reason: level=0\nX-Rspamd-Score: not scanned\n", result
+PY
 
 podman exec "$container" sh -c \
   'printf "From: sender@example.invalid\nTo: queue-target@outside.invalid\nSubject: queue-survival\n\nbody\n" |

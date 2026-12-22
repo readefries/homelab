@@ -14,6 +14,7 @@ RUN apt-get update \
         postfix \
         postfix-lmdb \
         python3 \
+        redis-server \
         rspamd \
         supervisor \
         unbound \
@@ -33,6 +34,8 @@ RUN groupadd --gid 5000 vmail \
 COPY entrypoint.py /usr/local/bin/mail-entrypoint
 COPY supervisord.conf /etc/supervisor/supervisord.conf
 COPY mail-route.py /usr/local/libexec/mail-route
+COPY known-senders.py /usr/local/libexec/known-senders
+COPY rspamd-learn.sh /usr/local/libexec/mail-sieve/rspamd-learn
 COPY fetch-mail.sh /usr/local/bin/fetch-mail
 COPY sync-mail-cert.sh /usr/local/bin/sync-mail-cert
 COPY mailboxes.json /etc/mail-recovery/mailboxes.json
@@ -46,7 +49,9 @@ RUN mkdir -p /usr/share/mail-runtime/defaults \
         /usr/local/bin/mail-entrypoint \
         /usr/local/bin/fetch-mail \
         /usr/local/bin/sync-mail-cert \
-        /usr/local/libexec/mail-route
+        /usr/local/libexec/mail-route \
+        /usr/local/libexec/known-senders \
+        /usr/local/libexec/mail-sieve/rspamd-learn
 
 EXPOSE 25 587 993 4190
 

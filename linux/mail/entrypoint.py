@@ -14,6 +14,9 @@ CONFIG_ROOT = Path(os.environ.get("MAIL_CONFIG_ROOT", "/etc"))
 DOVECOT_ROOT = CONFIG_ROOT / "dovecot"
 POSTFIX_ROOT = CONFIG_ROOT / "postfix"
 UNBOUND_ROOT = CONFIG_ROOT / "unbound"
+# Rspamd's Bayes store. Socket only: the container shares the host's network.
+REDIS_RUN = Path("/run/mail-redis")
+REDIS_DATA = Path("/var/lib/rspamd/redis")
 
 
 def write(path: str, content: str, mode: int = 0o644) -> None:
@@ -244,10 +247,24 @@ protocol lmtp {{
 }}
 protocol imap {{
   mail_max_userip_connections = 30
+  mail_plugins = $mail_plugins imap_sieve
 }}
 plugin {{
   sieve = file:~/sieve;active=~/.dovecot.sieve
   sieve_before = {DOVECOT_ROOT}/sieve-before.sieve
+
+  # Moving mail into Junk trains Rspamd's Bayes filter as spam, moving it out
+  # (except to Trash) as ham. Only IMAP clients trigger this, not deliveries.
+  sieve_plugins = sieve_imapsieve sieve_extprograms
+  sieve_global_extensions = +vnd.dovecot.pipe +vnd.dovecot.environment
+  sieve_pipe_bin_dir = /usr/local/libexec/mail-sieve
+  imapsieve_mailbox1_name = Junk
+  imapsieve_mailbox1_causes = COPY APPEND
+  imapsieve_mailbox1_before = file:{DOVECOT_ROOT}/learn-spam.sieve
+  imapsieve_mailbox2_name = *
+  imapsieve_mailbox2_from = Junk
+  imapsieve_mailbox2_causes = COPY
+  imapsieve_mailbox2_before = file:{DOVECOT_ROOT}/learn-ham.sieve
 }}
 log_path = /dev/stderr
 """,
@@ -259,6 +276,24 @@ if header :is "X-Spam" "Yes" {
   fileinto :create "Junk";
   stop;
 }
+""",
+    )
+    write(
+        str(DOVECOT_ROOT / "learn-spam.sieve"),
+        """require ["vnd.dovecot.pipe", "copy"];
+pipe :copy "rspamd-learn" ["spam"];
+""",
+    )
+    write(
+        str(DOVECOT_ROOT / "learn-ham.sieve"),
+        """require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+if environment :matches "imap.mailbox" "*" {
+  set "mailbox" "${1}";
+}
+if string :is "${mailbox}" ["Trash", "Junk"] {
+  stop;
+}
+pipe :copy "rspamd-learn" ["ham"];
 """,
     )
 
@@ -446,6 +481,35 @@ greylist = null;
 extended_spam_headers = true;
 """,
     )
+    # Redis is set for Bayes alone: a global redis.conf would also switch on
+    # greylisting, ratelimits and history. Bayes only starts scoring after 200
+    # learned messages of each kind. No autolearn: Rspamd's own score is too far off
+    # here (a hospital appointment got 12.6), it would teach Bayes its mistakes.
+    write(
+        "/etc/rspamd/local.d/classifier-bayes.conf",
+        f"""backend = "redis";
+servers = "{REDIS_RUN}/redis.sock";
+autolearn = false;
+""",
+    )
+    write(
+        str(REDIS_RUN / "redis.conf"),
+        f"""port 0
+unixsocket {REDIS_RUN}/redis.sock
+unixsocketperm 700
+dir {REDIS_DATA}
+dbfilename bayes.rdb
+save 300 1
+maxmemory 128mb
+maxmemory-policy volatile-ttl
+daemonize no
+logfile ""
+""",
+    )
+    for directory in (REDIS_RUN, REDIS_DATA):
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(0o750)
+        subprocess.run(["chown", "-R", "_rspamd:_rspamd", directory], check=True)
 
 
 def configure_getmail() -> None:
@@ -500,7 +564,16 @@ def main() -> None:
     configure_rspamd()
     configure_getmail()
     prepare_data()
-    subprocess.run(["sievec", DOVECOT_ROOT / "sieve-before.sieve"], check=True)
+    for script in ("sieve-before", "learn-spam", "learn-ham"):
+        subprocess.run(
+            [
+                "sievec",
+                "-c",
+                DOVECOT_ROOT / "dovecot.conf",
+                DOVECOT_ROOT / f"{script}.sieve",
+            ],
+            check=True,
+        )
     os.execvp(os.sys.argv[1], os.sys.argv[1:])
 
 

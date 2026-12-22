@@ -96,6 +96,35 @@ Mail generates Dovecot, Postfix and Unbound configuration under
 `/run/mail-config`. `/var/spool/postfix` and Rspamd state are persistent bind
 mounts, so queued mail and filter state survive recreation.
 
+### Spam filtering
+
+Soverin receives all mail (MX) and rates it in `X-Soverin-Spam-Level` (stars); only
+its INBOX is fetched, and its own threshold is set high. `mail-route` files 5 stars
+or more in `Junk` (emptied after 7 days), unless the receiving mailbox knows the
+sender and DMARC passes. Known means: mail from that domain was kept (any folder but
+Junk, Spam, Trash and Unknown) or was sent to it; at shared providers such as Gmail
+the full address counts. `known-senders` rebuilds that list hourly. The reason is in
+each message's `X-Spam-Reason`. Nothing is rejected.
+
+Rspamd scans every fetched message too, but its score is only recorded, in
+`X-Rspamd-Score`: on real mail it missed the spam and flagged good messages.
+
+Moving a message into `Junk` over IMAP trains Rspamd's Bayes filter as spam, moving
+it out (except to `Trash`) as ham. One filter is shared by all mailboxes; it starts
+scoring after 200 learned messages of each kind. Folders can be learned at once:
+
+```sh
+podman exec mail rspamc learn_ham /var/mail/vhosts/xs4some.nl/readefries/Maildir/.Archive.2026/cur
+podman exec mail rspamc stat   # its counters lag behind
+```
+
+Check a folder first. The old `.Spam` folders were filled by Soverin and also hold
+good mail, such as hospital appointments and newsletters.
+
+The tokens live in a Redis inside the mail container (Unix socket only), stored in
+`data/mail-runtime/rspamd/redis`. That is not in the nightly backup: after a loss,
+train again.
+
 ## Data, backups and restore
 
 Application state is under the ignored `data/` directory:
