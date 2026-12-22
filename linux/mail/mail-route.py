@@ -16,13 +16,13 @@ import ipaddress
 import json
 import os
 import re
+import runpy
 import socket
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
-from importlib.machinery import SourceFileLoader
 from email.parser import BytesHeaderParser
 from email.utils import getaddresses
 from pathlib import Path
@@ -137,9 +137,7 @@ def known_sender(headers, recipient: str) -> bool:
         return False
     try:
         known = json.loads(KNOWN_SENDERS.read_text())
-        sender_key = SourceFileLoader(
-            "known_senders", "/usr/local/libexec/known-senders"
-        ).load_module().sender_key
+        sender_key = runpy.run_path("/usr/local/libexec/known-senders")["sender_key"]
     except (OSError, ValueError) as error:
         # Without the list good mail could go to Junk; let everything through.
         print(f"mail-route: no known senders: {error!r}")

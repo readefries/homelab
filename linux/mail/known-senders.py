@@ -16,7 +16,10 @@ OUTPUT = Path("/var/lib/getmail/known-senders.json")
 # Nothing in these says the owner wanted the mail.
 SKIPPED = {".Junk", ".Spam", ".Trash", ".Unknown", ".Drafts"}
 SENT = {".Sent"}
-TWO_LEVEL = {"co.uk", "org.uk", "ac.uk", "com.br", "com.au", "co.jp", "co.nz", "co.za"}
+# Country codes that sell names one level down (example.co.uk, example.org.br).
+SECOND_LEVEL = {"ac", "co", "com", "edu", "gob", "gov", "gv", "ltd", "mil", "ne", "net", "or", "org"}
+# Anyone can get a name under these, so the whole host counts.
+HOSTING = {"firebaseapp.com", "web.app", "awsapps.com", "github.io", "herokuapp.com", "onmicrosoft.com"}
 # Anyone can have an address here, so only the full address counts as known.
 SHARED = {
     "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.nl", "live.nl",
@@ -30,7 +33,10 @@ def sender_key(address: str) -> str:
     """The organisation's domain, or the whole address at a shared provider."""
     address = address.strip().lower()
     labels = address.rpartition("@")[2].strip(".").split(".")
-    domain = ".".join(labels[-3 if ".".join(labels[-2:]) in TWO_LEVEL else -2:])
+    two_level = len(labels[-1]) == 2 and len(labels) > 2 and labels[-2] in SECOND_LEVEL
+    domain = ".".join(labels[-3 if two_level else -2:])
+    if domain in HOSTING:
+        return ".".join(labels)
     return address if domain in SHARED else domain
 
 

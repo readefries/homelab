@@ -100,7 +100,7 @@ mounts, so queued mail and filter state survive recreation.
 
 Soverin receives all mail (MX) and rates it in `X-Soverin-Spam-Level` (stars); only
 its INBOX is fetched, and its own threshold is set high. `mail-route` files 5 stars
-or more in `Junk` (emptied after 7 days), unless the receiving mailbox knows the
+or more in `Junk` (emptied after 30 days), unless the receiving mailbox knows the
 sender and DMARC passes. Known means: mail from that domain was kept (any folder but
 Junk, Spam, Trash and Unknown) or was sent to it; at shared providers such as Gmail
 the full address counts. `known-senders` rebuilds that list hourly. The reason is in

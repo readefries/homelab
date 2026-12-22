@@ -188,7 +188,7 @@ namespace inbox {{
   mailbox Junk {{
     special_use = \\Junk
     auto = subscribe
-    autoexpunge = 7d
+    autoexpunge = 30d
   }}
   mailbox Trash {{
     special_use = \\Trash
