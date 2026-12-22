@@ -47,7 +47,8 @@ Ansible installation.
 
 - **Linux edge stack:** Caddy, mail, Vaultwarden, Radicale, Pocket-ID, UniFi,
   VictoriaMetrics, Grafana, Syncthing/Filen and supporting workers, each a Quadlet
-  unit. Immich and its Redis are parked until their data moves to the second disk.
+  unit. Immich (v4, no machine learning) keeps all its state on the second disk,
+  `/srv/data2`.
 - **Mail:** the Linux `mail` container is the current production service. Generated
   daemon config is under `/run/mail-config`; persistent state is under `linux/data/`.
 - **Router:** AdGuard Home, Mosquitto, zigbee2mqtt, p1meter, automations, envoy and
@@ -65,8 +66,7 @@ Ansible installation.
 Production containers use rootless Podman, seccomp, `no-new-privileges`, explicit
 capability subsets, read-only roots and writable tmpfs/bind mounts. Preserve those
 controls when changing the Quadlet templates in
-`jails/host-config/ansible/roles/linux-edge/templates/quadlet/`. `linux/compose.yaml`
-only holds the parked Immich lab.
+`jails/host-config/ansible/roles/linux-edge/templates/quadlet/`.
 
 Linux application state is under the ignored `linux/data/` directory. The nightly
 `backup-upload.sh` snapshots state and uploads service archives to Filen. The router

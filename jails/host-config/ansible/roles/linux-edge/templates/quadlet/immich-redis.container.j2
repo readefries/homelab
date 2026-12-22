@@ -1,0 +1,43 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Immich job queue (Valkey)
+PartOf=immich.target
+
+[Container]
+ContainerName=immich-redis
+Image={{ linux_images.immich_redis }}
+# Only the job queue lives here, so following Valkey 9.x is safe.
+AutoUpdate=registry
+Network=immich.network
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/immich-redis.env
+# The password comes from the env file, so it is not on the unit's command
+# line; the image entrypoint then drops to the valkey user.
+#
+# No persistence, as in Immich's own compose file: the queue is rebuilt by
+# Immich. A persistent /data broke after a reboot: the entrypoint walks /data as
+# root to chown it, and without DAC_OVERRIDE root cannot enter the 0700
+# appendonlydir that valkey created there ("Permission denied", restart loop).
+Exec=sh -c 'exec docker-entrypoint.sh valkey-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no'
+Tmpfs=/data
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=512m --cpus=0.5
+HealthCmd=valkey-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=12
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=180
+
+[Install]
+WantedBy=immich.target

@@ -1,0 +1,45 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Immich PostgreSQL (VectorChord)
+PartOf=immich.target
+# All Immich state is on the second disk: stay down without it rather than
+# initialise an empty database on the mount point.
+RequiresMountsFor={{ linux_immich_root }}
+
+[Container]
+ContainerName=immich-postgres
+# Pinned, never auto-updated: the Immich release decides the Postgres and
+# VectorChord versions, and an upgrade goes through a dump and restore.
+Image={{ linux_images.immich_postgres }}
+Network=immich.network
+Environment=POSTGRES_USER=postgres
+Environment=POSTGRES_DB=immich
+Environment=POSTGRES_INITDB_ARGS=--data-checksums
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/immich-postgres.env
+# The PG 19 image keeps its data in /var/lib/postgresql/19/docker: mount the
+# parent, not .../data as Immich's compose file does.
+Volume={{ linux_immich_root }}/postgres:/var/lib/postgresql:z
+NoNewPrivileges=true
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+# The entrypoint renders postgresql.conf here at start.
+Tmpfs=/etc/postgresql
+PodmanArgs=--memory=2g --cpus=1 --shm-size=128m
+HealthCmd=pg_isready -U postgres -d immich
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=30
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=600
+
+[Install]
+WantedBy=immich.target

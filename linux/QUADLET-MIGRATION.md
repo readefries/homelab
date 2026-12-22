@@ -32,7 +32,7 @@ disk), so nothing started. Other latent boot hazards:
 | `unifi.target` | unifi-db, unifi | unifi: unifi-db healthy and wg0 address present |
 | `metrics.target` | victoria-metrics, grafana, telegraf | grafana and telegraf: victoria-metrics healthy |
 | `sync.target` | syncthing, filen-sync | filen-sync: syncthing healthy |
-| `immich.target` | immich-postgres, redis, immich-server | **not enabled**: parked until the data moves to the second disk |
+| `immich.target` | immich-postgres, immich-redis, immich-server | immich-server: both healthy. All on `/srv/data2` (enabled 2026-12-21, v4.0.1) |
 
 `homelab.target` (`WantedBy=default.target`) wants every enabled workload target.
 Workloads have no dependencies on one another. Caddy reaches backends through
@@ -109,7 +109,7 @@ previous image.
 | vaultwarden | `1.37.5-alpine` | same | none: only exact versions published |
 | victoria-metrics | `latest` (v1.158.0) | `v1.158.0` | none: only exact versions published |
 | radicale | `latest` (3.9.3) | `3.9.3.1` | none: only exact versions published |
-| immich | `v3.4.2` | out of scope until the v4 work lands | — |
+| immich-server / immich-postgres | `v4.0.1` / `19-vectorchord1.5.0` | pinned, manual upgrades (DB migrations) | — |
 
 Verified 2026-12-20 with `podman search --list-tags` on the host.
 

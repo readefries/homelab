@@ -13,10 +13,11 @@ elif [ -n "${2:-}" ]; then
 fi
 
 case "$service_list" in
-  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm immich" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|immich) services=$service_list ;;
+  # Immich is restored from its synced library instead; see linux/README.md.
+  all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm" ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm) services=$service_list ;;
   *)
-    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|immich] [--dry-run]" >&2
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm] [--dry-run]" >&2
     exit 64
     ;;
 esac
@@ -37,12 +38,10 @@ container_name() {
     vaultwarden) echo vaultwarden ;;
     metrics_grafana) echo grafana ;;
     metrics_vm) echo victoria-metrics ;;
-    immich) echo immich-server ;;
   esac
 }
 
-# Quadlet workload target that owns a service's containers. Immich has no Quadlet
-# units yet; it stays on the Compose "immich" profile.
+# Quadlet workload target that owns a service's containers.
 workload_target() {
   case "$1" in
     mail) echo mail.target ;;
@@ -61,7 +60,6 @@ data_directory() {
     vaultwarden) echo vaultwarden ;;
     metrics_grafana) echo grafana ;;
     metrics_vm) echo victoria-metrics ;;
-    immich) echo immich ;;
   esac
 }
 
@@ -104,16 +102,6 @@ for service in $services; do
       mv "$stage_root/caldav/.vdirsyncer-state" "$stage_root/vdirsyncer"
     fi
   fi
-  if [ "$service" = immich ]; then
-    # Immich refuses to boot when its expected media folders (with .immich
-    # markers) are missing. Backups from the FreeBSD era excluded thumbs/,
-    # encoded-video/ and upload/ entirely, so recreate the markers here —
-    # newer backups already carry them.
-    for folder in library thumbs encoded-video upload profile backups; do
-      mkdir -p "$stage_root/immich/$folder"
-      touch "$stage_root/immich/$folder/.immich"
-    done
-  fi
   echo "$service: staged $(du -sh "$stage_root/$service" | cut -f1) from ${archive#restore/filen/}"
 done
 
@@ -124,12 +112,7 @@ fi
 
 units=
 targets=
-immich=false
 for service in $services; do
-  if [ "$service" = immich ]; then
-    immich=true
-    continue
-  fi
   units="$units $(container_name "$service").service"
   [ "$service" = caldav ] && units="$units vdirsyncer.service"
   case " $targets " in
@@ -144,9 +127,6 @@ done
 if [ -n "$units" ]; then
   # shellcheck disable=SC2086
   systemctl --user stop $units
-fi
-if [ "$immich" = true ]; then
-  ./scripts/compose.sh --profile immich stop immich-server
 fi
 
 mount_target=$(findmnt -nr -o TARGET -T "$PWD")
@@ -192,9 +172,6 @@ STAMP=$stamp MOVE_SPEC=$move_spec podman run --rm \
 if [ -n "$targets" ]; then
   # shellcheck disable=SC2086
   systemctl --user start $targets
-fi
-if [ "$immich" = true ]; then
-  ./scripts/compose.sh --profile immich up -d --force-recreate --no-deps immich-server
 fi
 
 for service in $services; do

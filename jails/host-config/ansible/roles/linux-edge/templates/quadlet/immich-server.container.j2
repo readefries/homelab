@@ -1,0 +1,49 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Immich server
+PartOf=immich.target
+Requires=immich-postgres.service immich-redis.service
+After=immich-postgres.service immich-redis.service
+RequiresMountsFor={{ linux_immich_root }}
+
+[Container]
+ContainerName=immich-server
+# Pinned, never auto-updated: a release migrates the database on start, and
+# rolling the image back does not undo that. Upgrade by hand after a dump.
+Image={{ linux_images.immich_server }}
+Network=immich.network
+PublishPort=127.0.0.1:2283:2283
+Environment=DB_HOSTNAME=immich-postgres
+Environment=DB_USERNAME=postgres
+Environment=DB_DATABASE_NAME=immich
+Environment=REDIS_HOSTNAME=immich-redis
+# No machine-learning container on this host (no GPU, little memory).
+Environment=IMMICH_CONFIG_MACHINE_LEARNING_ENABLED=false
+Environment=TZ={{ linux_tz }}
+EnvironmentFile={{ linux_quadlet_env_dir }}/immich-server.env
+# /data is the media location: library/, upload/, thumbs/, encoded-video/,
+# profile/ and Immich's own database dumps in backups/.
+Volume={{ linux_immich_root }}/data:/data:z
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+PodmanArgs=--memory=2g --cpus=2
+HealthCmd=immich-healthcheck
+HealthInterval=15s
+HealthTimeout=10s
+HealthRetries=20
+# Database migrations run before the server answers; after an upgrade they can
+# take a while, so health failures don't count during the first 20 minutes.
+HealthStartPeriod=20m
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=immich.target

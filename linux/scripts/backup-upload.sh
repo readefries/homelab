@@ -5,12 +5,13 @@ cd "$(dirname "$0")/.."
 
 service_list=${1:-all}
 case "$service_list" in
-  # Immich is parked (no data on this host; see QUADLET-MIGRATION.md), so it is
-  # only backed up when named.
+  # Immich is not archived here: its library (and Immich's own database dumps in
+  # backups/) is synced by media-sync.sh (homelab-immich-sync.timer). A tar of it
+  # would need a full copy of the library on the root disk.
   all) services="mail caldav pocket_id vaultwarden metrics_grafana metrics_vm unifi" ;;
-  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich) services=$service_list ;;
+  mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi) services=$service_list ;;
   *)
-    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi|immich]" >&2
+    echo "Usage: $0 [all|mail|caldav|pocket_id|vaultwarden|metrics_grafana|metrics_vm|unifi]" >&2
     exit 64
     ;;
 esac

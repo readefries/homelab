@@ -76,6 +76,7 @@ print('$service: SQLite integrity ok')
 }
 
 verify_immich() {
+  immich_data=/srv/data2/homelab/immich/data
   health=$(podman inspect immich-server --format \
     '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}')
   [ "$health" = healthy ] || [ "$health" = running ] || {
@@ -88,16 +89,16 @@ verify_immich() {
     echo "immich: postgres is $pg" >&2
     exit 1
   }
-  originals=$(find data/immich/library -type f \
+  originals=$(find "$immich_data/library" -type f \
     ! -name '*.xmp' 2>/dev/null | wc -l | tr -d ' ')
   [ "$originals" -gt 0 ] || {
-    echo "immich: no restored original assets under data/immich/library" >&2
+    echo "immich: no restored original assets under $immich_data/library" >&2
     exit 1
   }
-  dumps=$(find data/immich/backups -maxdepth 1 -name '*.sql.gz' -size +0c 2>/dev/null \
+  dumps=$(find "$immich_data/backups" -maxdepth 1 -name '*.sql.gz' -size +0c 2>/dev/null \
     | wc -l | tr -d ' ')
   [ "$dumps" -gt 0 ] || {
-    echo "immich: no database dump under data/immich/backups (run Immich's backup job once first)" >&2
+    echo "immich: no database dump under $immich_data/backups (run Immich's backup job once first)" >&2
     exit 1
   }
   # The API must answer and the DB must be reachable through it.

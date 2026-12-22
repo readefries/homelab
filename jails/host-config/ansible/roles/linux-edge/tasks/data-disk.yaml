@@ -63,3 +63,12 @@
     owner: "{{ linux_user }}"
     group: "{{ linux_user }}"
     mode: "0750"
+
+# Created by the stack user and never re-owned afterwards: Postgres chowns its
+# directory to a container user, which a later owner= would undo.
+- name: Create the Immich directories on the data disk
+  become: false
+  ansible.builtin.file:
+    path: "{{ linux_immich_root }}/{{ item }}"
+    state: directory
+  loop: [data, postgres]

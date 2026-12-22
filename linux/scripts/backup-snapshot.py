@@ -16,31 +16,8 @@ directories = {
     "vaultwarden": workspace / "data/vaultwarden",
     "metrics_grafana": workspace / "data/grafana",
     "unifi": workspace / "data/unifi-data/backup/autobackup",
-    # The Immich media location. thumbs/, encoded-video/ and upload/ are regenerable
-    # from the originals (and dominate the file count), so they are excluded — same
-    # reasoning as the old FreeBSD jail-sync.sh excludes. Immich's own nightly
-    # database dump (backups/*.sql.gz) lives under this tree and IS captured; a
-    # filesystem copy of postgres itself is not a valid restore, so pgdata is
-    # deliberately not part of this service.
-    "immich": workspace / "data/immich",
 }
 
-# Regenerable Immich subtrees: thumbs/, encoded-video/ and upload/ hold almost all
-# of the FILE count but are recreated from the originals — so their contents are
-# skipped. Their `.immich` marker files must be kept, though: Immich's
-# StorageService refuses to start ("system-integrity folder checks") when a folder
-# it expects is missing entirely, which a restore would otherwise cause.
-_immich_root = workspace / "data/immich"
-_immich_regenerable = {"thumbs", "encoded-video", "upload"}
-
-
-def immich_ignore(directory, names):
-    path = Path(directory)
-    if path == _immich_root:
-        return []
-    if path.parent == _immich_root and path.name in _immich_regenerable:
-        return [name for name in names if name != ".immich"]
-    return []
 selected = sys.argv[2:] or list(directories)
 unknown = set(selected) - set(directories)
 if unknown:
@@ -51,13 +28,7 @@ def copy_service(name: str, source: Path) -> None:
     destination = output / name
     if not source.is_dir():
         raise SystemExit(f"Missing source directory for {name}: {source}")
-    ignore = immich_ignore if name == "immich" else None
-    shutil.copytree(source, destination, ignore=ignore)
-    if name == "immich":
-        for folder in ("library", "thumbs", "encoded-video", "upload", "profile", "backups"):
-            marker = destination / folder / ".immich"
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.touch(exist_ok=True)
+    shutil.copytree(source, destination)
     if name == "mail":
         getmail = workspace / "data/getmail"
         if not getmail.is_dir():

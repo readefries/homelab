@@ -47,6 +47,11 @@ linux_images:
   vaultwarden: ghcr.io/dani-garcia/vaultwarden:1.38.0-alpine   # pinned floor; minors via image-track
   victoria_metrics: docker.io/victoriametrics/victoria-metrics:v1.159.0  # pinned floor; minors via image-track
   radicale: docker.io/tomsquest/docker-radicale:3.9.3.1        # pinned floor; minors via image-track
+  # Immich: the server and its Postgres are pinned and upgraded by hand (database
+  # migrations can't be rolled back by swapping the image); see linux/README.md.
+  immich_server: ghcr.io/immich-app/immich-server:v4.0.1       # pinned, manual
+  immich_postgres: ghcr.io/immich-app/postgres:19-vectorchord1.5.0  # the pair v4.0.1 ships with
+  immich_redis: docker.io/valkey/valkey:9-alpine               # moving: all 9.x (job queue only)
 
 # Minor updates for images without a tag that follows a whole major version
 # (linux/scripts/image-update.py track, weekly). The pattern fixes the major: the
@@ -81,6 +86,7 @@ linux_quadlet_workloads:
   unifi: [unifi-db, unifi]
   metrics: [victoria-metrics, grafana, telegraf]
   sync: [syncthing, filen-sync]
+  immich: [immich-postgres, immich-redis, immich-server]
 
 linux_quadlet_units:
   - caddy-data.volume
@@ -91,6 +97,7 @@ linux_quadlet_units:
   - unifi.network
   - metrics.network
   - sync.network
+  - immich.network
   - caddy.container
   - mail.container
   - vaultwarden.container
@@ -104,6 +111,9 @@ linux_quadlet_units:
   - telegraf.container
   - syncthing.container
   - filen-sync.container
+  - immich-postgres.container
+  - immich-redis.container
+  - immich-server.container
 
 # Per-container secret environment (mode 0600), passed with EnvironmentFile=.
 linux_quadlet_env_files:
@@ -116,9 +126,12 @@ linux_quadlet_env_files:
   - telegraf
   - syncthing
   - filen-sync
+  - immich-postgres
+  - immich-redis
+  - immich-server
 
-# Migration switch: workloads moved off Compose (see linux/QUADLET-MIGRATION.md).
-# Each one listed here must also be in the Compose `migrated` profile.
+# Workloads that are enabled and started. A workload left out is rendered but
+# stays stopped.
 linux_quadlet_enabled_workloads:
   - metrics
   - calendar
@@ -128,6 +141,7 @@ linux_quadlet_enabled_workloads:
   - unifi
   - edge
   - mail
+  - immich
 
 # Second disk: the OVH additional volume, formatted once by hand as ext4 with
 # label data2 (see linux/README.md). nofail plus a short device timeout keep a
@@ -135,3 +149,4 @@ linux_quadlet_enabled_workloads:
 linux_data_disk_uuid: 31118a63-9906-4b8f-8913-427134049efc
 linux_data_disk_mount: /srv/data2
 linux_data_disk_opts: rw,noatime,discard,nofail,x-systemd.device-timeout=10s
+linux_immich_root: "{{ linux_data_disk_mount }}/homelab/immich"
