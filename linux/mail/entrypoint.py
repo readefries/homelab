@@ -225,6 +225,10 @@ namespace inbox {{
   mailbox Unknown {{
     autoexpunge = 30d
   }}
+  # Left over from Soverin; new spam goes to Junk.
+  mailbox Spam {{
+    autoexpunge = 30d
+  }}
 }}
 
 recipient_delimiter = +

@@ -6,7 +6,8 @@
     "xs4some.nl",
     "readefries.nl",
     "readefries.xs4some.nl",
-    "hbruinsma.xs4some.nl"
+    "hbruinsma.xs4some.nl",
+    "de.readefries.nl"
   ],
   "mailboxes": [
     {
@@ -26,7 +27,8 @@
       ],
       "subdomains": [
         "readefries.xs4some.nl",
-        "hbruinsma.xs4some.nl"
+        "hbruinsma.xs4some.nl",
+        "de.readefries.nl"
       ]
     },
     {

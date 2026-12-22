@@ -125,6 +125,10 @@ done
 wait_for blocked-geertje /var/mail/vhosts/xs4some.nl/geertje/Maildir/.Junk
 wait_for blocked-readefries "$maildir/new"
 
+# A subdomain address reaches its mailbox, not the catch-all's Unknown.
+[ "$(podman exec "$container" postmap -c /run/mail-config/postfix -q @de.readefries.nl \
+  lmdb:/run/mail-config/postfix/virtual)" = readefries@xs4some.nl ]
+
 # Moving mail over IMAP trains Bayes: into Junk is spam, out of Junk is ham.
 podman exec -i "$container" python3 - <<'PY'
 import imaplib, ssl, subprocess, time
