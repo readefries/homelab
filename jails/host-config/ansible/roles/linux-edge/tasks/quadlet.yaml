@@ -195,6 +195,25 @@
   changed_when: false
   when: "'edge' in linux_quadlet_enabled_workloads"
 
+# The health check passes without any users, so log in for real.
+- name: Check that Radicale accepts a real login
+  become: false
+  ansible.builtin.uri:
+    url: http://127.0.0.1:15232/
+    method: PROPFIND
+    url_username: readefries
+    url_password: "{{ caldav_user_passwords.readefries }}"
+    force_basic_auth: true
+    headers:
+      Depth: "0"
+    status_code: 207
+  register: linux_radicale_login
+  until: linux_radicale_login.status == 207
+  retries: 5
+  delay: 3
+  no_log: true
+  when: "'calendar' in linux_quadlet_enabled_workloads"
+
 # Updates run on timers, after the containers are up: podman-auto-update.timer
 # (daily, moving tags) and homelab-image-track.timer (weekly, minor bumps).
 - name: Enable image update timers

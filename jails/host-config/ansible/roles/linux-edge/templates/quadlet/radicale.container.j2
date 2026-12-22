@@ -11,7 +11,10 @@ PublishPort=127.0.0.1:15232:5232
 Environment=TAKE_FILE_OWNERSHIP=false
 Environment=TZ={{ linux_tz }}
 Volume={{ linux_stack_dir }}/config/radicale:/config:ro,z
-Volume={{ linux_stack_dir }}/data/radicale-users/users:/config/users:ro,z
+# The directory, not the file: the users file is replaced by rename, which a file
+# mount doesn't follow. Outside /config, because replacing a mount point on the host
+# (rsync did, 2026-12-22) silently removes the mount from the running container.
+Volume={{ linux_stack_dir }}/data/radicale-users:/users:ro,z
 Volume={{ linux_stack_dir }}/data/radicale:/data/collections:z
 NoNewPrivileges=true
 DropCapability=ALL

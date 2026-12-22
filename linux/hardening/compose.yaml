@@ -41,6 +41,7 @@ services:
       TAKE_FILE_OWNERSHIP: "false"
     volumes:
       - ${LINUX_HOST_ROOT}/config/radicale:/config:ro
+      - ${LINUX_HOST_ROOT}/hardening/radicale-users:/users:ro
     tmpfs:
       - /tmp
       - /run
