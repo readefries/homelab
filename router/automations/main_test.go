@@ -201,3 +201,51 @@ func TestUnmarshallablePayloadNotPublished(t *testing.T) {
 		t.Fatalf("published %q", rc.published)
 	}
 }
+
+// Only the scene button rotates the scenes. The dimmer also reports by itself (battery,
+// firmware) without an action; those messages used to switch the lights to a scene, at
+// night too.
+func TestDimmerOnlySceneButtonChangesScene(t *testing.T) {
+	const target = "zigbee2mqtt/Living_room/set"
+	a := testAutomations(t)
+	a.cfg.Dimmer = &dimmerConfig{Device: "dimmer", Group: "Living_room", SceneCycle: []string{"energise", "relax"}}
+	a.cfg.Scenes["energise"] = map[string]interface{}{"brightness": json.Number("254")}
+	a.cfg.Scenes["relax"] = map[string]interface{}{"brightness": json.Number("180")}
+	a.dimmerTopic = "zigbee2mqtt/dimmer"
+
+	for _, payload := range []string{
+		`{"battery":100,"linkquality":255}`,
+		`{"battery":100,"update":{"state":"idle"}}`,
+		`{"action":null,"battery":100}`,
+		`{"action":"","battery":100}`,
+		`{"action":"on_press"}`,
+		`{"action":"off_press_release"}`,
+		`{"action":"up_hold"}`,
+		`{"action":"down_hold_release"}`,
+		`{"action":"something_new"}`,
+	} {
+		rc := &recordingClient{}
+		a.client = rc
+		a.onMessage(nil, fakeMsg(a.dimmerTopic, []byte(payload)))
+		if len(rc.published) != 0 {
+			t.Errorf("%s published %q", payload, rc.published)
+		}
+	}
+
+	// The ignored messages did not advance the cycle either: it starts at the first scene.
+	for _, step := range []struct {
+		action     string
+		brightness float64
+	}{{"recall_0", 254}, {"recall_1", 180}, {"recall_0", 254}} {
+		rc := &recordingClient{}
+		a.client = rc
+		a.onMessage(nil, fakeMsg(a.dimmerTopic, []byte(`{"action":"`+step.action+`","battery":100}`)))
+		var got map[string]interface{}
+		if err := json.Unmarshal(rc.published[target], &got); err != nil {
+			t.Fatalf("%s: no scene published: %q (%v)", step.action, rc.published, err)
+		}
+		if got["state"] != "ON" || got["brightness"] != step.brightness {
+			t.Errorf("%s: scene payload = %v, want brightness %v", step.action, got, step.brightness)
+		}
+	}
+}

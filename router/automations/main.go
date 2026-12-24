@@ -585,13 +585,13 @@ func (a *automations) scheduleLoop(stop <-chan struct{}) {
 // The RWL022's genOnOff/genLevelCtrl/genScenes clusters are BOUND to the Living_room
 // group in zigbee2mqtt, so on/off and the dim buttons act on the lights at the radio
 // level and this daemon must NOT also handle those actions. Only the scene-rotate
-// button goes through MQTT: any action that is not on_/off_/up_/down_ advances
-// `scene_cycle` on the group.
+// button (recall_0, recall_1) goes through MQTT and advances `scene_cycle` on the group.
+// The dimmer also publishes without an action, for example when it reports its battery:
+// that is not a button press and must leave the lights alone.
 func (a *automations) onDimmer(payload map[string]interface{}) {
 	action := str(payload["action"])
-	if strings.HasPrefix(action, "on_") || strings.HasPrefix(action, "off_") ||
-		strings.HasPrefix(action, "up_") || strings.HasPrefix(action, "down_") {
-		return // handled by the Zigbee binding
+	if !strings.HasPrefix(action, "recall_") {
+		return
 	}
 	cfg := a.cfg.Dimmer
 	if len(cfg.SceneCycle) == 0 {
