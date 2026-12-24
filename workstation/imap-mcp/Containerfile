@@ -17,11 +17,12 @@ COPY --from=build /src/package.json /src/LICENSE ./
 COPY --from=build /src/node_modules ./node_modules
 COPY --from=build /src/dist ./dist
 COPY accounts.json entrypoint.sh exit-with-client.mjs ./
-# The tool list leaves out imap_download_attachment, which writes files wherever the
-# model asks. Dovecot enforces read-only on its own, through the login used here.
+# Dovecot enforces read-only on its own, through the login used here.
+# imap_download_attachment writes files wherever the model asks: keep the container
+# read-only and mount nothing into it.
 ENV HOME=/tmp/home \
     NODE_ENV=production \
-    IMAP_MCP_ENABLED_TOOLS=imap_search_emails,imap_get_email,imap_get_latest_emails,imap_list_folders,imap_find_thread_messages \
+    IMAP_MCP_ENABLED_TOOLS=imap_search_emails,imap_get_email,imap_get_latest_emails,imap_list_folders,imap_find_thread_messages,imap_download_attachment \
     IMAP_MCP_ACCOUNT_MAIL_IMAP_USERNAME=readefries-mcp@xs4some.nl
 USER node
 ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

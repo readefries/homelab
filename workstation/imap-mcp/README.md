@@ -36,9 +36,13 @@ the rest as `"args"`).
 
 ## Limits
 
-- Five tools: search, read, latest, list folders, find thread. No attachments.
+- Six tools: search, read, latest, list folders, find thread, download attachment.
+- Attachments: the text of PDFs and the images themselves go to the AI. Other files are
+  only saved inside the container and vanish with it.
+- `imap_download_attachment` writes to any path it is given (upstream PR 204). Keep
+  `--read-only` and mount no directories, so that it can only reach the tmpfs.
 - Searching all folders skips Junk, Trash and Drafts unless asked otherwise.
 - The container has normal outbound network access; rootless Podman has no simple
-  filter for it. None of the five tools takes a host or URL.
+  filter for it. None of the six tools takes a host or URL.
 - `npm audit` reports denial-of-service bugs in the HTML parser at this commit
   (upstream PR 249). They can hang or crash this container, hence the limits above.
