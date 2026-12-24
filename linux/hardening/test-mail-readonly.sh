@@ -168,6 +168,75 @@ time.sleep(3)
 assert learned() == after, "moving Junk to Trash must not train"
 PY
 
+# The read-only login sees the same mailbox, changes nothing, and is IMAP only.
+podman exec -i "$container" python3 - <<'PY'
+import imaplib, smtplib, socket, ssl
+from base64 import b64encode
+
+READER = ("readefries-mcp@xs4some.nl", "readonly-test")
+tls = ssl._create_unverified_context()
+
+def connect(user, password):
+    imap = imaplib.IMAP4_SSL("127.0.0.1", ssl_context=tls)
+    imap.login(user, password)
+    return imap
+
+def state(imap):
+    imap.select("INBOX", readonly=True)
+    # Without \Recent: the server drops that by itself after the first session.
+    return [m.replace(b"\\Recent", b"").split() for m in imap.uid("FETCH", "1:*", "(FLAGS)")[1]]
+
+owner = connect("readefries@xs4some.nl", "hardening-test")
+before = state(owner)
+assert before[0], "INBOX is empty"
+
+imap = connect(*READER)
+# EXAMINE: imaplib itself refuses a SELECT that turns out read-only.
+assert imap.select("INBOX", readonly=True)[0] == "OK"
+assert imap.uid("SEARCH", "SUBJECT", "route-ham")[1][0], "search found nothing"
+assert imap.uid("FETCH", "1:*", "(BODY.PEEK[])")[1][0]
+# A read-write SELECT behind imaplib's back: only the ACL stops the writes below.
+status, _ = imap._simple_command("SELECT", "INBOX")
+assert status == "OK"
+imap.uid("STORE", "1:*", "+FLAGS", r"(\Seen \Deleted)")
+imap.expunge()
+assert imap.uid("COPY", "1:*", "Archive")[0] == "NO"
+assert imap.create("Evil")[0] == "NO"
+assert imap.append("INBOX", None, None, b"Subject: x\r\n\r\nx\r\n")[0] == "NO"
+after = state(owner)
+assert after == before, f"the read-only login changed INBOX: {before} -> {after}"
+
+smtp = smtplib.SMTP("127.0.0.1", 587, timeout=15)
+smtp.starttls(context=tls)
+try:
+    smtp.login(*READER)
+except smtplib.SMTPAuthenticationError:
+    pass
+else:
+    raise SystemExit("the read-only login can send mail")
+
+def sieve_login(user, password):
+    raw = socket.create_connection(("127.0.0.1", 4190), 15)
+    def reply(stream):
+        while True:
+            line = stream.readline()
+            if not line or line.startswith((b"OK", b"NO", b"BYE")):
+                return line[:2]
+    plain = raw.makefile("rb")
+    reply(plain)
+    raw.sendall(b"STARTTLS\r\n")
+    assert reply(plain) == b"OK"
+    secure = tls.wrap_socket(raw)
+    stream = secure.makefile("rb")
+    reply(stream)
+    token = b64encode(f"\0{user}\0{password}".encode()).decode()
+    secure.sendall(f'AUTHENTICATE "PLAIN" "{token}"\r\n'.encode())
+    return reply(stream)
+
+assert sieve_login("readefries@xs4some.nl", "hardening-test") == b"OK"
+assert sieve_login(*READER) == b"NO", "the read-only login can edit Sieve rules"
+PY
+
 # A stopped filter must not hold up mail: the message passes, marked unscanned.
 podman exec -i "$container" python3 - <<'PY'
 from importlib.machinery import SourceFileLoader

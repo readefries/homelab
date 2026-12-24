@@ -83,6 +83,7 @@ jails/                    # retained FreeBSD edge/reference configuration and hi
   TODO.md
   host-config/ansible/
 router/                   # RB5009 RouterOS scripts and container definitions
+workstation/              # containers for the laptop, not deployed by Ansible
 doorbell.yaml(.j2)        # ESPHome doorbell configuration
 .devcontainer/            # development environment with Ansible and Podman socket
 ```

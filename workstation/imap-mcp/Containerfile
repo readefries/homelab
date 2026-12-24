@@ -1,0 +1,27 @@
+# https://github.com/nikolausm/imap-mcp-server, pinned: read the changes before moving it.
+FROM docker.io/library/node:24-slim AS build
+ARG IMAP_MCP_COMMIT=8cb17b6bd9221bc0f2921b1e4109d7f276a0b11d
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git
+WORKDIR /src
+RUN git init -q \
+    && git fetch -q --depth 1 https://github.com/nikolausm/imap-mcp-server.git "$IMAP_MCP_COMMIT" \
+    && git checkout -q FETCH_HEAD \
+    && npm ci --ignore-scripts --no-audit --no-fund \
+    && npm run build \
+    && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM docker.io/library/node:24-slim
+WORKDIR /app
+COPY --from=build /src/package.json /src/LICENSE ./
+COPY --from=build /src/node_modules ./node_modules
+COPY --from=build /src/dist ./dist
+COPY accounts.json entrypoint.sh exit-with-client.mjs ./
+# The tool list leaves out imap_download_attachment, which writes files wherever the
+# model asks. Dovecot enforces read-only on its own, through the login used here.
+ENV HOME=/tmp/home \
+    NODE_ENV=production \
+    IMAP_MCP_ENABLED_TOOLS=imap_search_emails,imap_get_email,imap_get_latest_emails,imap_list_folders,imap_find_thread_messages \
+    IMAP_MCP_ACCOUNT_MAIL_IMAP_USERNAME=readefries-mcp@xs4some.nl
+USER node
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

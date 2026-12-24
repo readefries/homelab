@@ -26,6 +26,7 @@ services:
       MAIL_CONFIG_ROOT: /run/mail-config
       MAIL_FETCH_ENABLED: "false"
       MAIL_PASSWORD_READEFRIES: hardening-test
+      MAIL_PASSWORD_READEFRIES_MCP: readonly-test
       MAIL_PASSWORD_PITER: hardening-test
       MAIL_PASSWORD_HANNAH: hardening-test
       MAIL_PASSWORD_OBE: hardening-test

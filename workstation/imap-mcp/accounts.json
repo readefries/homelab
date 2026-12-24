@@ -1,0 +1,11 @@
+[
+  {
+    "id": "mail",
+    "name": "mail",
+    "host": "mail.xs4some.nl",
+    "port": 993,
+    "tls": true,
+    "user": "",
+    "password": ""
+  }
+]

@@ -160,19 +160,56 @@ def generate_tls() -> None:
     key.chmod(0o600)
 
 
-def configure_dovecot() -> None:
+def hash_password(password: str) -> str:
+    return subprocess.run(
+        ["doveadm", "pw", "-s", "BLF-CRYPT", "-p", password],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def readonly_users() -> list[str]:
+    """Extra logins that open an existing mailbox but cannot change it.
+
+    The ACL plugin is switched on for these logins only. An unset password leaves
+    the login out, so a missing secret does not stop the mail server.
+    """
     users = []
     for mailbox in CONFIG["mailboxes"]:
-        password = required_env(mailbox["password_env"])
-        result = subprocess.run(
-            ["doveadm", "pw", "-s", "BLF-CRYPT", "-p", password],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        users.append(f"{mailbox['login']}:{result.stdout.strip()}")
+        name, domain = mailbox["login"].split("@", 1)
+        for reader in mailbox.get("readonly_logins", []):
+            password = os.environ.get(reader["password_env"], "")
+            if not password:
+                print(f"{reader['login']}: {reader['password_env']} not set, login disabled")
+                continue
+            fields = " ".join(
+                [
+                    "userdb_uid=vmail",
+                    "userdb_gid=vmail",
+                    f"userdb_home={VMAIL_ROOT}/{domain}/{name}",
+                    "userdb_mail_plugins=acl",
+                    f"userdb_acl=vfile:{DOVECOT_ROOT}/readonly.acl",
+                ]
+            )
+            users.append(f"{reader['login']}:{hash_password(password)}::::::{fields}")
+    return users
+
+
+def configure_dovecot() -> None:
+    users = [
+        f"{mailbox['login']}:{hash_password(required_env(mailbox['password_env']))}"
+        for mailbox in CONFIG["mailboxes"]
+    ]
 
     write(str(DOVECOT_ROOT / "users"), "\n".join(users) + "\n", 0o640)
+    write(
+        str(DOVECOT_ROOT / "users-readonly"),
+        "".join(f"{user}\n" for user in readonly_users()),
+        0o640,
+    )
+    # l = list, r = read. No flags, inserts, deletes or new folders.
+    write(str(DOVECOT_ROOT / "readonly.acl"), "* owner lr\n")
     write(
         str(DOVECOT_ROOT / "dovecot.conf"),
         f"""protocols = imap lmtp sieve
@@ -188,6 +225,17 @@ disable_plaintext_auth = yes
 passdb {{
   driver = passwd-file
   args = scheme=BLF-CRYPT username_format=%Lu {DOVECOT_ROOT}/users
+}}
+# Read-only logins exist for IMAP alone: no submission, no ManageSieve.
+protocol imap {{
+  passdb {{
+    driver = passwd-file
+    args = scheme=BLF-CRYPT username_format=%Lu {DOVECOT_ROOT}/users-readonly
+  }}
+}}
+# Uses the userdb_* fields of the read-only logins; others fall through to static.
+userdb {{
+  driver = prefetch
 }}
 userdb {{
   driver = static
@@ -577,7 +625,8 @@ def prepare_data() -> None:
     Path("/var/log/getmail.log").touch()
     subprocess.run(["chown", "-R", "vmail:vmail", VMAIL_ROOT, GETMAIL_ROOT], check=True)
     subprocess.run(["chown", "vmail:vmail", "/var/log/getmail.log"], check=True)
-    subprocess.run(["chown", "root:dovecot", DOVECOT_ROOT / "users"], check=True)
+    for name in ("users", "users-readonly"):
+        subprocess.run(["chown", "root:dovecot", DOVECOT_ROOT / name], check=True)
     for mailbox in CONFIG["mailboxes"]:
         home = VMAIL_ROOT / mailbox["login"].split("@", 1)[1] / mailbox["login"].split("@", 1)[0]
         (home / "sieve").mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,12 @@
     {
       "login": "readefries@xs4some.nl",
       "password_env": "MAIL_PASSWORD_READEFRIES",
+      "readonly_logins": [
+        {
+          "login": "readefries-mcp@xs4some.nl",
+          "password_env": "MAIL_PASSWORD_READEFRIES_MCP"
+        }
+      ],
       "aliases": [
         "hbruinsma@xs4some.nl",
         "hendrik@xs4some.nl",
