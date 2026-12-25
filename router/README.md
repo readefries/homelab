@@ -9,6 +9,7 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 |---|---|
 | [`rb5009-prestage.rsc`](rb5009-prestage.rsc) | Any time while the UCG still routes. Changes nothing on the LAN. |
 | [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
+| [`rb5009-wan-ether1.rsc`](rb5009-wan-ether1.rsc) | **Applied 2026-12-25.** One-off move of the WAN from the SFP module to `ether1` on the running router. Not needed after a reset. |
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 | [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
@@ -20,11 +21,27 @@ Written against RouterOS **7.24.4** (the router runs **7.25** since 2026-11). Bo
 idempotent). To re-apply after changes, edit the live config, or reset and re-import
 both.
 
+### After a reset
+
+Restoring a recent `.backup` file on this same router is quicker and complete. To
+rebuild from this repository instead (not tested on a real reset yet):
+
+1. Reset **with** the default configuration: the scripts use its `bridge` and its
+   `LAN`/`WAN` lists. Connect to `ether2`–`ether8`, on `192.168.88.1`. `ether1` is WAN.
+2. Upload and import `rb5009-prestage.rsc`, then `rb5009-cutover.rsc`, with KPN's fibre
+   box cabled to `ether1`. Reconnect on `172.16.3.254`.
+3. Import the other scripts from the table that are in use. `rb5009-wan-ether1.rsc`,
+   `rb5009-containers-cutover.rsc` and `-rollback` are for one-off moves.
+
+Not in any script: the admin password and SSH keys, NTP servers, static DHCP leases, and
+the `limit-200mbit-upload` queue.
+The WireGuard scripts generate new keys, so the phone, laptop and edge need them too.
+
 ## Design
 
-**WAN**: KPN FTTH at 1G. A KPN fibre box connects by copper to a MikroTik **S-RJ01**
-(RJ45 SFP) in `sfp-sfpplus1`, which stays on autonegotiation: forced `1G-baseX`
-shows link-ok but receives nothing. PPPoE on VLAN 6 with baby jumbo
+**WAN**: KPN FTTH at 1G. A KPN fibre box connects by copper to `ether1` (a 2.5G port),
+which stays on autonegotiation with PoE off. The SFP+ cage is unused; it held the WAN on
+an S-RJ01 module until `rb5009-wan-ether1.rsc`. PPPoE on VLAN 6 with baby jumbo
 frames: port MTU 1512, VLAN 1508, PPPoE 1500, so there's no 1492 MSS penalty. MSS
 clamping is there only as a fallback. Fixed IPv4 `86.83.157.220`. IPv6 `/48`
 (`2a02:a457:f2c0::/48`) via DHCPv6 prefix delegation. This is the only DHCPv6 in the
@@ -41,21 +58,15 @@ setup, and it's WAN-side.
 - **IPv6**: `2a02:a457:f2c0::/64` (subnet 0 of the /48), router at `::1`.
   - **RA only**: SLAAC, managed and other flags off, RDNSS `2a02:a457:f2c0::7`. No
     DHCPv6 server.
-  - The /64 must stay subnet 0. Jail addresses `::5`/`::7`/`::11` and the public AAAA
-    records live in it.
+  - The /64 must stay subnet 0. AdGuard's `::7` lives in it.
 
 **DNS for clients**: the `dns` jail directly (`.7` / `::7`), not the CARP VIP (`.5` /
 `::5`). With one host the VIP only adds a pf redirect hop. It would matter again only if
 a second host comes back.
 
-**Inbound, IPv4** (port forwards, hairpin NAT included):
-
-| Port | To |
-|---|---|
-| 80/tcp, 443/tcp, 443/udp (HTTP/3) | `172.16.3.11` ingress |
-| 22/tcp | `172.16.0.8` mnemonic |
-
-Plus **UPnP** (IPv4 only), for gaming consoles and Syncthing: LAN devices open their own
+**Inbound, IPv4**: no static port forwards; public services run on the edge host. The
+ones to mnemonic and its ingress were dropped from the scripts on 2026-12-25.
+**UPnP** (IPv4 only) stays on for gaming consoles and Syncthing: LAN devices open their own
 forwards, and the forward chain accepts them through the same
 `connection-nat-state=dstnat` rule. Check what's currently open with
 `/ip firewall nat print where dynamic`.
@@ -64,8 +75,6 @@ forwards, and the forward chain accepts them through the same
 
 | Port | To |
 |---|---|
-| 80/tcp, 443/tcp, 443/udp | `::11` ingress — every public AAAA points here |
-| 22/tcp | mnemonic's SLAAC address `2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` |
 | ICMPv6 | everything |
 | 53/udp + 53/tcp | **explicitly dropped** ahead of every allow rule |
 
@@ -96,8 +105,8 @@ later adding a broader accept rule.
 **Swap** (expect ~10 minutes without internet):
 
 4. Power off the UCG.
-5. Move the KPN SFP from the UCG into the RB5009's SFP+ port, replacing the copper SFP
-   that linked the two. Move anything that was plugged into the UCG's LAN ports onto
+5. Connect KPN's fibre box to `ether1` on the RB5009 (in 2026-10 this was still the
+   SFP+ port). Move anything that was plugged into the UCG's LAN ports onto
    the RB5009.
 6. Connect over **MAC-Winbox** (it works without any IP), or on `172.16.0.1`.
 7. Run `/import file=rb5009-cutover.rsc verbose=yes`, then reconnect on `172.16.3.254`.
@@ -120,20 +129,18 @@ From **outside** (phone on mobile data, IPv6 on):
 - `https://xs4some.nl` loads, over both IPv4 and IPv6.
 - `dig @86.83.157.220 example.com` and `dig @2a02:a457:f2c0::7 example.com` both
   **time out**. That's the abuse-call check.
-- `ssh -6 readefries@2a02:a457:f2c0:0:8647:9ff:fe4c:2e25` connects, if you want IPv6
-  SSH at all.
 
 **If the PPPoE link doesn't come up**:
 
-- Check `/interface print stats where name~"sfp|vlan6"`. **0 rx bytes** means nothing
-  arrives from KPN at all: check `auto-negotiation=yes` on the copper SFP.
+- Check `/interface print stats where name~"ether1|vlan6"`. **0 rx bytes** means nothing
+  arrives from KPN at all: check the cable and `auto-negotiation=yes` on `ether1`.
 - `/interface pppoe-client scan vlan6-kpn` empty while rx > 0: KPN may be holding the
-  line for the UCG's MAC. Set `mac-address=` on `sfp-sfpplus` to the UCG's WAN MAC.
+  line for the UCG's MAC. Check that `ether1` has it: `1C:0B:8B:16:FB:98`.
 - `/tool sniffer quick interface=vlan6-kpn` shows PPPoE discovery in both
   directions when it's healthy.
 - Beyond discovery, check `/log print where topics~"pppoe"`.
 
-**Rollback**: power the UCG back on, move the SFP back, and in the RB5009:
+**Rollback**: power the UCG back on, move the KPN cable back, and in the RB5009:
 
 ```
 /interface pppoe-client disable pppoe-kpn
@@ -141,7 +148,7 @@ From **outside** (phone on mobile data, IPv6 on):
 /ipv6 nd disable [find interface=bridge]
 /ip address remove [find address="172.16.3.254/22"]
 /ip address add address=172.16.0.1/22 interface=bridge
-/interface bridge port add bridge=bridge interface=sfp-sfpplus
+/interface bridge port add bridge=bridge interface=ether1
 ```
 
 ## Guest WiFi

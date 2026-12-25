@@ -5,12 +5,26 @@
 # LAN-to-LAN traffic. Run ONCE (the add lines are not idempotent):
 #   /import file=rb5009-prestage.rsc verbose=yes
 # See router/README.md for the full cutover runbook.
+#
+# Also the first script after a factory reset (WITH MikroTik's default configuration),
+# see "After a reset" in the README. Lines about "defconf" are for that case and do
+# nothing otherwise. Manage the router from ether2-ether8: ether1 is the WAN port.
+
+# ------------------------------------------------------------------ after a reset
+# The default firewall would sit in front of the rules below (its IPv6 forward chain
+# ends in a drop, so nothing after it ever matches), and its DHCP client treats ether1
+# as a plain WAN port. ether1 only carries VLAN 6; the WAN is pppoe-kpn.
+/ip firewall filter remove [find comment~"defconf"]
+/ipv6 firewall filter remove [find comment~"defconf"]
+/ip firewall nat remove [find comment~"defconf"]
+/ip dhcp-client remove [find interface=ether1]
+/interface list member remove [find list=WAN interface=ether1]
 
 # ------------------------------------------------------------------ cleanup / hardening
 # Clients get DNS from the dns jail (172.16.3.7 / ::7) via DHCP and RA, so nothing needs
 # the router's own resolver — and an open resolver on the WAN is exactly what earned the
 # last KPN abuse call. The router itself still resolves via `servers`.
-/ip dns set allow-remote-requests=no
+/ip dns set allow-remote-requests=no servers=9.9.9.9
 
 # No /ppp secrets exist, so the L2TP/IPsec server serves nobody — it'd just be a
 # listening IPsec endpoint on the WAN. Remote access is WireGuard (rb5009-wireguard.rsc).
@@ -42,8 +56,15 @@
 # KPN FTTH: internet is PPPoE on VLAN 6. The username/password are not checked
 # (anything works); internet/internet is the convention. Baby jumbo frames (RFC 4638):
 # PPPoE runs at a full 1500 MTU, which needs 1508 on the VLAN and 1512 on the port
-# underneath it (the port already has mtu=1512 from the earlier attempt).
-/interface vlan add interface=sfp-sfpplus name=vlan6-kpn vlan-id=6 mtu=1508 comment="KPN internet"
+# underneath it.
+#
+# ether1 is cabled straight to KPN's fibre box. Keep autonegotiation on (1000BASE-T and
+# 2.5GBASE-T require it) and PoE off. The MAC is the UCG Fiber's WAN MAC, which KPN has
+# always seen on this line. The SFP+ cage is unused; until 2026-12 it held the WAN.
+/interface bridge port remove [find interface=ether1]
+/interface ethernet set [find default-name=ether1] mtu=1512 mac-address=1C:0B:8B:16:FB:98 \
+    auto-negotiation=yes poe-out=off comment="KPN (copper to fibre box; VLAN 6 PPPoE)"
+/interface vlan add interface=ether1 name=vlan6-kpn vlan-id=6 mtu=1508 comment="KPN internet"
 /interface pppoe-client add name=pppoe-kpn interface=vlan6-kpn user=internet password=internet \
     add-default-route=yes use-peer-dns=no max-mtu=1500 max-mru=1500 disabled=yes comment="KPN"
 /interface list member add interface=pppoe-kpn list=WAN
@@ -61,8 +82,11 @@
 # detection (on by default in v7) ARP-pings before offering, as a second line.
 /ip pool add name=lan ranges=172.16.0.20-172.16.0.243,172.16.0.245-172.16.1.250
 /ip dhcp-server add name=lan interface=bridge address-pool=lan lease-time=12h disabled=yes
-# The existing network entry already has gateway .254, DNS .7 and option 43. The
-# UniFi option is updated by rb5009-unifi-controller.rsc to 172.16.31.1.
+# Option 43 (UniFi) is added to this network by rb5009-unifi-controller.rsc.
+/ip dhcp-server network
+:if ([:len [find address=172.16.0.0/22]] = 0) do={
+    add address=172.16.0.0/22 gateway=172.16.3.254 dns-server=172.16.3.7 comment="LAN"
+}
 
 # ----------------------------------------------------------------- IPv4 firewall
 /ip firewall filter
@@ -84,23 +108,12 @@ add chain=forward action=accept connection-nat-state=dstnat comment="fwd: port f
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"
 add chain=forward action=drop comment="fwd: drop everything else"
 
-# Port forwards, mirroring the UCG's. They match the fixed public IPv4 86.83.157.220,
-# which also covers LAN clients connecting to the public IP (hairpin) — the srcnat rule
-# after it makes those replies come back through the router. Until 2026-11-28 they
-# matched `dst-address-type=local dst-address=!172.16.0.0/22`, i.e. EVERY router address
-# outside the LAN: the guest VLAN gateway, wg-home and wg-edge included. So guest
-# devices and the edge VPS could reach mnemonic's ssh through the router's own address,
-# and "fwd: port forwards" comes before the guest isolation rules. Applied live with
-# `set [find comment=...] dst-address=86.83.157.220 !dst-address-type`.
-# TCP only, except 443/udp for HTTP/3 (Caddy speaks QUIC); the UCG's UDP forwards on 80
-# and 22 never had a listener behind them.
+# No static port forwards: public services run on the edge host. A new one must match
+# dst-address=86.83.157.220, not dst-address-type=local: that also matches the guest and
+# WireGuard gateways, and "fwd: port forwards" comes before the guest isolation rules.
 /ip firewall nat
 add chain=srcnat action=masquerade out-interface-list=WAN comment="masquerade to KPN"
 add chain=srcnat action=masquerade src-address=172.16.0.0/22 dst-address=172.16.0.0/22 out-interface=bridge comment="hairpin"
-add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=80 to-addresses=172.16.3.11 comment="http -> ingress"
-add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=443 to-addresses=172.16.3.11 comment="https -> ingress"
-add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=udp dst-port=443 to-addresses=172.16.3.11 comment="http/3 -> ingress"
-add chain=dstnat action=dst-nat dst-address=86.83.157.220 protocol=tcp dst-port=22 to-addresses=172.16.0.8 comment="ssh -> mnemonic"
 
 # UPnP IGD, for gaming consoles and Syncthing (its jail, 172.16.3.13, maps 22000 itself).
 # Any LAN device can open IPv4 ports with this; the dynamic dstnat rules it creates are
@@ -140,11 +153,6 @@ add chain=forward action=accept protocol=icmpv6 comment="fwd: all ICMPv6"
 # broader accept is ever added above that final rule. Placed before every allow.
 add chain=forward action=drop in-interface-list=WAN protocol=udp dst-port=53 comment="fwd: NEVER serve DNS to the internet (KPN abuse)"
 add chain=forward action=drop in-interface-list=WAN protocol=tcp dst-port=53 comment="fwd: NEVER serve DNS to the internet (KPN abuse)"
-# Every public name's AAAA is the ingress jail itself (::11), so it's allowed directly.
-add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=tcp dst-port=80,443 comment="fwd: http/https -> ingress"
-add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0::11 protocol=udp dst-port=443 comment="fwd: http/3 -> ingress"
-# mnemonic's SLAAC (EUI-64, stable) address — the IPv6 twin of the IPv4 ssh forward.
-add chain=forward action=accept in-interface-list=WAN dst-address=2a02:a457:f2c0:0:8647:9ff:fe4c:2e25 protocol=tcp dst-port=22 comment="fwd: ssh -> mnemonic"
 add chain=forward action=accept in-interface-list=LAN out-interface-list=WAN comment="fwd: LAN -> internet"
 add chain=forward action=drop comment="fwd: drop everything else"
 

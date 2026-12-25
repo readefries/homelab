@@ -7,6 +7,8 @@
     set [find name=unifi-inform] value="0x0104AC101F01" force=yes
 }
 
+/ip dhcp-server network set [find address=172.16.0.0/22] dhcp-option=unifi-inform
+
 # Compatibility bridge for devices that still hold the retired FreeBSD jail's
 # inform URL. New inform responses point them at 172.16.31.1 directly.
 /ip firewall nat
