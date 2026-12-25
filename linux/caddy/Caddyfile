@@ -28,7 +28,7 @@
 vaultwarden.xs4some.nl {
 	@admin_wan {
 		path /admin /admin/*
-		not remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+		not remote_ip 172.16.0.0/22 172.16.30.0/24
 	}
 	handle @admin_wan {
 		respond "Forbidden" 403
@@ -49,7 +49,7 @@ auth.xs4some.nl {
 }
 
 grafana.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24
 	handle @lan {
 		reverse_proxy 127.0.0.1:13000
 	}
@@ -61,7 +61,7 @@ grafana.xs4some.nl {
 # Nest heating schedules daemon (container on the RB5009, veth 172.16.3.45).
 # LAN-only like grafana; AdGuard rewrites this name to the router VIP .50.
 nest.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24
 	handle @lan {
 		reverse_proxy 172.16.3.45:8080
 	}
@@ -76,7 +76,7 @@ nest.xs4some.nl {
 # .50. DoH needs 172.16.31.1 in AdGuard's dns.trusted_proxies; otherwise it judges
 # the edge's own address, not X-Forwarded-For, and answers REFUSED.
 dns.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24
 	handle @lan {
 		reverse_proxy 172.16.3.7:3000
 	}
@@ -86,7 +86,7 @@ dns.xs4some.nl {
 }
 
 syncthing.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24
 	handle @lan {
 		reverse_proxy 127.0.0.1:18384
 	}
@@ -96,7 +96,7 @@ syncthing.xs4some.nl {
 }
 
 unifi.xs4some.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24
 	handle @lan {
 		reverse_proxy https://127.0.0.1:18443 {
 			header_up Host {host}
@@ -114,7 +114,7 @@ unifi.xs4some.nl {
 # own login is not a WAN trust model). WireGuard clients (172.16.30.0/24) count
 # as LAN. No ML container on the edge: smart search / face detection stay off.
 byld.readefries.nl {
-	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24 2a02:a457:f2c0::/48
+	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24
 	handle @lan {
 		reverse_proxy 127.0.0.1:2283
 	}

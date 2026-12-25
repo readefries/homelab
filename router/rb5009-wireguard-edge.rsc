@@ -12,8 +12,9 @@
 # - wg-edge is in NO interface list. So by the existing rules: the router itself is
 #   unreachable from it except ICMP ("in: all ICMP", then "in: drop everything else"),
 #   and nothing is forwarded except what the two rules below allow.
-# - The edge dials out (PersistentKeepalive) from its fixed IPv4 159.173.148.90 to UDP
-#   51821; the input rule only accepts that source. The router has no endpoint for it.
+# - The router dials out (persistent-keepalive) to the edge's fixed IPv4 159.173.148.90,
+#   UDP 51821. The home address may change, so the edge has no endpoint for the router and
+#   learns it from the handshake. No input rule needed: replies are "established".
 # - Tunnel 172.16.31.0/24: router .254, edge .1. IPv4 only for now.
 # - Allowed: edge -> home services (172.16.3.0/24: the containers on the router, which
 #   Caddy and Telegraf on the edge use), and LAN/wg-home -> edge.
@@ -27,11 +28,11 @@
 
 /interface wireguard peers
 add interface=wg-edge name=edge public-key="+4GZFQH01SVr+UDMyHv/IXGXMTmbS4zIje5/yOgvDW0=" \
+    endpoint-address=159.173.148.90 endpoint-port=51821 persistent-keepalive=25s \
     allowed-address=172.16.31.1/32 comment="edge.xs4some.nl Debian host; key generated on the edge"
 
 # ----------------------------------------------------------------- firewall
 /ip firewall filter
-add chain=input action=accept in-interface-list=WAN protocol=udp dst-port=51821 src-address=159.173.148.90 comment="in: WireGuard wg-edge (edge VPS only)" place-before=[find comment="in: drop everything else (WAN)"]
 add chain=forward action=accept in-interface=wg-edge out-interface=bridge dst-address=172.16.3.0/24 comment="fwd: edge VPS -> home services only" place-before=[find comment="fwd: drop everything else"]
 add chain=forward action=accept in-interface-list=LAN out-interface=wg-edge comment="fwd: LAN/WireGuard -> edge VPS" place-before=[find comment="fwd: drop everything else"]
 
