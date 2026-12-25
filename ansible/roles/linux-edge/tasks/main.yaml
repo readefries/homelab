@@ -199,6 +199,16 @@
     enabled: true
     state: started
 
+# Versioned sync of the Immich library (scripts/media-sync.sh, 01:00).
+- name: Enable nightly Immich library sync timer
+  become: false
+  ansible.builtin.systemd_service:
+    name: homelab-immich-sync.timer
+    scope: user
+    enabled: true
+    state: started
+  when: "'immich' in linux_quadlet_enabled_workloads"
+
 - name: Mount the data disk
   ansible.builtin.import_tasks: data-disk.yaml
   when: linux_data_disk_uuid | default('') | length > 0
