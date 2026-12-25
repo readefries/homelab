@@ -14,21 +14,28 @@ set -eu
 
 peer=${1:?usage: $0 <peer-name> [admin@router]}
 router=${2:-admin@172.16.3.254}
+# The router only accepts ssh from the LAN; the shell container also takes wg-home clients.
+jump=${WG_JUMP:-readefries@172.16.3.46}
 
-# One ssh call per value; RouterOS prints lists separated by ';' and ends lines in CRLF.
-get() {
-  ssh -o BatchMode=yes "$router" ":put [$1]" | tr -d '\r' | tr ';' ','
-}
-peer_get() { get "/interface wireguard peers get [find name=\"$peer\"] $1"; }
+# One ssh call. RouterOS prints lists separated by ';' and ends lines in CRLF.
+values=$(ssh -o BatchMode=yes -o ConnectTimeout=10 -J "$jump" "$router" "{ :local p [/interface wireguard peers find name=\"$peer\"]; :if ([:len \$p] = 1) do={ :foreach k in={\"private-key\";\"client-address\";\"client-dns\";\"client-allowed-address\";\"client-endpoint\"} do={ :put (\$k . \"=\" . [:tostr [/interface wireguard peers get \$p \$k]]) }; :put (\"server-key=\" . [/interface wireguard get [find name=wg-home] public-key]); :put (\"port=\" . [/interface wireguard get [find name=wg-home] listen-port]) } else={ :put \"nopeer\" } }" | tr -d '\r' | tr ';' ',') || { echo "cannot reach $router via $jump" >&2; exit 1; }
+case $values in
+  *nopeer*) echo "no peer named '$peer' on $router" >&2; exit 1 ;;
+  *private-key=?*) ;;
+  *) echo "cannot reach $router via $jump, or it holds no key for '$peer'" >&2; exit 1 ;;
+esac
+get() { printf '%s\n' "$values" | sed -n "s/^$1=//p"; }
 
-private_key=$(peer_get private-key)
-[ -n "$private_key" ] || { echo "no peer named '$peer' on $router" >&2; exit 1; }
-address=$(peer_get client-address)
-dns=$(peer_get client-dns)
-allowed=$(peer_get client-allowed-address)
-endpoint=$(peer_get client-endpoint)
-server_key=$(get '/interface wireguard get [find name=wg-home] public-key')
-port=$(get '/interface wireguard get [find name=wg-home] listen-port')
+private_key=$(get private-key)
+address=$(get client-address)
+dns=$(get client-dns)
+allowed=$(get client-allowed-address)
+endpoint=$(get client-endpoint)
+server_key=$(get server-key)
+port=$(get port)
+for v in "$address" "$dns" "$allowed" "$endpoint" "$server_key" "$port"; do
+  [ -n "$v" ] || { echo "the router returned incomplete settings for '$peer'" >&2; exit 1; }
+done
 
 umask 077
 cat >"$peer.conf" <<EOF

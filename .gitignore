@@ -5,3 +5,10 @@ __pycache__/
 # ESPHome build output/cache for doorbell.yaml (regenerated on every compile)
 .esphome/
 router/nest-schedules/.rendered-*
+
+# Vim swap files: they hold the text being edited, secrets included
+*.sw[a-p]
+
+# WireGuard client configs (router/wg-client-config.sh): they hold private keys
+/hendrik-*.conf
+/router/hendrik-*.conf
