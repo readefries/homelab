@@ -19,7 +19,7 @@ add bridge=bridge interface=veth-automations pvid=1 comment="container: automati
 /container mounts
 add list=automations src=usb1/automations dst=/config comment="automations config (no secrets)"
 /container
-add name=automations remote-image=codeberg.org/readefries/automations:20261224 interface=veth-automations \
+add name=automations remote-image=codeberg.org/readefries/automations:20261225 interface=veth-automations \
     root-dir=usb1/containers/automations mountlists=automations hostname=automations dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=48M \
     comment="Home automations (hallway + outside light) - see router/README.md"

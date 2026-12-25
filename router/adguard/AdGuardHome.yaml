@@ -3,7 +3,7 @@
 #
 # A COMPLETE schema-v35 config: AdGuard does not merge a partial file with its
 # defaults (it refuses to parse or starts the setup wizard). The schema matches the
-# pinned image (adguard/adguardhome:v1.0.2 since 2026-12-07).
+# pinned image (adguard/adguardhome:v1.0.3 since 2026-12-25).
 # When bumping the image, let AdGuard migrate the file on the router, then copy the
 # migrated version back here.
 #

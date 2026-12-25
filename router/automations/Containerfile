@@ -4,7 +4,7 @@
 # image builds on x86 without emulation. Same base image (and tag) as router/p1meter:
 # keep them in step; the daily homelab-router-images.timer watches it through
 # router_container_images.alpine.
-FROM --platform=linux/arm64 docker.io/library/alpine:3.24.4
+FROM --platform=linux/arm64 docker.io/library/alpine:3.25.1
 COPY ctx/automations /usr/local/bin/automations
 ENV AUTOMATIONS_CONFIG=/config/automations.json
 USER 65534:65534

@@ -3,7 +3,7 @@
 # credentials and ntfy topic are NOT in the image: they are mounted from usb1/backup/config.
 # Keep the tag in step with router_container_images.backup in group_vars (the daily
 # homelab-router-images.timer watches the rclone release).
-FROM --platform=linux/arm64 docker.io/rclone/rclone:1.76.0
+FROM --platform=linux/arm64 docker.io/rclone/rclone:1.76.1
 COPY backup.sh /usr/local/bin/backup.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

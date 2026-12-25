@@ -30,7 +30,7 @@ add list=backup src=usb1/mosquitto/data dst=/data/mosquitto mode=ro comment="bac
 add list=backup src=usb1/backup/config dst=/config comment="backup: jobs.conf, rclone.conf, ntfy-topic"
 add list=backup src=usb1/backup/status dst=/status comment="backup: per-job heartbeat files"
 /container
-add name=backup remote-image=codeberg.org/readefries/router-backup:1.76.0-20261201 interface=veth-backup \
+add name=backup remote-image=codeberg.org/readefries/router-backup:1.76.1-20261225 interface=veth-backup \
     root-dir=usb1/containers/backup mountlists=backup hostname=backup dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=96M \
     comment="Nightly Filen backup of the container state - see router/README.md"

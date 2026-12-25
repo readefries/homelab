@@ -31,7 +31,7 @@ add bridge=bridge interface=veth-shell pvid=1 comment="container: shell"
 add list=shell src=usb1/shell/config dst=/config comment="shell: authorized_keys + sshd host key"
 add list=shell src=usb1/shell/home dst=/home/readefries comment="shell: the user's home (known_hosts, history)"
 /container
-add name=shell remote-image=codeberg.org/readefries/router-shell:3.24.4-20261202-2 interface=veth-shell \
+add name=shell remote-image=codeberg.org/readefries/router-shell:3.25.1-20261225 interface=veth-shell \
     root-dir=usb1/containers/shell mountlists=shell hostname=router-shell dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=128M \
     comment="ssh shell on the network - see router/README.md"

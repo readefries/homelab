@@ -4,7 +4,7 @@
 # NOT in the image: they are mounted at /config (usb1/envoy).
 # Keep the tag in step with router_container_images in group_vars; the daily
 # homelab-router-images.timer watches it through router_container_images.envoy.
-FROM --platform=linux/arm64 docker.io/library/python:3.14.10-alpine
+FROM --platform=linux/arm64 docker.io/library/python:3.14.11-alpine
 COPY ctx/deps /deps
 COPY ctx/envoy.py /app/envoy.py
 ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 ENVOY_CONFIG=/config/envoy.json

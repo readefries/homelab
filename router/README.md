@@ -237,7 +237,7 @@ and MQTT depend on no other host.
 - **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (its
   header explains the choices) and
   [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
-- **Images** are pinned: `adguard/adguardhome:v1.0.2` (since 2026-12-07) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27;
+- **Images** are pinned: `adguard/adguardhome:v1.0.3` (since 2026-12-25) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27;
   `-alpine` is the base image, the 2.1 series has no other tags). A daily
   check alerts when there are newer ones; see [Updating the images](#updating-the-images).
 
@@ -255,7 +255,7 @@ pyserial's RFC 2217 handshake gets rejected, so clients use `socket://`), limite
 static, so the image is plain Alpine), on veth
 `172.16.3.42`, config mounted from `usb1/p1meter` ([`p1meter/p1meter.json`](p1meter/p1meter.json),
 no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The
-daily `router_container_images` check watches its base image (`alpine:3.24.4`, also pinned in the Containerfile). Bump: Containerfile
+daily `router_container_images` check watches its base image (`alpine:3.25.1`, also pinned in the Containerfile). Bump: Containerfile
 + group_vars tag, `p1meter/build.sh push`, then on the router `/container stop p1meter`,
 `/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`
 (triggers the repull), wait for `download/extract done`, `/container start p1meter`.
@@ -310,7 +310,7 @@ together.
 
 A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
-[`automations/README.md`](automations/README.md)). Image tag `20261224`.
+[`automations/README.md`](automations/README.md)). Image tag `20261225`.
 To deploy a new build: `automations/build.sh push`, then `automations/update.sh` (stops the
 container, re-adds it with the newly pinned tag — veth/mounts stay — and starts it; needs LAN ssh
 to the router).

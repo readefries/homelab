@@ -24,7 +24,7 @@ add bridge=bridge interface=veth-envoy pvid=1 comment="container: envoy"
 /container mounts
 add list=envoy src=usb1/envoy dst=/config comment="envoy: envoy.json, token, ntfy-topic"
 /container
-add name=envoy remote-image=codeberg.org/readefries/envoy:20261202 interface=veth-envoy \
+add name=envoy remote-image=codeberg.org/readefries/envoy:20261225 interface=veth-envoy \
     root-dir=usb1/containers/envoy mountlists=envoy hostname=envoy dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=48M \
     comment="Enphase Envoy -> MQTT - see router/README.md"

@@ -59,13 +59,13 @@ caldav_soverin_relays:
 # router-check) looks for newer releases daily and reports each one once on ntfy. Full
 # names, with registry: podman resolves nothing else.
 router_container_images:
-  adguard: "docker.io/adguard/adguardhome:v1.0.2"
+  adguard: "docker.io/adguard/adguardhome:v1.0.3"
   mosquitto: "docker.io/library/eclipse-mosquitto:2.1.4-alpine"
-  zigbee2mqtt: "docker.io/koenkk/zigbee2mqtt:2.14.3"
-  backup: "docker.io/rclone/rclone:1.76.0"
+  zigbee2mqtt: "docker.io/koenkk/zigbee2mqtt:2.14.4"
+  backup: "docker.io/rclone/rclone:1.76.1"
   # p1meter, automations and shell, all on the same Alpine.
-  alpine: "docker.io/library/alpine:3.24.4"
-  envoy: "docker.io/library/python:3.14.10-alpine"
+  alpine: "docker.io/library/alpine:3.25.1"
+  envoy: "docker.io/library/python:3.14.11-alpine"
 
 # nest-schedules (router/nest-schedules): Nest heating schedules daemon on the RB5009.
 # client_id/client_secret/api_token/refresh_token are vaulted (group_vars/all/vault.yaml);

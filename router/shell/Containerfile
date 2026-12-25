@@ -4,7 +4,7 @@
 # images this one has a RUN step (apk add), so building on x86 needs qemu-user-static.
 # Keep the tag in step with router_container_images.alpine in group_vars (checked
 # daily for new releases).
-FROM --platform=linux/arm64 docker.io/library/alpine:3.24.4
+FROM --platform=linux/arm64 docker.io/library/alpine:3.25.1
 RUN apk add --no-cache openssh-server openssh-client bash tmux curl jq bind-tools \
         mosquitto-clients netcat-openbsd mtr iperf3 nmap rsync nano tcpdump iputils \
         busybox-extras doas ca-certificates tzdata \

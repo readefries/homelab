@@ -281,9 +281,8 @@ certificate for that SNI and answered with a TLS `internal_error` alert. The sit
 exists (LAN-only, proxied to AdGuard at 172.16.3.7:3000 over wg0). Caddy mounts the
 `linux/caddy/` directory rather than the file (rsync replaces the file, which a
 single-file bind mount never sees), and the role runs `caddy reload` on every
-deploy. Still pending on the router: DoH answers REFUSED until AdGuard's
-`dns.trusted_proxies` includes `172.16.31.1/32` (it still lists the retired
-mnemonic ingress `172.16.3.11/32`).
+deploy. DoH answered REFUSED until AdGuard's `dns.trusted_proxies` included
+`172.16.31.1/32` (done 2026-12-25).
 
 Gotcha: compose links dependent containers, so remove dependents first
 (`podman rm telegraf grafana` before `victoria-metrics`). Quadlet's `--replace`

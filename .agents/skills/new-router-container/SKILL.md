@@ -18,7 +18,7 @@ and a section in `router/README.md`. Before writing anything, read
    - `FROM --platform=linux/arm64 <base>` with a **pinned** tag. If it's
      Python-based, reuse the same base and tag as `router/p1meter`,
      `router/automations` and `router/envoy` (currently
-     `python:3.14.10-alpine`) and keep them in step — one bump, all of them.
+     `python:3.14.11-alpine`) and keep them in step — one bump, all of them.
    - **No `RUN` steps**: `build.sh` stages scripts and pure-Python deps into
      `ctx/` and the Containerfile only `COPY`s. This is what lets the arm64
      image build on an x86 workstation without emulation.

@@ -59,7 +59,7 @@ add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitt
 # dns= is the container's own /etc/resolv.conf — only used for pulling filter lists
 # before AdGuard's own resolver is up, so point it at Quad9, never at AdGuard itself.
 /container
-add name=adguard remote-image=adguard/adguardhome:v1.0.2 interface=veth-adguard \
+add name=adguard remote-image=adguard/adguardhome:v1.0.3 interface=veth-adguard \
     root-dir=usb1/containers/adguard mountlists=adguard hostname=adguard dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=256M \
     comment="AdGuard Home - see router/README.md Containers"
