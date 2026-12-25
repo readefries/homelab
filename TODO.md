@@ -32,9 +32,8 @@
 
 - Keep mail MTA-STS, TLSA and MX documentation synchronized across this repository
   and `codeberg.org/readefries/web`.
-- Restore a daily check for new router container images: the old one ran on the FreeBSD
-  edge host. The pinned versions are in `router_container_images` (Ansible group_vars).
-- Rewrite the passages in `router/` that still describe the jails and mnemonic.
+- Vaultwarden has no SMTP settings on the Linux host, so it can't send invitations or
+  verification mail. The password is still in the vault (`vaultwarden_smtp_password`).
 - Periodically remove old restore snapshots only after production, backup and
   restore checks have passed for a quiet period.
 - Doorbell hardware remains retired until repaired or replaced; its ESPHome config
@@ -44,9 +43,7 @@
 
 ## Completed
 
-- `mnemonic` was wiped and shipped to its new owner on 2026-12-09. There is no
-  remaining host, jail rollback copy, package-upgrade path or network recovery
-  work on that machine.
+- `mnemonic` was wiped and shipped to its new owner on 2026-12-09.
 - AdGuard, Mosquitto, zigbee2mqtt, p1meter and automations moved to RouterOS
   containers.
 - The active mail, web, identity, calendar, metrics and sync workloads moved to the

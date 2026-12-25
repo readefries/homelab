@@ -1,11 +1,10 @@
 #!/bin/sh
 # Nightly backup of the router containers' state to Filen, run by crond inside the backup
-# container (see entrypoint.sh). Replaces the backup jail's router-pull.sh chain.
+# container (see entrypoint.sh).
 #
 # For each line of /config/jobs.conf (name|source dir|rclone destination|retention days):
 # tar the (read-only mounted) source, upload it as backup-<timestamp>.tar.gz, prune
-# archives older than the retention, and touch /status/<name>.ok. Same Filen layout as the
-# jail-backup.sh archives, so old and new backups sit in the same folders.
+# archives older than the retention, and touch /status/<name>.ok.
 #
 # A failing job is logged, alerted through ntfy (wget: this image has TLS) and does not
 # stop the others; the exit code reports whether all succeeded. The heartbeat files are

@@ -1,10 +1,9 @@
-# P1 meter -> MQTT, as a container for the RB5009 (linux/arm64). Go port of the former
-# p1meter jail's p1meter.py (kept in git tag freebsd-final). Built by build.sh, which
+# P1 meter -> MQTT, as a container for the RB5009 (linux/arm64). Built by build.sh, which
 # cross-compiles a static arm64 binary into ./ctx with a throwaway golang container, so
 # no RUN step is needed and the arm64 image builds on an x86 workstation without
 # emulation. The config (with the MQTT password) is NOT in the image: it is mounted at
-# /config. Keep the base image tag in step with router_container_images.p1meter in
-# group_vars (the daily check-router-images.sh watches it for new releases).
+# /config. Keep the base image tag in step with router_container_images.alpine in
+# group_vars (the daily homelab-router-images.timer watches it for new releases).
 FROM --platform=linux/arm64 docker.io/library/alpine:3.24.4
 COPY ctx/p1meter /usr/local/bin/p1meter
 ENV P1METER_CONFIG=/config/p1meter.json

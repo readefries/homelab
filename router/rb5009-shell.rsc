@@ -1,6 +1,6 @@
 # A shell on the network: sshd + network tools in a container on the RB5009, so there is
-# a way into the LAN from the WireGuard clients that doesn't depend on any other host
-# (`ssh router` used to go through mnemonic). Status: applied 2026-12-02.
+# a way into the LAN from the WireGuard clients that doesn't depend on any other host.
+# Status: applied 2026-12-02.
 #
 # Use it: ssh readefries@172.16.3.46  (from the LAN or over WireGuard), then `ssh admin@172.16.3.254`
 # or any other host from there; or as a jump host: ssh -J readefries@172.16.3.46 admin@172.16.3.254
@@ -20,7 +20,7 @@
 # so the last rule below carves this one address out of that.
 #
 # The container sits on the LAN with its own address and can reach everything the LAN can,
-# including the edge's jails over wg-edge. Treat the key like one that opens the network.
+# including the edge over wg-edge. Treat the key like one that opens the network.
 
 /interface veth
 add name=veth-shell address=172.16.3.46/22,2a02:a457:f2c0::46/64 \
@@ -41,4 +41,4 @@ add name=shell remote-image=codeberg.org/readefries/router-shell:3.24.4-20261202
 /ip firewall filter
 add chain=forward action=drop in-interface=wg-edge dst-address=172.16.3.46 \
     comment="fwd: edge VPS -x-> shell container" \
-    place-before=[find comment="fwd: edge VPS -> home jails only"]
+    place-before=[find comment="fwd: edge VPS -> home services only"]

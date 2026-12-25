@@ -51,7 +51,7 @@ web_server:
   port: 80
 
 # Clock for quiet hours. Kept on-device on purpose: the doorbell still knows when to be
-# quiet with mnemonic or MQTT down.
+# quiet with the network or MQTT down.
 time:
   - platform: sntp
     id: sntp_time

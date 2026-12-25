@@ -4,9 +4,9 @@
 # the case nothing else reports.
 #
 # Run once (add lines aren't idempotent; to re-run, first:
-#   /tool netwatch remove [find name~"^(edge-host|dns|edge-ingress|mnemonic-host|mnemonic-ingress)\$"] ):
+#   /tool netwatch remove [find name~"^(edge-host|dns|edge-ingress)\$"] ):
 #   1. Replace <NTFY_TOPIC> below with the topic from the vault (ntfy_topic in
-#      ansible/group_vars/all/vault.yaml — same topic the jail
+#      ansible/group_vars/all/vault.yaml — same topic all
 #      alerts use). Don't commit the filled-in copy.
 #   2. /import file=rb5009-netwatch.rsc verbose=yes
 #
@@ -16,10 +16,6 @@
 #   - tcp-conn 172.16.31.1:443  the Debian edge's ingress (Caddy), over wg-edge
 # Three separate entries rather than one, so the alert says WHAT is down: a crashed
 # AdGuard or Caddy fires only its own; the edge dying fires host + ingress.
-#
-# mnemonic used to be watched here (icmp 172.16.0.8, ingress on the CARP VIP 172.16.3.5).
-# Both entries were replaced 2026-12-02 when its last service moved to the edge; add a
-# plain icmp entry for 172.16.0.8 again if it ever serves something.
 #
 # The router's own resolver is 9.9.9.9 (/ip dns print, checked 2026-11-12), not AdGuard,
 # so /tool fetch can still resolve ntfy.sh while AdGuard is down. Keep it that way: never

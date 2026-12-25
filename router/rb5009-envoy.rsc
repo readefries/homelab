@@ -13,7 +13,7 @@
 #   - the Envoy keeps its address: make its DHCP lease static (172.16.0.83, MAC 00:1D:C0:7B:31:B8)
 #
 # The veth gets its own address (nothing connects *to* the container). It reaches the Envoy on the
-# LAN, Mosquitto on 172.16.3.15, and ntfy.sh. Telegraf (metrics jail on the edge) reads the topics
+# LAN, Mosquitto on 172.16.3.15, and ntfy.sh. Telegraf (on the edge) reads the topics
 # envoy/state and envoy/inverter/<serial> from Mosquitto.
 
 /interface veth

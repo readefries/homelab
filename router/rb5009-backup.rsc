@@ -1,5 +1,5 @@
-# Nightly Filen backup of the router containers' state, run by a container on the RB5009
-# (replaces the backup jail's router-pull.sh chain). Status: applied 2026-12-01.
+# Nightly Filen backup of the router containers' state, run by a container on the RB5009.
+# Status: applied 2026-12-01.
 #
 # What it backs up: usb1/zigbee2mqtt, usb1/adguard/conf, usb1/mosquitto/data (the three
 # directories that hold state), mounted read-only. Jobs: router/backup/jobs.conf. See
@@ -10,9 +10,8 @@
 #   - /file add name=usb1/backup type=directory (and usb1/backup/config, usb1/backup/status)
 #   - usb1/backup/config/ needs three files:
 #       jobs.conf    from router/backup/jobs.conf
-#       rclone.conf  the `filen` remote, with the already-obscured credentials the backup
-#                    jail uses: /usr/local/bastille/jails/backup/root/root/.config/rclone/rclone.conf
-#                    (the same Filen account; created by the `backup` Ansible role from the vault)
+#       rclone.conf  the `filen` remote, with obscured credentials: filen_* from the vault,
+#                    see router/README.md "Backups of the container state"
 #       ntfy-topic   the topic from the vault (ntfy_topic), one line, for failure alerts
 #     Both secrets sit on the USB disk, whose SMB/media sharing must stay off
 #     (/disk print detail where slot=usb1).

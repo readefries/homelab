@@ -1,6 +1,5 @@
 # RB5009 WireGuard: remote access to the home LAN, replacing Tailscale (and, once this
-# works, MikroTik's Back To Home). Lives on the router rather than on mnemonic so it
-# still works when mnemonic is down — which is exactly when you want to look at home.
+# works, MikroTik's Back To Home). Lives on the router so it depends on no other host.
 #
 #   /import file=rb5009-wireguard.rsc verbose=yes
 #
@@ -12,16 +11,13 @@
 #   same shape as the guest VLAN's 172.16.20.0/24. The IPv6 /64 is subnet 0x30 of the
 #   KPN /48, so it already matches every "2a02:a457:f2c0::/48 = LAN" check (Caddy @lan,
 #   AdGuard allowed_clients). The IPv4 /24 is outside the LAN /22, so those checks list it
-#   explicitly (freebsd-final:jails/host-config/ansible/roles/ingress/templates/Caddyfile.j2,
-#   freebsd-final:jails/dns/files/AdGuardHome.yaml).
+#   explicitly (linux/caddy/Caddyfile, router/adguard/AdGuardHome.yaml).
 # - SPLIT tunnel: clients route only the LAN, the tunnel range and the /48 through home.
-#   Plus the edge VPS's jail range 10.20.0.0/24 (since 2026-11-28): LAN-only services
-#   that moved there (unifi, ...) are reached over wg-home -> router -> wg-edge, so
-#   their AdGuard rewrite points at the edge's ingress jail 10.20.0.11. Changed live with
-#   `peers set [find name=...] client-allowed-address=...`; existing devices need their
-#   config regenerated (router/wg-client-config.sh).
+#   Plus the edge tunnel 172.16.31.0/24, for Syncthing on the edge. LAN-only names on the
+#   edge resolve to 172.16.3.50 on the router (rb5009-edge-vip.rsc). After changing
+#   client-allowed-address, devices need a new config (router/wg-client-config.sh).
 #   Everything else goes out directly, so internet on the phone keeps working while home
-#   is down. DNS is the dns jail, so filtering and the LAN-only names (immich, grafana,
+#   is down. DNS is AdGuard, so filtering and the LAN-only names (immich, grafana,
 #   syncthing, ...) work through the tunnel.
 # - wg-home joins the LAN interface list: tunnel clients get what a device on the home
 #   WiFi gets (router admin included), no more and no less. The forward chain only ever
@@ -56,11 +52,11 @@ add chain=forward action=accept in-interface=wg-home out-interface=bridge commen
 add interface=wg-home name=hendrik-phone private-key=auto allowed-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,2a02:a457:f2c0::/48
 add interface=wg-home name=hendrik-laptop private-key=auto allowed-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
     client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,10.20.0.0/24,2a02:a457:f2c0::/48
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,2a02:a457:f2c0::/48
 
 # ------------------------------------------------------- later: Back To Home
 # Only once every device is on wg-home and Tailscale is retired. Not run by this import.

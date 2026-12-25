@@ -2,8 +2,8 @@
 # and its one pure-Python dependency (paho-mqtt) into ./ctx, so no RUN step is needed and the
 # arm64 image builds on x86 without emulation. The config, the Envoy token and the ntfy topic are
 # NOT in the image: they are mounted at /config (usb1/envoy).
-# Same base image (and tag) as router/p1meter and router/automations: keep them in step; the daily
-# check-router-images.sh watches it through router_container_images.p1meter.
+# Keep the tag in step with router_container_images in group_vars; the daily
+# homelab-router-images.timer watches it through router_container_images.envoy.
 FROM --platform=linux/arm64 docker.io/library/python:3.14.10-alpine
 COPY ctx/deps /deps
 COPY ctx/envoy.py /app/envoy.py

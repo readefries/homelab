@@ -21,8 +21,6 @@
 //	RADICALE_PASSWORD     Radicale password
 //
 // Quiet when everything works; errors go to stderr, exit 1.
-//
-// Go port of the former freebsd-final:jails/caldav/files/hoomctrl-feed.py.
 package main
 
 import (

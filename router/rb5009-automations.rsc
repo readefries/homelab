@@ -1,13 +1,12 @@
 # Home automations (hallway motion light, outside light at sunset) as a container on the
-# RB5009 (replaces the automations jail). Status: applied 2026-12-01.
+# RB5009. Status: applied 2026-12-01.
 #
 # Prereqs (once):
 #   - the image is published: router/automations/build.sh push
 #   - /file add name=usb1/automations type=directory
 #     scp router/automations/automations.json router:usb1/automations/automations.json
-#   - STOP the jail first (`bastille stop automations`): both use MQTT client id
-#     "automations", so two instances kick each other off the broker, and both would
-#     switch the lights.
+#   - no second instance runs: both would use MQTT client id "automations", kick each
+#     other off the broker and switch the lights.
 #
 # The veth gets its own address (nothing connects *to* automations). Stateless, so it
 # isn't in the backup jobs; the config lives in this repo.

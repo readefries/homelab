@@ -21,7 +21,7 @@
 /interface list member remove [find list=WAN interface=ether1]
 
 # ------------------------------------------------------------------ cleanup / hardening
-# Clients get DNS from the dns jail (172.16.3.7 / ::7) via DHCP and RA, so nothing needs
+# Clients get DNS from AdGuard (172.16.3.7 / ::7) via DHCP and RA, so nothing needs
 # the router's own resolver — and an open resolver on the WAN is exactly what earned the
 # last KPN abuse call. The router itself still resolves via `servers`.
 /ip dns set allow-remote-requests=no servers=9.9.9.9
@@ -77,8 +77,7 @@
     add-default-route=yes use-peer-dns=no disabled=yes comment="KPN /48 prefix delegation"
 
 # -------------------------------------------------------------------- IPv4 DHCP (off)
-# DHCP covers the bottom /23. Skips .1-.19 and .244: mnemonic pins 172.16.0.8 (rge0) and
-# 172.16.0.244 (rge1) statically, inside what used to be the UCG's pool. conflict
+# DHCP covers the bottom /23. Skips .1-.19 and .244, kept free for static addresses. conflict
 # detection (on by default in v7) ARP-pings before offering, as a second line.
 /ip pool add name=lan ranges=172.16.0.20-172.16.0.243,172.16.0.245-172.16.1.250
 /ip dhcp-server add name=lan interface=bridge address-pool=lan lease-time=12h disabled=yes
@@ -115,7 +114,7 @@ add chain=forward action=drop comment="fwd: drop everything else"
 add chain=srcnat action=masquerade out-interface-list=WAN comment="masquerade to KPN"
 add chain=srcnat action=masquerade src-address=172.16.0.0/22 dst-address=172.16.0.0/22 out-interface=bridge comment="hairpin"
 
-# UPnP IGD, for gaming consoles and Syncthing (its jail, 172.16.3.13, maps 22000 itself).
+# UPnP IGD, for gaming consoles and Syncthing.
 # Any LAN device can open IPv4 ports with this; the dynamic dstnat rules it creates are
 # let through by the "fwd: port forwards" accept above (connection-nat-state=dstnat).
 # IPv4 only: RouterOS UPnP doesn't open IPv6 pinholes, so IPv6 inbound stays exactly

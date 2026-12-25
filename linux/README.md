@@ -1,8 +1,8 @@
 # Debian edge stack
 
 This directory is the active Debian 13 recovery/production stack for the homelab.
-It runs with rootless Podman Compose on the `edge_linux` inventory host
-(`172.16.31.1`) and replaces the former mnemonic-based service deployment.
+It runs with rootless Podman (Quadlet) on the `edge_linux` inventory host
+(`172.16.31.1`).
 
 ## Services
 

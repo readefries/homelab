@@ -9,7 +9,7 @@
 
 /ip dhcp-server network set [find address=172.16.0.0/22] dhcp-option=unifi-inform
 
-# Compatibility bridge for devices that still hold the retired FreeBSD jail's
+# Compatibility bridge for devices that still hold the retired controller's
 # inform URL. New inform responses point them at 172.16.31.1 directly.
 /ip firewall nat
 :if ([:len [find comment="unifi: retired controller inform bridge"]] = 0) do={

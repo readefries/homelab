@@ -1,11 +1,9 @@
 # AdGuard Home config for the `adguard` container on the RB5009 (router/README.md,
-# "Containers"). Successor to freebsd-final:jails/dns/files/AdGuardHome.yaml — that file was the
-# source for this one; once the dns jail is retired, THIS is the only copy.
+# "Containers").
 #
-# Still a COMPLETE schema-v35 config: AdGuard does not merge a partial file with its
+# A COMPLETE schema-v35 config: AdGuard does not merge a partial file with its
 # defaults (it refuses to parse or starts the setup wizard). The schema matches the
-# pinned image (adguard/adguardhome:v1.0.2 since 2026-12-07; its migration from the
-# jail's v0.107.79, schema 34 to 35, changed nothing but schema_version).
+# pinned image (adguard/adguardhome:v1.0.2 since 2026-12-07).
 # When bumping the image, let AdGuard migrate the file on the router, then copy the
 # migrated version back here.
 #
@@ -13,26 +11,18 @@
 # copy on the router (usb1/adguard/conf/AdGuardHome.yaml) will therefore differ from
 # this one byte-wise — compare semantically (parse both as YAML), not with diff.
 #
-# Differences from the jail version, and why:
-#   - dns.upstream_dns: Quad9 over DoH + DoT instead of the jail's local Unbound. The
-#     container has no Unbound next to it; Quad9 is already the resolver everywhere
-#     else here (bastille-install's upstream_resolvers, the router's own /ip dns).
-#     bootstrap_dns stays Quad9's plain addresses, needed to resolve dns.quad9.net.
-#   - dns.trusted_proxies: + 172.16.3.11 (ingress). DoH still enters through Caddy on
-#     mnemonic and is proxied here as plain HTTP to :3000; trusting that address lets
-#     AdGuard log the real client instead of Caddy.
-#   - tls.enabled: false. In the jail, DoT (853, also forwarded from the WAN) used
-#     Caddy's dns.xs4some.nl cert via a nullfs mount. The router has no such cert. Until
-#     that's decided, plain DNS + DoH-via-Caddy work and DoT does not.
-#   - paths: the image's /opt/adguardhome/{conf,work} instead of FreeBSD's
-#     /usr/local/etc/adguardhome and /var/db/adguardhome.
-#
-# Kept exactly as in the jail: bind_hosts ["::"] (dual-stack socket), port 53,
-# allowed_clients (LAN /22, WireGuard 172.16.30.0/24, the IPv6 /48 — anything else is
-# dropped silently), the blocklist, and the split-horizon rewrites (see the comment
-# above `rewrites:` — never rewrite an apex domain). dns.xs4some.nl rewrites to
-# Caddy (172.16.3.5) like every other LAN name: the jail served HTTPS itself on .7:443,
-# this container serves plain HTTP on :3000 only, so the UI and DoH go through Caddy.
+# Choices:
+#   - dns.upstream_dns: Quad9 over DoH + DoT. bootstrap_dns is Quad9's plain addresses,
+#     needed to resolve dns.quad9.net.
+#   - dns.trusted_proxies: Caddy on the edge, which proxies DoH and the UI here as plain
+#     HTTP to :3000; trusting it lets AdGuard see the real client.
+#   - tls.enabled: false. There is no certificate here, so no DoT; plain DNS works, and
+#     DoH through Caddy, both LAN and WireGuard only.
+#   - bind_hosts ["::"]: a dual-stack socket.
+#   - allowed_clients: LAN /22, WireGuard 172.16.30.0/24, the IPv6 /48. Anything else is
+#     dropped silently.
+#   - split-horizon rewrites: see the comment above `rewrites:` (never rewrite an apex
+#     domain).
 http:
   pprof:
     port: 6060
@@ -86,7 +76,7 @@ dns:
   trusted_proxies:
     - 127.0.0.0/8
     - ::1/128
-    - 172.16.3.11/32 # ingress (Caddy) proxies DoH /dns-query here as plain HTTP
+    - 172.16.31.1/32 # Caddy on the edge proxies DoH /dns-query here as plain HTTP
   cache_enabled: true
   cache_size: 4194304
   cache_ttl_min: 0
@@ -118,16 +108,9 @@ dns:
   hostsfile_enabled: true
   pending_requests:
     enabled: true
-# TLS here is NOT for terminating public HTTPS (ingress/Caddy does that). It exists so
-# AdGuard can serve DoT on :853 (raw DNS-over-TLS, reached directly via
-# carp_vip:853 -> pf -> this jail via dns-pf-redirect, so AdGuard must terminate the
-# TLS itself). DoH is handled separately below (http.doh.insecure_enabled) since it
-# rides through `ingress`/Caddy as plain HTTP on :3000.
-# The cert is the same dns.xs4some.nl cert Caddy obtained; the dns jail gets it via a
-# read-only nullfs mount of Caddy's cert dir at /mnt/certs (see the dns role). AdGuard
-# must be reloaded when Caddy renews it.
+# Off: no certificate here. Caddy terminates HTTPS for the UI and DoH.
 tls:
-  enabled: false # see header: DoT/HTTPS need a cert, undecided
+  enabled: false
   server_name: dns.xs4some.nl
   force_https: false
   port_https: 443
@@ -206,8 +189,7 @@ filtering:
   # publicly leaves the tunnel, re-enters over the WAN, and arrives with a public source address
   # that the guard then 403s. You would have working DNS and a forbidden page.
   #
-  # Everything else the ingress fronts (the apex sites, www/de, vaultwarden, caldav, the
-  # dns DoH route) is PUBLIC, so a WireGuard client reaches it over the public address
+  # Everything else the ingress fronts (such as caldav) is PUBLIC, so a WireGuard client reaches it over the public address
   # perfectly well and needs nothing here. Rewriting those would only avoid a hairpin,
   # which already works, in exchange for more config and more ways to be wrong.
   #
@@ -219,11 +201,8 @@ filtering:
   # subdomains below are safe precisely because their MX/TXT live at the apex, not on them.
   #
   # Add a line here only when a new LAN-only route is added to the ingress Caddyfile.
-  # Rewrites to 172.16.3.5 are for services still on mnemonic's ingress. A PUBLIC
-  # service on the edge VPS needs no rewrite (its name points there); a LAN-only one on
-  # the edge rewrites to the edge's ingress jail 10.20.0.11, reached over wg-edge. caldav's rewrite was
-  # dropped when it moved (2026-11-28), along with photos.xs4some.nl (old Immich name);
-  # grafana.xs4some.nl had been added in the UI and is now recorded here.
+  # A PUBLIC service on the edge needs no rewrite (its name points there); a LAN-only one
+  # rewrites to 172.16.3.50, the router address that forwards to Caddy on the edge.
   rewrites:
     - domain: byld.readefries.nl
       answer: 172.16.3.50 # edge ingress via the router VIP (rb5009-edge-vip.rsc; since 2026-12-02)

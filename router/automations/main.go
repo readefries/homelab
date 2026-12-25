@@ -22,10 +22,8 @@
 // The doorbell's quiet hours are deliberately NOT here: they run on the doorbell itself
 // (ESPHome), so they keep working with this service or the network down.
 //
-// Config: $AUTOMATIONS_CONFIG, default /usr/local/etc/automations.json (rendered by the
-// `automations` Ansible role).
-//
-// Go port of the former freebsd-final:jails/automations/files/automations.py.
+// Config: $AUTOMATIONS_CONFIG, default /usr/local/etc/automations.json
+// (router/automations/automations.json in this repo).
 package main
 
 import (

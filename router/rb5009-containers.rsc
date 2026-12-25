@@ -1,11 +1,8 @@
-# Containers on the RB5009: AdGuard Home (DNS) and Mosquitto (MQTT), taking over from
-# the dns and mqtt jails on mnemonic. Full runbook (device-mode, disk, upload, test,
-# cutover, rollback): router/README.md, "Containers".
+# Containers on the RB5009: AdGuard Home (DNS) and Mosquitto (MQTT). Full runbook
+# (device-mode, disk, upload, test): router/README.md, "Containers".
 #
-# This script is the STAGING deploy: both containers come up on spare addresses
-# (172.16.3.40 / .41 and their ::40 / ::41 twins) next to the still-running jails, so
-# they can be tested without touching a single client. The cutover to .7 / .15 is a
-# separate script (rb5009-containers-cutover.rsc), run only after the tests pass.
+# They come up on the addresses every client uses: DHCP and RA hand out .7 / ::7, all
+# MQTT clients use .15.
 #
 # Preconditions (see the runbook; this script does NOT do these):
 #   - the container package is installed (done 2026-11-12) AND device-mode allows it:
@@ -36,10 +33,10 @@ add name=usb1/containers/layers type=directory
 
 # --- Network ---------------------------------------------------------------------
 /interface veth
-add name=veth-adguard address=172.16.3.40/22,2a02:a457:f2c0::40/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: adguard (staging .40, cutover -> .7)"
-add name=veth-mosquitto address=172.16.3.41/22,2a02:a457:f2c0::41/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: mosquitto (staging .41, cutover -> .15)"
+add name=veth-adguard address=172.16.3.7/22,2a02:a457:f2c0::7/64 \
+    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: adguard"
+add name=veth-mosquitto address=172.16.3.15/22,2a02:a457:f2c0::15/64 \
+    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: mosquitto"
 
 /interface bridge port
 add bridge=bridge interface=veth-adguard pvid=1 comment="container: adguard"
@@ -53,14 +50,11 @@ add list=mosquitto src=usb1/mosquitto/config dst=/mosquitto/config comment="mosq
 add list=mosquitto src=usb1/mosquitto/data dst=/mosquitto/data comment="mosquitto persistence"
 
 # --- Containers ----------------------------------------------------------------------
-# Images were pinned to the versions the jails ran (AdGuard 0.107.79, Mosquitto 2.1.2),
-# so the config schema/behaviour was identical on day one; AdGuard is on v1.0.2 since
-# 2026-12-07 and Mosquitto on 2.1.4 since 2026-11-27. Bump deliberately: a daily
-# check on mnemonic alerts on new releases; the steps are in router/README.md,
-# "Updating the images". The tags are also in router_container_images in group_vars.
+# Bump the pinned tags deliberately: the edge reports new releases on ntfy, the steps are
+# in router/README.md, "Updating the images". The tags are also in
+# router_container_images in group_vars.
 #
-# memory-high is a soft cap (reclaim pressure, not OOM-kill): the jails used ~85 MB
-# (AdGuard) and a few MB (Mosquitto); the router has ~860 MB free. Routing must win.
+# memory-high is a soft cap (reclaim pressure, not OOM-kill). Routing must win.
 #
 # dns= is the container's own /etc/resolv.conf — only used for pulling filter lists
 # before AdGuard's own resolver is up, so point it at Quad9, never at AdGuard itself.

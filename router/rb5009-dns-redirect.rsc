@@ -1,5 +1,5 @@
 # Redirect plain DNS that LAN clients send to hard-coded public resolvers (Google)
-# to the dns jail instead, so blocklists/rewrites apply to devices that ignore the
+# to AdGuard instead, so blocklists/rewrites apply to devices that ignore the
 # DHCP/RA-provided resolver. Run once after rb5009-cutover.rsc:
 #   /import file=rb5009-dns-redirect.rsc verbose=yes
 #
@@ -15,7 +15,7 @@
 add list=hijacked-dns address=8.8.8.8 comment="Google DNS"
 add list=hijacked-dns address=8.8.4.4 comment="Google DNS"
 
-# The dns jail itself is excluded so it can never loop into itself (it forwards to
+# AdGuard itself is excluded so it can never loop into itself (it forwards to
 # Quad9 over DoT on 853 today, so it wouldn't match anyway).
 #
 # No extra srcnat needed: the existing "hairpin" masquerade (LAN -> LAN out the bridge)
@@ -23,8 +23,8 @@ add list=hijacked-dns address=8.8.4.4 comment="Google DNS"
 # sees it come from 8.8.8.8. Side effect: AdGuard logs these queries as coming from
 # the router (172.16.3.254), not the client.
 /ip firewall nat
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!172.16.3.7 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-addresses=172.16.3.7 comment="redirect Google DNS -> dns jail"
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!172.16.3.7 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-addresses=172.16.3.7 comment="redirect Google DNS -> dns jail"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!172.16.3.7 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-addresses=172.16.3.7 comment="redirect Google DNS -> AdGuard"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!172.16.3.7 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-addresses=172.16.3.7 comment="redirect Google DNS -> AdGuard"
 
 # --------------------------------------------------------------------------- IPv6
 /ipv6 firewall address-list
@@ -32,8 +32,8 @@ add list=hijacked-dns address=2001:4860:4860::8888/128 comment="Google DNS"
 add list=hijacked-dns address=2001:4860:4860::8844/128 comment="Google DNS"
 
 /ipv6 firewall nat
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> dns jail"
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> dns jail"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> AdGuard"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> AdGuard"
 # IPv6 has no hairpin rule yet (nothing else needed one): without this, ::7 would answer
 # the client directly from ::7 and the client would drop a reply it expected from Google.
 # Only redirected traffic is routed back out the bridge; ordinary LAN -> ::7 is bridged

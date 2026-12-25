@@ -10,12 +10,12 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-prestage.rsc`](rb5009-prestage.rsc) | Any time while the UCG still routes. Changes nothing on the LAN. |
 | [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
 | [`rb5009-wan-ether1.rsc`](rb5009-wan-ether1.rsc) | **Applied 2026-12-25.** One-off move of the WAN from the SFP module to `ether1` on the running router. Not needed after a reset. |
-| [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to the dns jail. Add more resolvers via the `hijacked-dns` address lists. |
+| [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to AdGuard. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 | [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
-| [`rb5009-wireguard-edge.rsc`](rb5009-wireguard-edge.rsc) | Site-to-site WireGuard (`wg-edge`) to the edge VPS. Its own interface, in no interface list: the edge may only reach the home jails, LAN/WireGuard may reach the edge. Header has the design and the follow-up on the edge. |
-| [`rb5009-netwatch.rsc`](rb5009-netwatch.rsc) | **Applied 2026-11-12.** Router-side ntfy alerts when mnemonic, DNS (the adguard container) or ingress stops answering — the one alert path that doesn't run on mnemonic. Fill in `<NTFY_TOPIC>` first. |
-| [`rb5009-containers.rsc`](rb5009-containers.rsc), [`-cutover`](rb5009-containers-cutover.rsc), [`-rollback`](rb5009-containers-rollback.rsc) | AdGuard Home + Mosquitto as containers on the router, replacing the dns and mqtt jails — see "Containers" below. |
+| [`rb5009-wireguard-edge.rsc`](rb5009-wireguard-edge.rsc) | Site-to-site WireGuard (`wg-edge`) to the edge VPS. Its own interface, in no interface list: the edge may only reach the services on the router, LAN/WireGuard may reach the edge. Header has the design. |
+| [`rb5009-netwatch.rsc`](rb5009-netwatch.rsc) | **Applied 2026-11-12.** Router-side ntfy alerts when the edge VPS, DNS (the adguard container) or Caddy on the edge stops answering — the one alert path that doesn't run on the edge. Fill in `<NTFY_TOPIC>` first. |
+| [`rb5009-containers.rsc`](rb5009-containers.rsc) | AdGuard Home + Mosquitto as containers on the router — see "Containers" below. |
 
 Written against RouterOS **7.24.4** (the router runs **7.25** since 2026-11). Both files are **run-once** (`add` lines aren't
 idempotent). To re-apply after changes, edit the live config, or reset and re-import
@@ -30,8 +30,8 @@ rebuild from this repository instead (not tested on a real reset yet):
    `LAN`/`WAN` lists. Connect to `ether2`–`ether8`, on `192.168.88.1`. `ether1` is WAN.
 2. Upload and import `rb5009-prestage.rsc`, then `rb5009-cutover.rsc`, with KPN's fibre
    box cabled to `ether1`. Reconnect on `172.16.3.254`.
-3. Import the other scripts from the table that are in use. `rb5009-wan-ether1.rsc`,
-   `rb5009-containers-cutover.rsc` and `-rollback` are for one-off moves.
+3. Import the other scripts from the table that are in use, not
+   `rb5009-wan-ether1.rsc`: that was a one-off move.
 
 Not in any script: the admin password and SSH keys, NTP servers, static DHCP leases, and
 the `limit-200mbit-upload` queue.
@@ -49,9 +49,8 @@ setup, and it's WAN-side.
 
 **LAN**: one flat untagged `172.16.0.0/22` on the bridge, no VLANs.
 
-- **Gateway**: `172.16.3.254`. mnemonic has it as a static `defaultrouter`, so it has to
-  stay this.
-- **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and mnemonic's static `.0.8`/`.0.244`.
+- **Gateway**: `172.16.3.254`.
+- **DHCP**: the bottom `/23`, minus `.0.1–.0.19` and `.0.244`, kept free for static addresses.
   DNS `172.16.3.7`, option 43 → UniFi controller `172.16.31.1`; the temporary
   `10.20.0.22:8080` DNAT bridge is managed by
   `rb5009-unifi-controller.rsc`.
@@ -60,12 +59,9 @@ setup, and it's WAN-side.
     DHCPv6 server.
   - The /64 must stay subnet 0. AdGuard's `::7` lives in it.
 
-**DNS for clients**: the `dns` jail directly (`.7` / `::7`), not the CARP VIP (`.5` /
-`::5`). With one host the VIP only adds a pf redirect hop. It would matter again only if
-a second host comes back.
+**DNS for clients**: AdGuard, a container on the router (`.7` / `::7`).
 
-**Inbound, IPv4**: no static port forwards; public services run on the edge host. The
-ones to mnemonic and its ingress were dropped from the scripts on 2026-12-25.
+**Inbound, IPv4**: no static port forwards; public services run on the edge host.
 **UPnP** (IPv4 only) stays on for gaming consoles and Syncthing: LAN devices open their own
 forwards, and the forward chain accepts them through the same
 `connection-nat-state=dstnat` rule. Check what's currently open with
@@ -120,13 +116,11 @@ later adding a broader accept rule.
 /ping 2620:fe::fe count=3
 ```
 
-From mnemonic, check `netstat -rn -f inet6 | grep default`. The default route should
-now point at the RB5009's link-local address. If it still shows the UCG's
-(`fe80::1e0b:8bff:fe16:fb9d`), it ages out on its own; `rtsol rge0` forces it now.
+On a LAN host, check `ip -6 route show default`. It should point at the RB5009's
+link-local address. An old one of the UCG ages out on its own.
 
 From **outside** (phone on mobile data, IPv6 on):
 
-- `https://xs4some.nl` loads, over both IPv4 and IPv6.
 - `dig @86.83.157.220 example.com` and `dig @2a02:a457:f2c0::7 example.com` both
   **time out**. That's the abuse-call check.
 
@@ -159,7 +153,7 @@ uplinks (`gongkast`/`ether2`, `wurkplak`/`ether3`, identified via DHCP hostname 
 `/interface bridge host print`). Guests get internet only:
 
 - **No LAN reachability at all**, including no internal DNS — DHCP hands out Quad9
-  (`9.9.9.9`/`149.112.112.112`) directly, so guests never touch the `dns` jail or
+  (`9.9.9.9`/`149.112.112.112`) directly, so guests never touch AdGuard or
   anything else internal. The existing DNS-redirect hijack
   ([`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc)) doesn't apply either: it
   matches `in-interface=bridge`, and guest traffic's in-interface is `vlan-guest`,
@@ -189,14 +183,14 @@ creation above — nothing broadcasts VLAN 20 over the air yet.
 ## WireGuard
 
 [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) adds `wg-home`: remote access to the
-LAN, terminated on the router so it keeps working while mnemonic is down. It replaces
+LAN, terminated on the router so it depends on no other host. It replaces
 Tailscale and, once everyone has moved, Back To Home. The design notes are in the
 script's header. In short:
 
 - UDP **51820** on the fixed IPv4 `86.83.157.220` and over IPv6.
 - Tunnel `172.16.30.0/24` + `2a02:a457:f2c0:30::/64`, router `.254` / `::1`.
 - **Split tunnel**: clients route `172.16.0.0/22`, `172.16.30.0/24` and the `/48`
-  only. DNS is the dns jail (`.7` / `::7`), so filtering and LAN-only names work.
+  only. DNS is AdGuard (`.7` / `::7`), so filtering and LAN-only names work.
 - `wg-home` is in the `LAN` interface list. `172.16.30.0/24` is added to the Caddy
   `@lan` matchers and AdGuard's `allowed_clients`; the IPv6 range was already covered by
   the `/48`.
@@ -215,7 +209,7 @@ holds the device's private key, so delete it once imported. Lost device:
 `/interface wireguard peers remove [find name=<peer>]`.
 
 **Phones with the AdGuard app**: Android and iOS allow one active VPN, and AdGuard
-uses that slot. With WireGuard on, filtering comes from the home dns jail instead;
+uses that slot. With WireGuard on, filtering comes from AdGuard at home instead;
 switch WireGuard off and AdGuard back on when you don't need home.
 
 **Verify** from a phone on mobile data with WireGuard on: `https://grafana.xs4some.nl`
@@ -229,9 +223,8 @@ of the script). Its client private key was printed to a terminal session on
 
 ## Containers
 
-AdGuard Home and Mosquitto move from the `dns` and `mqtt` jails on mnemonic into
-containers on the router. DNS and MQTT then keep working when mnemonic is down, and
-it's the first step towards not needing mnemonic at all.
+AdGuard Home, Mosquitto and a few small services run as containers on the router, so DNS
+and MQTT depend on no other host.
 
 - **Storage**: a 2.5" WD USB disk on `usb1` (ext4) holds everything: images, layers,
   config, AdGuard's query log and stats, Mosquitto's persistence. The router's internal
@@ -239,20 +232,16 @@ it's the first step towards not needing mnemonic at all.
   container writes would wear it out). If the disk drops out at random, it's
   underpowered on the one USB port: use a Y-cable or a powered hub.
 - **Addresses**: each container has a veth that is a plain port of the LAN bridge, so it
-  is just another LAN host. After cutover they hold the jails' addresses
-  (`172.16.3.7` / `::7` for AdGuard, `172.16.3.15` / `::15` for Mosquitto), which is
-  what DHCP, RA, WireGuard clients and every MQTT client already use. No client
-  changes.
-- **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (derived from the
-  jail's; its header lists the differences) and
+  is just another LAN host. AdGuard has `172.16.3.7` / `::7` and Mosquitto
+  `172.16.3.15` / `::15`: what DHCP, RA, WireGuard clients and every MQTT client use.
+- **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (its
+  header explains the choices) and
   [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
-- **Images** are pinned: `adguard/adguardhome:v1.0.2` (since 2026-12-07; the jail ran
-  v0.107.79) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27; the jail ran 2.1.2;
+- **Images** are pinned: `adguard/adguardhome:v1.0.2` (since 2026-12-07) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27;
   `-alpine` is the base image, the 2.1 series has no other tags). A daily
   check alerts when there are newer ones; see [Updating the images](#updating-the-images).
 
-**Status: cut over 2026-11-12.** The containers hold `.7` / `.15`; the old
-mnemonic jails were retired with that host.
+**Live since 2026-11-12.**
 
 ### P1 meter (2026-12-01)
 
@@ -265,9 +254,8 @@ pyserial's RFC 2217 handshake gets rejected, so clients use `socket://`), limite
 [`p1meter/build.sh`](p1meter/build.sh) from this directory's Go source; the binary is
 static, so the image is plain Alpine), on veth
 `172.16.3.42`, config mounted from `usb1/p1meter` ([`p1meter/p1meter.json`](p1meter/p1meter.json),
-no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The old
-`p1meter` jail is retired. The daily `router_container_images` check watches its
-base image (`alpine:3.24.4`, also pinned in the Containerfile). Bump: Containerfile
+no secrets). Applied with [`rb5009-p1meter.rsc`](rb5009-p1meter.rsc). The
+daily `router_container_images` check watches its base image (`alpine:3.24.4`, also pinned in the Containerfile). Bump: Containerfile
 + group_vars tag, `p1meter/build.sh push`, then on the router `/container stop p1meter`,
 `/container set [find name=p1meter] remote-image=codeberg.org/readefries/p1meter:<new tag>`
 (triggers the repull), wait for `download/extract done`, `/container start p1meter`.
@@ -286,10 +274,10 @@ anything a client writes until it has announced the COM-PORT option, and doubles
 listens on `127.0.0.1:7003` and bridges it. Config
 ([`zigbee2mqtt/configuration.yaml`](zigbee2mqtt/configuration.yaml), no secrets) and
 state live in `usb1/zigbee2mqtt` (mounted as `/app/data`); the container runs at
-`172.16.3.16` like the jail, so ingress (`zigbee.xs4some.nl`) and MQTT topics are unchanged.
-Applied with [`rb5009-zigbee2mqtt.rsc`](rb5009-zigbee2mqtt.rsc); the jail is stopped
-(`boot off`). The network (key, PAN ID, channel) lives in the ConBee's flash, so the
-container resumed it without re-pairing. Z2M 2.x also writes `coordinator_backup.json`
+`172.16.3.16`, where Caddy proxies `zigbee.xs4some.nl` to.
+Applied with [`rb5009-zigbee2mqtt.rsc`](rb5009-zigbee2mqtt.rsc). The network
+(key, PAN ID, channel) lives in the ConBee's flash, so a new container resumes it without
+re-pairing. Z2M 2.x also writes `coordinator_backup.json`
 for deconz, which is the exportable copy of those. The daily image check watches the
 upstream `koenkk/zigbee2mqtt` tag; bump it as for p1meter (Containerfile tag, group_vars,
 `build.sh push`, `/container set ... remote-image=`).
@@ -312,14 +300,13 @@ user; restoring means dropping the `.txt` suffix.
 
 The hallway motion light and sunset/sunrise outside light are a
 fifth container, `codeberg.org/readefries/automations` (arm64, built by
-[`automations/build.sh`](automations/build.sh) from this directory's Go source — a port
-of the retired jail's `automations.py`; the zoneinfo database is embedded in the binary
+[`automations/build.sh`](automations/build.sh) from this directory's Go source; the zoneinfo database is embedded in the binary
 via `time/tzdata`, so the Alpine base needs nothing extra), on veth `172.16.3.44`, config
 mounted from `usb1/automations` ([`automations/automations.json`](automations/automations.json),
 no secrets). Applied with [`rb5009-automations.rsc`](rb5009-automations.rsc). Stateless,
 so not in the backup jobs. It shares the base image and tag with p1meter, so the daily
-check watches it through `router_container_images.p1meter`: bump both Containerfiles
-together. The `automations` jail is stopped (`boot off`).
+check watches it through `router_container_images.alpine`: bump the Containerfiles
+together.
 
 A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
@@ -363,14 +350,13 @@ The router backs itself up to Filen with a sixth container, `codeberg.org/readef
 (`rclone/rclone` plus [`backup/backup.sh`](backup/backup.sh), run by crond; built by
 [`backup/build.sh`](backup/build.sh); applied with [`rb5009-backup.rsc`](rb5009-backup.rsc)). It
 mounts `usb1/zigbee2mqtt`, `usb1/adguard/conf` and `usb1/mosquitto/data` **read-only** and, every night at
-01:00 UTC, tars each, uploads `backup-<timestamp>.tar.gz` to `filen:/backups/<name>/` (the same folders
-the backup jail used, so the history continues) and prunes after 30 days. Jobs are in
+01:00 UTC, tars each, uploads `backup-<timestamp>.tar.gz` to `filen:/backups/<name>/` and prunes after 30 days. Jobs are in
 [`backup/jobs.conf`](backup/jobs.conf). The AdGuard `work/` dir (querylog, stats, filter lists) is left out
 on purpose; the p1meter and automations containers have no state (their config is in this repo).
 It runs one backup at first start (when `usb1/backup/status` is empty) and `backup.sh now` runs one on demand.
 
-Credentials: `usb1/backup/config/rclone.conf` (the `filen` remote with already-obscured credentials; copy it
-from the old backup jail or render it with `rclone obscure` from the vault's `filen_*`) and `ntfy-topic`
+Credentials: `usb1/backup/config/rclone.conf` (the `filen` remote with already-obscured credentials; render
+it with `rclone obscure` from the vault's `filen_*`) and `ntfy-topic`
 sit on the USB disk, whose SMB/media sharing must stay off. They are not in the image or the repo.
 
 Monitoring, in two places: the container sends an ntfy alert itself when a job fails (with the reason in
@@ -387,8 +373,7 @@ in its entrypoint can go at the next Z2M bump.
 
 A seventh container, `codeberg.org/readefries/router-shell` (Alpine + sshd + the usual tools,
 [`shell/`](shell/), applied with [`rb5009-shell.rsc`](rb5009-shell.rsc)), at `172.16.3.46`, so
-there is a way into the LAN that depends on no other host (`ssh router` used to jump through
-mnemonic). Key-only login for the user `readefries` (`usb1/shell/config/authorized_keys`, the
+there is a way into the LAN that depends on no other host. Key-only login for the user `readefries` (`usb1/shell/config/authorized_keys`, the
 sshd host key is generated next to it on first start), no password, no root login; `doas` gives
 root inside the container. Tools: bash, tmux, curl, jq, dig, mosquitto_pub/sub, nc, mtr, iperf3,
 nmap, rsync, tcpdump, ping, telnet.
@@ -396,21 +381,21 @@ nmap, rsync, tcpdump, ping, telnet.
 ```
 ssh readefries@172.16.3.46                              # a shell, from the LAN or over WireGuard
 ssh -J readefries@172.16.3.46 admin@172.16.3.254        # the router, key stays on your machine
-ssh -J readefries@172.16.3.46 readefries@172.16.0.8     # any other host in the network
+ssh -J readefries@172.16.3.46 debian@172.16.31.1        # the edge, or any other host in the network
 ```
 
 It sits on the LAN with its own address, so it reaches everything the LAN reaches, including the
-edge's jails over wg-edge: the key opens the network, treat it that way. The edge VPS itself can't
+edge over wg-edge: the key opens the network, treat it that way. The edge VPS itself can't
 reach it (a forward rule in the script drops wg-edge -> `.46`). The router only allows ssh from the LAN
 `/22`, so this container is also the way to the router CLI from WireGuard (`172.16.30.0/24` is not
-allowed to ssh to the router directly). The Alpine tag is in `router_container_images.shell`; to
+allowed to ssh to the router directly). The Alpine tag is in `router_container_images.alpine`; to
 update: bump the Containerfile, `shell/build.sh push`, `/container set shell remote-image=...`.
 Found while building it: sshd refuses a home directory that is group/other-writable, which is how
 RouterOS creates mounted directories, so the entrypoint sets the mode.
 
 ### Edge services on a LAN address (2026-12-02)
 
-The edge's jails are in `10.20.0.0/24`, and a phone on mobile data has a carrier address like
+The edge's services used to be in `10.20.0.0/24`, and a phone on mobile data has a carrier address like
 `10.180.x.x/8` whose on-link route covers all of `10.0.0.0/8`: it sent traffic for `10.20.0.11`
 out over cellular, even on wifi (the Jolla's Immich app timed out until the modem was off;
 confirmed with the interface counters and by the route vanishing in airplane mode). So AdGuard
@@ -423,15 +408,11 @@ router, shell container and WireGuard clients still works; regenerated client co
 include `172.16.31.0/24` so Syncthing can use `172.16.31.1:22000` from anywhere over
 WireGuard.
 
-### DoT: dropped (2026-11-12)
+### DoT and DoH
 
-The jail served DoT (853, also forwarded from the WAN) with Caddy's `dns.xs4some.nl`
-cert. The container has no cert and `tls.enabled` is off, so DoT is gone; WireGuard
-covers being away from home. The WAN 853 NAT rule and the `::5:853` forward rule were
-removed. Plain DNS and DoH keep working: Caddy proxies `/dns-query` (and, LAN-only, the
-admin UI) to `.7:3000`, and `dns.xs4some.nl` rewrites to Caddy (`.5`) on the LAN like
-every other name, because the container serves plain HTTP only, not HTTPS on `.7:443`
-as the jail did.
+There is no certificate on the router, so AdGuard serves no DoT; WireGuard covers being
+away from home. Plain DNS works, and Caddy on the edge proxies DoH (`/dns-query`) and the
+admin UI at `dns.xs4some.nl` to `.7:3000`, for the LAN and WireGuard only.
 
 ### Runbook (needs someone at home for steps 1–2)
 
@@ -450,40 +431,23 @@ as the jail did.
    /file add name=usb1/mosquitto/config type=directory
    /file add name=usb1/mosquitto/data type=directory
    ```
-3. **Upload** the config and scripts (from the repo root; `router` goes via mnemonic):
+3. **Upload** the config and script (from the repo root):
    ```
-   scp router/adguard/AdGuardHome.yaml router:usb1/adguard/conf/AdGuardHome.yaml
-   scp router/mosquitto/mosquitto.conf router:usb1/mosquitto/config/mosquitto.conf
-   scp router/rb5009-containers*.rsc router:
+   scp router/adguard/AdGuardHome.yaml admin@172.16.3.254:usb1/adguard/conf/AdGuardHome.yaml
+   scp router/mosquitto/mosquitto.conf admin@172.16.3.254:usb1/mosquitto/config/mosquitto.conf
+   scp router/rb5009-containers.rsc admin@172.16.3.254:
    ```
-4. **Staging deploy**: `/import file=rb5009-containers.rsc verbose=yes`. Wait until
+4. **Deploy**: `/import file=rb5009-containers.rsc verbose=yes`. Wait until
    `/container print` shows both `stopped` (pulled and extracted), then
    `/container start adguard,mosquitto`. Logs: `/log print where topics~"container"`.
-5. **Test on the staging addresses** while the jails still serve everyone:
-   - `dig @172.16.3.40 codeberg.org` and `dig @2a02:a457:f2c0::40 codeberg.org` answer.
+5. **Verify**, from the LAN and WireGuard:
+   - `dig @172.16.3.7 codeberg.org` and `dig @2a02:a457:f2c0::7 codeberg.org` answer.
    - A blocklisted name returns `0.0.0.0`, and a rewrite works:
-     `dig @172.16.3.40 grafana.xs4some.nl` gives `172.16.3.5`.
-   - From WireGuard, `dig @172.16.3.40 codeberg.org` answers (proves `allowed_clients`).
-   - `mosquitto_sub -h 172.16.3.41 -t '#' -C 1` connects (from the `mqtt` jail:
-     `sudo jexec mqtt mosquitto_sub ...`).
+     `dig @172.16.3.7 grafana.xs4some.nl` gives `172.16.3.50`.
+   - `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` (DoH via Caddy).
+   - `mosquitto_sub -h 172.16.3.15 -t '#' -C 1` connects, zigbee2mqtt's frontend shows
+     the bridge online, and Grafana's energy dashboard gets fresh P1 data.
    - `/container print` memory; `/system resource print` free memory and CPU.
-6. **Cutover** (a few seconds without DNS and MQTT). On mnemonic:
-   ```
-   sudo bastille stop dns && sudo bastille config dns set boot off
-   sudo bastille stop mqtt && sudo bastille config mqtt set boot off
-   ```
-   `boot off` matters: otherwise a mnemonic reboot brings the jails back and two hosts
-   claim `.7` / `.15`. Then on the router:
-   `/import file=rb5009-containers-cutover.rsc verbose=yes`.
-7. **Verify**: `dig @172.16.3.7` and `@2a02:a457:f2c0::7` from LAN and WireGuard,
-   `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` (DoH via Caddy), MQTT
-   clients reconnected: zigbee2mqtt's frontend shows the bridge online, Grafana's
-   energy dashboard gets fresh P1 data, and the doorbell publishes on a press.
-   `check-jails` sends one urgent alert for the stopped jails; expected until the repo
-   cleanup below.
-8. **Rollback**, if needed: `/import file=rb5009-containers-rollback.rsc verbose=yes`
-   on the router, then on mnemonic `bastille config dns set boot on`,
-   `bastille start dns` (and the same for `mqtt`).
 
 ### Updating the images
 
@@ -491,17 +455,19 @@ The images are pinned, never `latest`. A new AdGuard can rewrite `AdGuardHome.ya
 a newer schema on its first start, and an older AdGuard won't start on that file
 again, so updates happen when someone is watching, not overnight.
 
-**Knowing there is one**: nothing checks this at the moment. The daily
-`check-router-images.sh` ran on the FreeBSD edge host and went with it. The pinned
-versions are in `router_container_images` in `ansible/group_vars/all/vars.yaml`. A patch
-release is the usual bump. For a new series (AdGuard v0.107 → v1.0), read the release
-notes for config changes first.
+**Knowing there is one**: `homelab-router-images.timer` on the edge (daily, 09:15; `router-check`
+in `linux/scripts/image-update.py`) compares `router_container_images` in
+`ansible/group_vars/all/vars.yaml` with the registries and reports each new release once on
+ntfy: the newest patch release in the pinned series and, if there is one, a newer series. A
+patch release is the usual bump. For a new series, read the release notes for config changes
+first. The check never asks the router, so keep group_vars equal to what it really runs.
+See what is available now, on the edge:
+`python3 ~/homelab/linux/scripts/image-update.py router-check --dry-run`.
 
 **Bumping** works remotely, but not through WireGuard: its clients use AdGuard as
 their DNS, so with AdGuard down the tunnel looks dead (2026-11-20). Go in
 through the shell container, which needs no DNS (and works from WireGuard):
-`ssh -J readefries@172.16.3.46 admin@172.16.3.254`. (Before 2026-12-02 this went through
-mnemonic, which `ssh router` still does if your ssh config says so.)
+`ssh -J readefries@172.16.3.46 admin@172.16.3.254`.
 Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
 
 1. Read the release notes ([AdGuard Home](https://github.com/AdguardTeam/AdGuardHome/releases),
@@ -525,12 +491,12 @@ Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
    blocklisted name returns `0.0.0.0`, and
    `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` works (DoH). The web UI's
    footer shows the version. Mosquitto: zigbee2mqtt's bridge is online
-   (`check-zigbee2mqtt` alerts otherwise) and P1 data reaches Grafana.
+   and P1 data reaches Grafana.
 6. AdGuard only: if `schema_version` in the live file changed, bring the migration back
    into `adguard/AdGuardHome.yaml`. AdGuard drops comments when it rewrites the file,
    so merge the changes in rather than copying over the repo's commented version, and
    update the header's version and schema lines.
-7. Bump the tag in all three places: `rb5009-containers.rsc`, `router_container_images`
+7. Once it runs, bump the tag in all three places: `rb5009-containers.rsc`, `router_container_images`
    in group_vars, and the **Images** line above, and commit.
 
 **Rollback**: the same stop, set and start with the old tag. For AdGuard, put the saved

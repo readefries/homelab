@@ -1,4 +1,4 @@
-# P1 meter -> MQTT as a container on the RB5009 (replaces the p1meter jail).
+# P1 meter -> MQTT as a container on the RB5009.
 # Status: applied 2026-12-01. See router/README.md "P1 meter".
 #
 # Prereqs (once):
@@ -7,11 +7,10 @@
 #   - the image is published: router/p1meter/build.sh push (codeberg.org/readefries/p1meter)
 #   - /file add name=usb1/p1meter type=directory
 #     scp router/p1meter/p1meter.json router:usb1/p1meter/p1meter.json
-#   - STOP the jail first (`bastille stop p1meter` on mnemonic): two publishers on
-#     p1meter/state would interleave, and both set the retained availability topic.
+#   - no second publisher runs: two on p1meter/state would interleave, and both set the
+#     retained availability topic.
 #
-# The veth gets its own address (nothing connects *to* p1meter, so it doesn't need to
-# take over the jail's .24).
+# The veth gets its own address (nothing connects *to* p1meter).
 
 /interface veth
 add name=veth-p1meter address=172.16.3.42/22,2a02:a457:f2c0::42/64 \

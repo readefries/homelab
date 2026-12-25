@@ -2,7 +2,7 @@
 # ConBee II, whose serial port the router publishes (see rfc2217-proxy.js). Built and
 # pushed by build.sh; no RUN step, so it builds on x86 without emulation.
 # Keep the tag in step with router_container_images.zigbee2mqtt in group_vars (the
-# daily check-router-images.sh watches it).
+# daily homelab-router-images.timer watches it).
 FROM --platform=linux/arm64 docker.io/koenkk/zigbee2mqtt:2.14.4
 COPY rfc2217-proxy.js /app/rfc2217-proxy.js
 COPY entrypoint.sh /usr/local/bin/z2m-entrypoint.sh

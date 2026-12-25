@@ -1,6 +1,6 @@
 # A LAN address for the services that run on the edge VPS.
 #
-# Why: the edge's jails live in 10.20.0.0/24. A phone on mobile data gets a carrier address
+# Why: the edge's services lived in 10.20.0.0/24 then. A phone on mobile data gets a carrier address
 # like 10.180.x.x/8, whose on-link route covers ALL of 10.0.0.0/8, so it sends traffic for
 # the private edge network out over cellular instead of to this router, even while it is on wifi (found
 # 2026-12-02 on the Jolla: the Immich app timed out until the modem was off). AdGuard now

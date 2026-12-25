@@ -8,7 +8,7 @@
 #
 # AFTER this import: in the UniFi controller, create a new WiFi network with VLAN ID
 # 20 (SSID "xs4some.guest", WPA2/3 personal, Client Device Isolation ON), and apply it
-# to the APs. See freebsd-final:jails/unifi/README.md. No controller-side VLAN/port-profile change
+# to the APs. No controller-side VLAN/port-profile change
 # is needed on the APs themselves beyond the network's VLAN ID — gongkast and
 # wurkplak's uplink ports only need tagged-VLAN-20 added, which this script does on
 # the RB5009 side; the AP's own LAN port is already trunk-capable by default.
@@ -33,7 +33,7 @@ add bridge=bridge vlan-ids=20 tagged=bridge,ether2,ether3 comment="Guest WiFi VL
 /interface list member add interface=vlan-guest list=GUEST
 
 # ---------------------------------------------------------------------------- DHCP
-# Public DNS directly (Quad9), not the dns jail: guests have zero reachability to
+# Public DNS directly (Quad9), not AdGuard: guests have zero reachability to
 # anything internal, DNS included. Short lease: guest devices come and go, no reason
 # to hold addresses.
 /ip pool add name=guest ranges=172.16.20.10-172.16.20.250

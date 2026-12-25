@@ -16,8 +16,8 @@
 /interface bridge set [find name=bridge] vlan-filtering=yes
 
 # --------------------------------------------------------------------- IPv4
-# Take over the gateway address everything on the LAN already uses (mnemonic's static
-# defaultrouter, the DHCP network's gateway).
+# Take over the gateway address everything on the LAN already uses (the DHCP
+# network's gateway, static configs).
 /ip address add address=172.16.3.254/22 interface=bridge comment="LAN gateway"
 /ip route remove [find dst-address=0.0.0.0/0 gateway=172.16.3.254]
 /ip dhcp-relay remove [find name=relay1]
@@ -31,14 +31,13 @@
 /ip dhcp-server enable lan
 
 # --------------------------------------------------------------------- IPv6
-# The LAN /64 has to be subnet 0 of the /48 (2a02:a457:f2c0::/64): the jails' static
-# addresses (::5, ::7, ::11) and the published AAAA records all live in it. KPN's /48 is
+# The LAN /64 has to be subnet 0 of the /48 (2a02:a457:f2c0::/64): the containers'
+# static addresses (AdGuard's ::7) live in it. KPN's /48 is
 # fixed, so this is a static address rather than from-pool (which only *usually*
 # picks subnet 0).
 #
 # RA only, no DHCPv6: SLAAC for addresses (managed=no), RDNSS for DNS (other=no — no
-# DHCPv6 server to ask for "other" config either). DNS is the dns jail directly (::7);
-# ::5 (the CARP VIP) would just add a pf hop now that there's one host.
+# DHCPv6 server to ask for "other" config either). DNS is AdGuard (::7).
 /ipv6 settings set accept-router-advertisements=no
 /ipv6 dhcp-client enable [find comment="KPN /48 prefix delegation"]
 /ipv6 address add address=2a02:a457:f2c0::1/64 interface=bridge advertise=yes comment="LAN /64 (subnet 0 of the KPN /48)"
