@@ -1,14 +1,14 @@
 # Mail
 
 Production mail runs in the rootless Podman `mail` container on the Debian
-`edge_linux` host at `172.16.31.1`. The old Bastille configuration retained beside
-this README is historical and is not the active deployment.
+`edge_linux` host at `172.16.31.1`.
 
 The current implementation is in:
 
-- [`linux/compose.yaml`](../../linux/compose.yaml);
-- [`linux/mail/`](../../linux/mail/);
-- [`linux/README.md`](../../linux/README.md) and the `linux-edge` Ansible role.
+- [`linux/mail/`](../mail/);
+- the `mail` Quadlet unit in the
+  [`linux-edge` Ansible role](../../ansible/roles/linux-edge/templates/quadlet/);
+- [`linux/README.md`](../README.md), for the stack as a whole.
 
 ## Services
 
@@ -25,7 +25,7 @@ continues to receive most mail through Soverin using getmail.
 ## Mail flow
 
 - Mailbox definitions and aliases are versioned in
-  [`linux/mail/mailboxes.json`](../../linux/mail/mailboxes.json).
+  [`linux/mail/mailboxes.json`](../mail/mailboxes.json).
 - getmail polls the Soverin inbox as `vmail` every five minutes and passes messages
   through `mail-route.py`, which restores the original recipient.
 - Postfix delivers local mail to Dovecot over LMTP. Unknown recipients land in the
@@ -77,7 +77,7 @@ podman exec mail doveadm -c /run/mail-config/dovecot/dovecot.conf \
 Deploy through the managed role:
 
 ```sh
-cd jails/host-config/ansible
+cd ansible
 ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 ```
 

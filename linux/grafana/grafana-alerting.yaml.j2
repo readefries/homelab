@@ -1,10 +1,5 @@
-# Managed by Ansible (metrics role) — Grafana alerting, provisioned from the repo.
-# Carries the ntfy topic (a secret), hence rendered 0640 root:grafana.
-#
-# These alerts cover what the alerting role's shell checks on the host can't see. The
-# shell checks (jails down, backups stale, ZFS health, z2m bridge, podman) stay where
-# they are on purpose: they keep working when this jail is down, which no alert in here
-# can. Both send to the same ntfy topic.
+# Grafana alerting, provisioned from the repo. scripts/configure-grafana-alerting.sh fills
+# in the ntfy topic (a secret) on the host. See docs/metrics.md.
 apiVersion: 1
 
 contactPoints:
@@ -43,7 +38,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "No P1 meter readings for 15 minutes. Check the p1meter jail (service p1meter status) and the USB cable."
+          summary: "No P1 meter readings for 15 minutes. Check the p1meter container on the router and the USB cable."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }

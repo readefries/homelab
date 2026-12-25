@@ -1,5 +1,5 @@
 # P1 meter -> MQTT, as a container for the RB5009 (linux/arm64). Go port of the former
-# p1meter jail's p1meter.py (kept in jails/ as reference). Built by build.sh, which
+# p1meter jail's p1meter.py (kept in git tag freebsd-final). Built by build.sh, which
 # cross-compiles a static arm64 binary into ./ctx with a throwaway golang container, so
 # no RUN step is needed and the arm64 image builds on an x86 workstation without
 # emulation. The config (with the MQTT password) is NOT in the image: it is mounted at

@@ -1,6 +1,0 @@
-# Managed by Ansible (mail role). Score thresholds: add_header marks the mail "X-Spam: Yes"
-# (the Dovecot sieve file puts it in Junk), reject refuses it at SMTP time
-# (mail_rspamd_reject_score in host_vars; 15 is Rspamd's default). Greylisting is off.
-reject = {{ mail_rspamd_reject_score }};
-add_header = 6;
-greylist = null;

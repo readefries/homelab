@@ -32,8 +32,9 @@
 
 - Keep mail MTA-STS, TLSA and MX documentation synchronized across this repository
   and `codeberg.org/readefries/web`.
-- Move any still-useful service-specific guidance out of historical Bastille
-  runbooks into `linux/README.md` as services change.
+- Restore a daily check for new router container images: the old one ran on the FreeBSD
+  edge host. The pinned versions are in `router_container_images` (Ansible group_vars).
+- Rewrite the passages in `router/` that still describe the jails and mnemonic.
 - Periodically remove old restore snapshots only after production, backup and
   restore checks have passed for a quiet period.
 - Doorbell hardware remains retired until repaired or replaced; its ESPHome config

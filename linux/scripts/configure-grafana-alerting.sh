@@ -20,6 +20,6 @@ sed \
   -e "s|{{ ntfy_topic }}|$NTFY_TOPIC|g" \
   -e 's/{% raw %}//g' \
   -e 's/{% endraw %}//g' \
-  ../jails/host-config/ansible/roles/metrics/templates/grafana-alerting.yaml.j2 \
+  grafana/grafana-alerting.yaml.j2 \
   >data/grafana-provisioning/homelab-alerting.yaml
 chmod 0640 data/grafana-provisioning/homelab-alerting.yaml

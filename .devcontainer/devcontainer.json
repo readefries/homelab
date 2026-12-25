@@ -10,7 +10,7 @@
   },
   "remoteUser": "vscode",
   "containerEnv": {
-    "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/jails/host-config/ansible/ansible.cfg",
+    "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/ansible/ansible.cfg",
     "CONTAINER_HOST": "unix:///var/run/user/1000/podman/podman.sock",
     "DOCKER_HOST": "unix:///var/run/user/1000/podman/podman.sock"
   },

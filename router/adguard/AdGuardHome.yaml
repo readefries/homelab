@@ -1,5 +1,5 @@
 # AdGuard Home config for the `adguard` container on the RB5009 (router/README.md,
-# "Containers"). Successor to jails/dns/files/AdGuardHome.yaml — that file was the
+# "Containers"). Successor to freebsd-final:jails/dns/files/AdGuardHome.yaml — that file was the
 # source for this one; once the dns jail is retired, THIS is the only copy.
 #
 # Still a COMPLETE schema-v35 config: AdGuard does not merge a partial file with its

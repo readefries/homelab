@@ -323,7 +323,7 @@ together. The `automations` jail is stopped (`boot off`).
 
 A hallway light switched on by hand is left alone by the motion timer and switched off 30 minutes
 after it came on (`hallway_max_on_seconds` in `automations.json`; rules in
-[`jails/automations/README.md`](../jails/automations/README.md)). Image tag `20261224`.
+[`automations/README.md`](automations/README.md)). Image tag `20261224`.
 To deploy a new build: `automations/build.sh push`, then `automations/update.sh` (stops the
 container, re-adds it with the newly pinned tag — veth/mounts stay — and starts it; needs LAN ssh
 to the router).
@@ -348,8 +348,8 @@ no CTs) is read by an eighth container, `codeberg.org/readefries/envoy` ([`envoy
 `/api/v1/production` and `/api/v1/production/inverters` every minute with an Entrez **owner token**
 (`usb1/envoy/token`, a year; `ENVOY_TOKEN` in `.env.secrets`) and publishes retained JSON to Mosquitto:
 `envoy/state` (watts_now, wh_today, wh_7days, wh_lifetime, inverters_total/reporting, last_report,
-token_days_left) and `envoy/inverter/<serial>`. Telegraf in the metrics jail has two `mqtt_consumer`s for
-them (`envoy_*`, `envoy_inverter_*{serial}`); the dashboard is `jails/metrics/files/dashboards/solar.json`
+token_days_left) and `envoy/inverter/<serial>`. Telegraf on the edge has two `mqtt_consumer`s for
+them (`envoy_*`, `envoy_inverter_*{serial}`); the dashboard is `linux/grafana/dashboards/solar.json`
 ("Solar": production, grid and an *estimated* house consumption = production + P1 net import, per-panel
 output, energy per day). The inverters report about every 5 minutes, so the series are stepped; at night
 everything reads 0. ntfy alerts: token within 30 days of expiry (daily), token rejected (401), gateway
@@ -491,13 +491,11 @@ The images are pinned, never `latest`. A new AdGuard can rewrite `AdGuardHome.ya
 a newer schema on its first start, and an older AdGuard won't start on that file
 again, so updates happen when someone is watching, not overnight.
 
-**Knowing there is one**: `check-router-images.sh` on mnemonic (`alerting` role, daily
-at 09:15) compares `router_container_images` in
-`jails/host-config/ansible/group_vars/all/vars.yaml` with Docker Hub. It sends one
-ntfy alert per new release, naming the newest patch release in the pinned series and,
-if there is one, a newer series. A patch release is the usual bump. For a new series
-(AdGuard v0.107 → v1.0), read the release notes for config changes first. The check
-never queries the router, so the group_vars value has to match what it really runs.
+**Knowing there is one**: nothing checks this at the moment. The daily
+`check-router-images.sh` ran on the FreeBSD edge host and went with it. The pinned
+versions are in `router_container_images` in `ansible/group_vars/all/vars.yaml`. A patch
+release is the usual bump. For a new series (AdGuard v0.107 → v1.0), read the release
+notes for config changes first.
 
 **Bumping** works remotely, but not through WireGuard: its clients use AdGuard as
 their DNS, so with AdGuard down the tunnel looks dead (2026-11-20). Go in
@@ -533,26 +531,11 @@ Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
    so merge the changes in rather than copying over the repo's commented version, and
    update the header's version and schema lines.
 7. Bump the tag in all three places: `rb5009-containers.rsc`, `router_container_images`
-   in group_vars, and the **Images** line above. Then run `--tags alerting` so the check
-   knows, and commit.
+   in group_vars, and the **Images** line above, and commit.
 
 **Rollback**: the same stop, set and start with the old tag. For AdGuard, put the saved
 config back after the stop:
 `scp AdGuardHome.yaml.pre-bump router:usb1/adguard/conf/AdGuardHome.yaml`.
-
-### After a few quiet days: repo cleanup
-
-- Remove the `dns`, `dns-pf-redirect` and `mqtt` roles/plays, `jails/dns/`,
-  `jails/mqtt/`, their template-sync entries in `bastille-install`, `dns_jail_ip*` /
-  `mqtt_jail_ip` (keep the values where other roles use them: Caddy's DoH upstream and
-  every MQTT client still point at `.7` / `.15`), and the Caddy cert nullfs mount.
-- Done on cutover day: mnemonic is out of `dns_hosts` / `mqtt_hosts` (so check-jails
-  no longer expects the jails and a full `site.yaml` run can't start them again), and
-  `check-zigbee2mqtt.sh` uses `mosquitto_sub` on the host instead of the `mqtt` jail.
-- On mnemonic: `bastille destroy dns`, `bastille destroy mqtt`, and drop the pf rdr
-  for `.5:53` / `.5:853` (the `dns-pf-redirect` role; it points at the container now
-  and nothing uses it — DHCP and RA hand out `.7` / `::7`).
-- `rb5009-dns-redirect.rsc`: comments say "dns jail"; the target address (`.7`) stays.
 
 ## Open items
 

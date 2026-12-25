@@ -1,7 +1,0 @@
-# Managed by Ansible (caldav role). Pulls the AGOU HomeCtrl bouwagenda into Radicale
-# (hoomctrl_feed, files/hoomctrl-feed.py). The portal needs a form login, so this is
-# not a vdirsyncer feed. Hourly like the vdirsyncer feeds (different minute); only
-# errors are logged (a failed login just retries next hour).
-SHELL=/bin/sh
-PATH=/usr/local/bin:/usr/bin:/bin
-41 * * * * root set -a; . /usr/local/etc/hoomctrl-feed.env; set +a; /usr/local/bin/hoomctrl-feed.py >> /var/log/hoomctrl-feed.log 2>&1

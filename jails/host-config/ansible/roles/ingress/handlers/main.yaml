@@ -1,4 +1,0 @@
----
-- name: reload caddy
-  ansible.builtin.command: bastille cmd ingress service caddy reload
-  changed_when: true

@@ -22,7 +22,7 @@
 //
 // Quiet when everything works; errors go to stderr, exit 1.
 //
-// Go port of the former jails/caldav/files/hoomctrl-feed.py.
+// Go port of the former freebsd-final:jails/caldav/files/hoomctrl-feed.py.
 package main
 
 import (

@@ -1,5 +1,0 @@
-# Managed by Ansible (metrics role) — /etc/cron.d/vm-snapshot, 0600 (auth key).
-# Copying VictoriaMetrics' live data dir doesn't give a consistent backup, so 20 minutes
-# before the backup jail's 03:00 run this replaces yesterday's snapshot with a fresh one
-# under /var/db/victoria-metrics/snapshots/ — which is what the backup job archives.
-40 2 * * * root /usr/bin/fetch -qo /dev/null 'http://127.0.0.1:8428/snapshot/delete_all?authKey={{ metrics_vm_auth_key }}' && /usr/bin/fetch -qo /dev/null 'http://127.0.0.1:8428/snapshot/create?authKey={{ metrics_vm_auth_key }}'

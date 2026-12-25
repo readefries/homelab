@@ -1,6 +1,6 @@
 # Home automations (hallway motion light, outside light at sunset) as a container for the
 # RB5009 (linux/arm64). Go port of the former automations jail's automations.py (kept in
-# jails/ as reference). Built by build.sh, which cross-compiles a static arm64 binary
+# git tag freebsd-final). Built by build.sh, which cross-compiles a static arm64 binary
 # into ./ctx with a throwaway golang container, so no RUN step is needed and the arm64
 # image builds on x86 without emulation. Same base image (and tag) as router/p1meter:
 # keep them in step; the daily check-router-images.sh watches it through

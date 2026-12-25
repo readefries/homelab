@@ -5,7 +5,7 @@ searching and reading mail from an MCP client on the laptop. It speaks stdio: th
 client starts one container per session, nothing listens on a port.
 
 It logs in as `readefries-mcp@xs4some.nl`, which Dovecot limits to reading (see
-[`jails/mail/README.md`](../../jails/mail/README.md)). That mailbox also holds the
+[`linux/docs/mail.md`](../../linux/docs/mail.md)). That mailbox also holds the
 copies of Piter's and Hannah's mail. Whatever the tool opens goes to the AI provider,
 login codes and password resets included.
 
@@ -17,7 +17,7 @@ The mail server must know the login first: deploy the `linux-edge` role.
 podman build -t localhost/imap-mcp workstation/imap-mcp
 
 # The password, from the vault, as a Podman secret:
-cd jails/host-config/ansible
+cd ansible
 ansible -i inventory localhost -m debug -a 'var=mail_password_readefries_mcp'
 read -rs PW && printf %s "$PW" | podman secret create imap-mcp-password - ; unset PW
 ```

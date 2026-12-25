@@ -1,4 +1,0 @@
-ShareType;PathOrToken;PathMapped;Conversion;Owner;User;Permissions;EnabledByOwner;EnabledByUser;HiddenByOwner;HiddenByUser;TimestampCreated;TimestampUpdated;Properties;Actions
-{% for s in caldav_calendar_shares %}
-map;{{ s.path }};{{ s.source }};none;{{ s.owner }};{{ s.user }};{{ s.permissions }};True;True;False;False;0;0;;
-{% endfor %}

@@ -1,9 +1,0 @@
-# Managed by Ansible (zigbee2mqtt role) — installed as /etc/cron.d/z2m-watchdog in the jail.
-#
-# Replaces daemon(8)'s -r restart (see /etc/rc.conf.d/z2m for why). Starting through
-# rc re-resolves the ConBee's tty, and once a minute caps the dongle at one port cycle
-# per minute, so a failing start can no longer turn into a reset/re-enumerate loop.
-#
-# /var/db/z2m/.hold is set by the Ansible role while it rewrites the config with z2m
-# deliberately stopped, so the watchdog doesn't start it halfway through.
-* * * * * root [ -e /var/db/z2m/.hold ] || /usr/sbin/service z2m status >/dev/null 2>&1 || /usr/sbin/service z2m start >/dev/null 2>&1

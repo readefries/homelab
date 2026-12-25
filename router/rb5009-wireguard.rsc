@@ -12,8 +12,8 @@
 #   same shape as the guest VLAN's 172.16.20.0/24. The IPv6 /64 is subnet 0x30 of the
 #   KPN /48, so it already matches every "2a02:a457:f2c0::/48 = LAN" check (Caddy @lan,
 #   AdGuard allowed_clients). The IPv4 /24 is outside the LAN /22, so those checks list it
-#   explicitly (jails/host-config/ansible/roles/ingress/templates/Caddyfile.j2,
-#   jails/dns/files/AdGuardHome.yaml).
+#   explicitly (freebsd-final:jails/host-config/ansible/roles/ingress/templates/Caddyfile.j2,
+#   freebsd-final:jails/dns/files/AdGuardHome.yaml).
 # - SPLIT tunnel: clients route only the LAN, the tunnel range and the /48 through home.
 #   Plus the edge VPS's jail range 10.20.0.0/24 (since 2026-11-28): LAN-only services
 #   that moved there (unifi, ...) are reached over wg-home -> router -> wg-edge, so

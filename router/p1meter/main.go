@@ -21,7 +21,7 @@
 //
 // Config: $P1METER_CONFIG, default /usr/local/etc/p1meter.json.
 //
-// Go port of the former jails/p1meter/files/p1meter.py.
+// Go port of the former freebsd-final:jails/p1meter/files/p1meter.py.
 package main
 
 import (

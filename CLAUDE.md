@@ -11,18 +11,17 @@ Podman Compose. The MikroTik RB5009 provides the home network, WireGuard, LAN
 services and several USB-backed router containers. Public static sites and the
 MTA-STS policies are published from `codeberg.org/readefries/web`.
 
-The former FreeBSD host `mnemonic` was wiped and shipped to its new owner on
-2026-12-09. Its Bastille files, FreeBSD roles and historical runbooks remain in
-`jails/` only as reference or for the separately retained `edge` FreeBSD workloads.
-Never suggest SSH access to mnemonic, start a jail there, or treat its stopped
-rollback copies as available.
+The FreeBSD hosts are gone: `mnemonic` was wiped and shipped to its new owner on
+2026-12-09, and the VPS at the edge runs Debian now. Their Bastille jails and Ansible
+roles are only in git, at tag `freebsd-final` (`git show freebsd-final:jails/README.md`).
+Never suggest SSH access to mnemonic or treat a jail as available.
 
 ## Active Linux Deployment
 
 The maintained application stack is under `linux/`. Deploy it with:
 
 ```sh
-cd jails/host-config/ansible
+cd ansible
 ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 ```
 
@@ -66,7 +65,7 @@ Ansible installation.
 Production containers use rootless Podman, seccomp, `no-new-privileges`, explicit
 capability subsets, read-only roots and writable tmpfs/bind mounts. Preserve those
 controls when changing the Quadlet templates in
-`jails/host-config/ansible/roles/linux-edge/templates/quadlet/`.
+`ansible/roles/linux-edge/templates/quadlet/`.
 
 Linux application state is under the ignored `linux/data/` directory. The nightly
 `backup-upload.sh` snapshots state and uploads service archives to Filen. The router
@@ -77,17 +76,15 @@ Secrets live in the Ansible vault and ignored `.env.secrets`; never commit them.
 ## Repository Layout
 
 ```text
-linux/                    # active Debian/rootless Podman stack and runbooks
-jails/                    # retained FreeBSD edge/reference configuration and history
-  README.md
-  TODO.md
-  host-config/ansible/
+ansible/                  # deploys linux/ to edge_linux; vault
+linux/                    # active Debian/rootless Podman stack and runbooks (docs/)
 router/                   # RB5009 RouterOS scripts and container definitions
 workstation/              # containers for the laptop, not deployed by Ansible
+TODO.md                   # open work
 doorbell.yaml(.j2)        # ESPHome doorbell configuration
 .devcontainer/            # development environment with Ansible and Podman socket
 ```
 
 Treat current `linux/` and `router/` documentation as operational truth. Treat
-references to mnemonic, k3s, or old Bastille deployments in retained historical
-files as migration notes, not active infrastructure.
+references to mnemonic, jails, k3s or Bastille in it as migration notes, not active
+infrastructure.

@@ -1,5 +1,5 @@
 # RB5009 wg-edge: site-to-site WireGuard to the edge VPS (edge.xs4some.nl, OVH), which
-# takes over services from mnemonic (jails/TODO.md, "retire mnemonic").
+# takes over services from mnemonic.
 #
 #   /import file=rb5009-wireguard-edge.rsc verbose=yes
 #
@@ -50,8 +50,8 @@ add chain=input action=accept protocol=udp in-interface=wg-edge src-address=172.
 # ------------------------------------------------------------ afterwards
 # Hand the router's public key to the edge, then run the edge play again:
 #   /interface wireguard print where name=wg-edge
-#   -> public-key into edge_wg_router_pubkey in jails/host-config/ansible/host_vars/edge.yaml
-#   ansible-playbook -i inventory site.yaml --limit edge --become-method=community.general.doas
+#   -> public-key into edge_wg_router_pubkey in ansible/host_vars/edge_linux.yaml
+#   ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 # Verify: /interface wireguard peers print where interface=wg-edge shows a recent
 # last-handshake, `ping 172.16.31.1` from the router, and from the edge
 # `ping 172.16.31.254` and `nc -zv 172.16.3.11 443` (ingress at home).

@@ -1,9 +1,7 @@
 ---
-# Ansible collections the playbooks in this repo depend on (beyond ansible.builtin).
-# Installed automatically by .devcontainer/postcreate.sh; by hand:
-#   ansible-galaxy collection install -r jails/host-config/ansible/requirements.yml
+# Ansible collections the playbook depends on (beyond ansible.builtin). Installed
+# automatically by .devcontainer/postcreate.sh; by hand:
+#   ansible-galaxy collection install -r ansible/requirements.yml
 collections:
-  - name: community.general # sysrc, pkgng, ... (FreeBSD host/jail tasks)
-    version: ">=14.0.0,<15.0.0"
   - name: ansible.posix
     version: ">=2.2.0,<3.0.0"

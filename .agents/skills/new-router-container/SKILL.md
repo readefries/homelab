@@ -51,19 +51,16 @@ and a section in `router/README.md`. Before writing anything, read
      `memory-high`, and a comment pointing at the README.
   5. Trailing note: wait for `status=stopped` in `/container print`, then
      `/container start <name>`.
-- If the container **replaces a jail**, keep the jail's IP on the veth so
-  clients need no changes, stop the jail with `boot off`, and comment its
-  play out of `site.yaml` (rollback copy stays).
+- If the container **replaces another service**, keep its IP on the veth so
+  clients need no changes, and stop the old one first.
 
-## Image-watch registration
+## Image registration
 
-`check-router-images.sh` (edge, daily 09:15, ntfy alert) compares pinned
-tags with upstream. Add the container's **base image** (or upstream image)
-to `router_container_images` in
-`jails/host-config/ansible/group_vars/all/vars.yaml` — this file is the
-repo's record of what's pinned — then deploy with
-`--tags alerting`. Bumping a version means three places together: this var,
-the Containerfile, and the running container.
+Add the container's **base image** (or upstream image) to
+`router_container_images` in `ansible/group_vars/all/vars.yaml`: the repo's
+record of what's pinned. Nothing reports new releases at the moment. Bumping a
+version means three places together: this var, the Containerfile, and the
+running container.
 
 ## Deploy flow
 

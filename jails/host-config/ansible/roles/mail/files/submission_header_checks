@@ -1,3 +1,0 @@
-# Managed by Ansible (mail role): drop the submitting client's own Received: line, so
-# the client's (home or mobile) IP address isn't passed on to the recipient via Soverin.
-/^Received: from .* by mail\.xs4some\.nl \(Postfix\) with ESMTPSA/ IGNORE

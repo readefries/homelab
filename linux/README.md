@@ -26,7 +26,7 @@ automations and envoy as RouterOS containers.
 ## Managed deployment
 
 ```sh
-cd jails/host-config/ansible
+cd ansible
 ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
 ```
 
@@ -262,9 +262,7 @@ Then run **Administration → Jobs → Generate Thumbnails → Missing** and
 
 ## Mail
 
-See [`jails/mail/README.md`](../jails/mail/README.md) for the active Linux
-mail runbook; the path is retained to avoid breaking existing links, but the
-implementation is no longer a Bastille jail.
+See [docs/mail.md](docs/mail.md) for the runbook.
 
 The current DANE TLSA hash is:
 
@@ -274,6 +272,10 @@ _25._tcp.mail.xs4some.nl. TLSA 3 1 1
 ```
 
 Verify it against Caddy's current certificate before changing DNS/MX state.
+
+## Metrics
+
+See [docs/metrics.md](docs/metrics.md) for the dashboards, alerts and Grafana login.
 
 ## Syncthing and Filen
 

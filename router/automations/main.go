@@ -25,7 +25,7 @@
 // Config: $AUTOMATIONS_CONFIG, default /usr/local/etc/automations.json (rendered by the
 // `automations` Ansible role).
 //
-// Go port of the former jails/automations/files/automations.py.
+// Go port of the former freebsd-final:jails/automations/files/automations.py.
 package main
 
 import (

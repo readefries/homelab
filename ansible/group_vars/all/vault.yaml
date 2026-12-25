@@ -151,7 +151,7 @@ codeberg_runner_token: !vault |
           36343363393836663564383863643361623831653763653636366536643665633361353437646262
           3130323366653237366366336630316132363235633538323132
 
-# Vaultwarden's own /admin panel token — see jails/vaultwarden/README.md. Gated
+# Vaultwarden's own /admin panel token. Gated
 # LAN-only at the ingress Caddy layer too; this is the second layer underneath that.
 vaultwarden_admin_token: !vault |
           $ANSIBLE_VAULT;1.1;AES256
@@ -191,7 +191,7 @@ p1meter_mqtt_password: !vault |
           3135356636316437640a633536663961613130336338666531623934396266303231356333326461
           61323663343336396265626335366337326265396632353438316530343433353130
 
-# metrics jail: Grafana's local break-glass admin (SSO is Pocket-ID). Only applied on Grafana's FIRST start — see jails/metrics/README.md to rotate.
+# metrics jail: Grafana's local break-glass admin (SSO is Pocket-ID). Only applied on Grafana's FIRST start — see linux/docs/metrics.md to rotate.
 metrics_grafana_admin_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           64633034616363386462363565336430326666313532366462636632326638663837396237633035

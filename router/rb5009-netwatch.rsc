@@ -6,7 +6,7 @@
 # Run once (add lines aren't idempotent; to re-run, first:
 #   /tool netwatch remove [find name~"^(edge-host|dns|edge-ingress|mnemonic-host|mnemonic-ingress)\$"] ):
 #   1. Replace <NTFY_TOPIC> below with the topic from the vault (ntfy_topic in
-#      jails/host-config/ansible/group_vars/all/vault.yaml — same topic the jail
+#      ansible/group_vars/all/vault.yaml — same topic the jail
 #      alerts use). Don't commit the filled-in copy.
 #   2. /import file=rb5009-netwatch.rsc verbose=yes
 #

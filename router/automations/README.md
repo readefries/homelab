@@ -1,18 +1,9 @@
 # Automations
 
-> **Moved 2026-12-01:** this now runs as a container on the RB5009 (image
-> `codeberg.org/readefries/automations`, built from `files/automations.py` by
-> [`router/automations/build.sh`](../../router/automations/build.sh); router side in
-> [`router/rb5009-automations.rsc`](../../router/rb5009-automations.rsc), config in
-> [`router/automations/automations.json`](../../router/automations/automations.json)).
-> The old jail is retired with the mnemonic host. The implementation below is
-> historical; do not run it alongside the router container.
-
-## The original jail
-
-The original implementation ran a few Home Assistant automations as one small
-Python daemon talking to Mosquitto. The former mnemonic jail used
-`172.16.3.23`; it no longer exists.
+A few home automations as one small Go daemon ([`main.go`](main.go)) talking to Mosquitto.
+It runs as a container on the RB5009: router side in
+[`rb5009-automations.rsc`](../rb5009-automations.rsc), config in
+[`automations.json`](automations.json).
 
 | Rule | Trigger | Action |
 |---|---|---|
@@ -24,8 +15,8 @@ Python daemon talking to Mosquitto. The former mnemonic jail used
 - **Schedules and dimmer were ported from the Hue bridge on 2026-12-06**, when the six Hue
   lights and the RWL022 moved from the bridge to the ConBee/z2m. The bridge stored them as
   CLIP v2 `behavior_instance`s (its v1 `/schedules` was empty — Lampje reads v2). The full
-  dump is in the git history notes; the ported set lives in `automations.json` /
-  `automations_schedules` in group_vars so times can be tweaked without touching code.
+  dump is in the git history notes; the ported set lives in `automations.json`,
+  so times can be tweaked without touching code.
   Scene presets are approximations of the Hue scenes (the bridge's per-light v2 scene data
   does not carry over).
 
@@ -46,36 +37,14 @@ Python daemon talking to Mosquitto. The former mnemonic jail used
   current state. If you flip the outside light by hand, that holds until the next
   sunrise or sunset rather than being reverted.
 - **The doorbell's quiet hours are not here** but on the doorbell itself
-  ([`doorbell.yaml`](../../doorbell.yaml)), so they keep working with this jail or
-  the network down.
+  ([`doorbell.yaml`](../../doorbell.yaml)), so they keep working with this container
+  or the network down.
 - **Zigbee binding was tried first** (sensor → relay, no daemon) and failed: the Hue
   sensor's binding table is full with its coordinator reporting bindings. It also
   couldn't do anything sun-based.
 
-## Components
-
-- [`files/automations.py`](files/automations.py): the daemon (`py312-paho-mqtt`,
-  `py312-astral`). Runs as the jail-local `automations` user under `daemon -r`
-  (restarted if it crashes); logs go to the jail's syslog with the `automations` tag.
-- [`files/automations.rc`](files/automations.rc): rc.d script. Unprivileged via
-  rc.subr's `automations_user`, not `daemon -u`, which breaks restarts (see comment).
-- `/usr/local/etc/automations.json`: rendered by the `automations` role from group_vars
-  (`automations_*`: coordinates, timezone, hallway seconds).
-- **Coordinates are a central-Netherlands placeholder** (sunset is within about 15
-  minutes anywhere in NL). Set `automations_latitude`/`_longitude` for exact times.
-
 ## Deploy
 
-Build and apply the RB5009 container with
-[`router/automations/build.sh`](../../router/automations/build.sh) and
-[`router/rb5009-automations.rsc`](../../router/rb5009-automations.rsc).
-
-Changing a rule means editing `automations.json`, uploading it to
-`usb1/automations`, and restarting the router container. Rebuild/push the image only
-when the Python implementation changes.
-
-## Status
-
-**Historical mnemonic deployment** (2026-10-02). Connected to Mosquitto; at startup after sunset
-it switched the outside light on (`state_right: ON` confirmed on the switch). The
-hallway rule hasn't been verified with real motion yet.
+Changing a rule means editing `automations.json`, uploading it to `usb1/automations` and
+restarting the container. For a new image: [`build.sh`](build.sh) `push`, then
+[`update.sh`](update.sh).

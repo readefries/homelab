@@ -26,13 +26,11 @@
     mode: "{{ item.mode }}"
   loop:
     - { path: "{{ linux_repo }}", mode: "0700" }
-    - { path: "{{ linux_repo }}/jails/metrics/files/dashboards", mode: "0755" }
-    - { path: "{{ linux_repo }}/jails/host-config/ansible/roles/metrics/templates", mode: "0755" }
     - { path: "{{ linux_stack_dir }}", mode: "0755" }
 
 - name: Sync Linux stack source
   ansible.posix.synchronize:
-    src: "{{ playbook_dir }}/../../../linux/"
+    src: "{{ playbook_dir }}/../linux/"
     dest: "{{ linux_stack_dir }}/"
     delete: true
     use_ssh_args: true
@@ -44,21 +42,6 @@
       - "--exclude=/.env"
       - "--exclude=__pycache__/"
       - "--exclude=*.pyc"
-
-- name: Sync Linux Grafana dashboards
-  ansible.posix.synchronize:
-    src: "{{ playbook_dir }}/../../metrics/files/dashboards/"
-    dest: "{{ linux_repo }}/jails/metrics/files/dashboards/"
-    delete: true
-    use_ssh_args: true
-
-- name: Sync metrics alert template
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/roles/metrics/templates/grafana-alerting.yaml.j2"
-    dest: "{{ linux_repo }}/jails/host-config/ansible/roles/metrics/templates/grafana-alerting.yaml.j2"
-    owner: "{{ linux_user }}"
-    group: "{{ linux_user }}"
-    mode: "0644"
 
 - name: Render Linux secret environment
   ansible.builtin.template:
