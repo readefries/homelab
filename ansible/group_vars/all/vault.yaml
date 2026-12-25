@@ -34,10 +34,8 @@ filen_api_key: !vault |
           33653334363930663565353635336237353539656261623239326133313036663565313865643761
           64393531613136636635
 
-# ntfy.sh topic for the alerting role (see roles/alerting). Kept secret since
-# ntfy topics are unauthenticated pub/sub — anyone who knows the topic name can
-# read or send alerts on it. Deployed to a root-only file on each host rather
-# than hardcoded in the scripts.
+# ntfy.sh topic for all alerts. Kept secret since ntfy topics are unauthenticated
+# pub/sub: anyone who knows the name can read or send on it.
 ntfy_topic: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           30373131353837653139353234323631353431303935313566346130366433323737643038656165
@@ -47,9 +45,7 @@ ntfy_topic: !vault |
           31613531303130653636373836366266373733623734356661363334643865396231356630373732
           3339633862376138303132616636613730623830623532666233
 
-# caldav (Radicale) user passwords, one per entry in caldav_users (vars.yaml).
-# Plaintext, encrypted with ansible-vault; used by the caldav role's htpasswd-gen
-# step (delegate_to: localhost) to build the Radicale htpasswd file.
+# Radicale passwords, one per user; the linux-edge role renders them into .env.secrets.
 caldav_user_passwords:
   readefries: !vault |
             $ANSIBLE_VAULT;1.1;AES256
@@ -105,18 +101,11 @@ caldav_user_passwords:
 
 # ---------------------------------------------------------------------- immich
 #
-# Generated 2026-08-08, 40 chars of [A-Za-z0-9]. Alphanumeric ON PURPOSE: the DB
-# password is interpolated into a double-quoted shell string in immich-stack.sh.j2
-# (`-e POSTGRES_PASSWORD="..."`), and the redis one lands unquoted after
-# `requirepass` in redis.conf. Punctuation would be a shell-escaping or
-# config-parsing bug waiting to happen, and 40 alnum chars is ~238 bits regardless.
+# 40 chars of [A-Za-z0-9] on purpose: no escaping trouble in env files and URLs.
 #
-# Rotating either one is NOT just an edit here. A container's env is fixed at create
-# time, so the immich role has to RECREATE the containers (it does — it keys off the
-# rendered script changing). Postgres additionally ignores POSTGRES_PASSWORD once its
-# data directory is initialised, so rotating immich_db_password on an existing
-# install also needs an ALTER USER inside the running database.
-# Plaintext copies live in the repo-root .env.secret (gitignored).
+# Rotating immich_db_password takes more than an edit here: Postgres ignores
+# POSTGRES_PASSWORD once its data directory exists, so it also needs an ALTER USER in
+# the running database.
 immich_db_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           66326564633964353330353637623033306637323366343563346566306136306134643731393061
@@ -135,22 +124,6 @@ immich_redis_password: !vault |
           62386133663738303233303535653761353830346262613037353864636638653633366235396538
           6166653536323932323261346562656465376438386666336365
 
-# Same registration token as the k8s codeberg-runner (host-config/ansible/group_vars/
-# all/vault.yaml, in the main k3s tree) — the ciphertext block is copied verbatim
-# rather than re-vaulted, since both trees' ansible.cfg point at the same
-# vault_password_file (~/.ansible_vault_pass), so it decrypts to the identical value
-# here. Used by the codeberg-runner-bsd role to register the FreeBSD-native runner
-# under the same Codeberg account; that token's scope already covers registering
-# additional runners, no separate secret needed.
-codeberg_runner_token: !vault |
-          $ANSIBLE_VAULT;1.1;AES256
-          37333035366537333230633761656663333966346361353539626634616637346536663162633334
-          3031636239383766366630393133303062663765393562370a623262336639383364663161326661
-          32343137643335363633323134336332383333376237656133343530376265333739616566623732
-          3466373661633064380a303733333834393431373366356461633335393235373664396464316561
-          36343363393836663564383863643361623831653763653636366536643665633361353437646262
-          3130323366653237366366336630316132363235633538323132
-
 # Vaultwarden's own /admin panel token. Gated
 # LAN-only at the ingress Caddy layer too; this is the second layer underneath that.
 vaultwarden_admin_token: !vault |
@@ -164,8 +137,8 @@ vaultwarden_admin_token: !vault |
           65663135643037633837333033383563633464353030353433313738343735313963333231366365
           30393332376464346162
 
-# Vaultwarden SMTP account password (authenticated relay at smtp.soverin.net).
-# Kept vaulted for the same reason as ADMIN_TOKEN.
+# Vaultwarden SMTP account password (authenticated relay at smtp.soverin.net). Not
+# deployed: the Linux Vaultwarden has no SMTP settings yet, see TODO.md.
 vaultwarden_smtp_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           30303130643030323732313831633963306233653239623437646439613864633832653539396639
@@ -182,16 +155,7 @@ pocket_id_encryption_key: !vault |
           39663661393865376236643265396263343938643231376463643263643965633463613138306231
           3138393033623764393833313265366535363532396664653636
 
-# p1meter jail: its MQTT user on the mqtt jail broker (pwfile entry `p1meter`).
-p1meter_mqtt_password: !vault |
-          $ANSIBLE_VAULT;1.1;AES256
-          33313634303262376233363630616430326263633965383266643066386234626265643433313330
-          6465376433336431393136383632616537363438393763390a646332326635643332663264333133
-          30333135663337336532343337363439323461333963396662353634313032616266653462653336
-          3135356636316437640a633536663961613130336338666531623934396266303231356333326461
-          61323663343336396265626335366337326265396632353438316530343433353130
-
-# metrics jail: Grafana's local break-glass admin (SSO is Pocket-ID). Only applied on Grafana's FIRST start — see linux/docs/metrics.md to rotate.
+# metrics: Grafana's local break-glass admin (SSO is Pocket-ID). Only applied on Grafana's FIRST start — see linux/docs/metrics.md to rotate.
 metrics_grafana_admin_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           64633034616363386462363565336430326666313532366462636632326638663837396237633035
@@ -201,7 +165,7 @@ metrics_grafana_admin_password: !vault |
           65383932383466353432376636666434326265343666393164376532623137316133663135386237
           6431313563353366613436316632643463363933646439616138
 
-# metrics jail: VictoriaMetrics -deleteAuthKey/-snapshotAuthKey (guards the destructive APIs).
+# metrics: VictoriaMetrics -deleteAuthKey/-snapshotAuthKey (guards the destructive APIs).
 metrics_vm_auth_key: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           30333537333938653763333237353862383930363236626362386166376538353133313732626561
@@ -211,7 +175,7 @@ metrics_vm_auth_key: !vault |
           31663065333430313534623832316332613135313532646162373431336563303363663065653839
           6630646465366332376331623361323462643263383738373133
 
-# metrics jail: Grafana's OIDC client in Pocket-ID (auth.xs4some.nl), callback /login/generic_oauth.
+# metrics: Grafana's OIDC client in Pocket-ID (auth.xs4some.nl), callback /login/generic_oauth.
 metrics_grafana_oidc_client_id: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           36386464313436643963373534653330343833353431336531663830663464306364383239613661
@@ -231,7 +195,7 @@ metrics_grafana_oidc_client_secret: !vault |
           61373633313861363433636638396566386437633133646539333736303964353137336163313136
           6165383136313431386437356331326433316562356562656563
 
-# metrics jail: SNMPv3 (authPriv, SHA1/AES) credentials for the RB5009 — community `metrics`, see router/rb5009-snmp.rsc.
+# metrics: SNMPv3 (authPriv, SHA1/AES) credentials for the RB5009 — community `metrics`, see router/rb5009-snmp.rsc.
 metrics_router_snmp_auth_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           34366463306635333661363037376131323532323161356135303462323735373765386461656430
@@ -307,7 +271,7 @@ mail_password_geertje: !vault |
           3462626439326134310a333834323936303566393336323136346566323761313737363734363139
           34663033343830393735373433366130313563303337303033383830386631333137
 
-# Elizabeth's Soverin account (calendar only), used by the caldav role to relay the
+# Elizabeth's Soverin account (calendar only), used by vdirsyncer to relay the
 # kids' calendars into her phone's account until it is moved to Radicale.
 caldav_soverin_accounts:
   elizabeth:
