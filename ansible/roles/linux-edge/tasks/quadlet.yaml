@@ -145,6 +145,8 @@
     - { src: podman-auto-update.conf.j2, dest: podman-auto-update.service.d/homelab.conf }
     - { src: homelab-image-track.service.j2, dest: homelab-image-track.service }
     - { src: homelab-image-track.timer.j2, dest: homelab-image-track.timer }
+    - { src: homelab-router-images.service.j2, dest: homelab-router-images.service }
+    - { src: homelab-router-images.timer.j2, dest: homelab-router-images.timer }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -216,6 +218,7 @@
 
 # Updates run on timers, after the containers are up: podman-auto-update.timer
 # (daily, moving tags) and homelab-image-track.timer (weekly, minor bumps).
+# homelab-router-images.timer (daily) only reports, for the containers on the RB5009.
 - name: Enable image update timers
   become: false
   ansible.builtin.systemd_service:
@@ -226,3 +229,4 @@
   loop:
     - podman-auto-update.timer
     - homelab-image-track.timer
+    - homelab-router-images.timer

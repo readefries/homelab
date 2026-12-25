@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unattended container image updates for the Quadlet stack.
 
-Two mechanisms, one lock, one report channel (ntfy):
+Two mechanisms, one lock, one report channel (ntfy), plus a check for the router:
 
   auto-update  Run by podman-auto-update.service (daily). Wraps
                `podman auto-update`, which follows moving tags (caddy:2-alpine,
@@ -23,6 +23,11 @@ Two mechanisms, one lock, one report channel (ntfy):
                with are removed. Prints JSON: {"removed": [...], "drift": [...]}.
 
   status       Print pin, effective tag and drift per tracked container.
+
+  router-check Run by homelab-router-images.timer (daily). Only reports: tells once
+               per new release that an image the RB5009 runs (or that ours are built
+               on) has a newer tag. The pins are router_container_images in
+               ansible/group_vars/all/vars.yaml; the router itself isn't asked.
 
 The configuration (pins and patterns) is rendered by Ansible from
 roles/linux-edge/defaults/main.yaml into ~/.config/homelab/image-track.json.
@@ -125,6 +130,7 @@ def drift_messages(cfg):
 
 
 def notify(cfg, title, lines, priority="default", tags="package"):
+    """Print the message and send it to ntfy; True when ntfy accepted it."""
     body = "\n".join(lines)
     print(f"{title}\n{body}")
     topic = None
@@ -137,7 +143,7 @@ def notify(cfg, title, lines, priority="default", tags="package"):
         print(f"cannot read {cfg['secrets_file']}: {exc}", file=sys.stderr)
     if not topic:
         print("NTFY_TOPIC not set; notification printed only", file=sys.stderr)
-        return
+        return False
     # curl -4: ntfy.sh rate-limits anonymous publishers per IPv6 /64, and the VPS
     # shares its /64 with other OVH customers (429 "daily message quota reached"
     # over IPv6 while IPv4 works). The body goes in on stdin, so it is never parsed.
@@ -148,8 +154,10 @@ def notify(cfg, title, lines, priority="default", tags="package"):
                 check=False, timeout=60, input=body)
         if r.returncode != 0:
             print(f"ntfy send failed: {r.stdout.strip()} {r.stderr.strip()}", file=sys.stderr)
+        return r.returncode == 0
     except Exception as exc:  # a failed notification must not fail the update
         print(f"ntfy send failed: {exc}", file=sys.stderr)
+        return False
 
 
 def systemctl(*args, timeout=1800):
@@ -323,6 +331,81 @@ def cmd_status(cfg, _args):
     return 0
 
 
+def newer_releases(pin, tags):
+    """(newest in the pin's major.minor series, newest overall), each None if not newer.
+
+    Only tags of the same shape count: v1.0.2 -> v<n>.<n>.<n>. That leaves out betas,
+    moving tags (latest, 2.1-alpine) and other variants (2.1.4-openssl)."""
+    pattern = re.sub(r"[0-9]+", "([0-9]+)", re.escape(pin))
+    cur = version(pattern, pin)
+    newer = sorted((version(pattern, t), t) for t in set(tags)
+                   if version(pattern, t) and version(pattern, t) > cur)
+    series = [t for v, t in newer if v[:2] == cur[:2]]
+    return (series[-1] if series else None), (newer[-1][1] if newer else None)
+
+
+def cmd_router_check(cfg, args):
+    path = cfg["router_state_file"]
+    try:
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        old = {}
+    # Per image: the releases last reported, and the number of failed checks in a row.
+    state, lines, report, broken = {}, [], {}, []
+    for name, ref in cfg["router_images"].items():
+        image, _, pin = ref.rpartition(":")
+        seen = old.get(name, {})
+        state[name] = {"seen": seen.get("seen"), "failures": 0}
+        try:
+            tags = list_tags(image)
+            if pin not in tags:
+                raise ValueError(f"{pin} is not among the {len(tags)} tags listed")
+            series, newest = newer_releases(pin, tags)
+        except Exception as exc:
+            detail = (getattr(exc, "stderr", None) or str(exc)).strip()[-300:]
+            print(f"{name}: checking {ref} failed: {detail}", file=sys.stderr)
+            state[name]["failures"] = seen.get("failures", 0) + 1
+            # A registry hiccup isn't worth a message; a check that stays broken is.
+            if state[name]["failures"] == 3:
+                broken.append(name)
+                lines.append(f"{name}: checking {ref} failed 3 times in a row: {detail}")
+            continue
+        found = [pin, series, newest]
+        if not newest:
+            print(f"{name}: {pin} is current")
+            state[name]["seen"] = None
+        elif args.dry_run or found != seen.get("seen"):
+            text = f"{name}: {pin} -> {series or newest}"
+            if series and newest != series:
+                text += f", or {newest}"
+            if newest != series:
+                text += " (a new series: read the release notes first)"
+            lines.append(text)
+            report[name] = found
+        else:
+            print(f"{name}: {newest} is available, already reported")
+    if args.dry_run:
+        print("\n".join(lines))
+        return 0
+    sent = True
+    if lines:
+        sent = notify(cfg, "Router: container updates" + (" (check needs attention)" if broken else ""),
+                      lines + ["", "Steps: router/README.md, Updating the images."],
+                      priority="high" if broken else "default",
+                      tags="warning" if broken else "package")
+    for name in state:
+        if sent and name in report:
+            state[name]["seen"] = report[name]
+        if not sent and name in broken:
+            state[name]["failures"] -= 1  # report it tomorrow
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(state, fh, indent=2)
+    os.replace(path + ".tmp", path)
+    return 0 if sent and not any(s["failures"] for s in state.values()) else 1
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -331,10 +414,13 @@ def main():
     t.add_argument("--dry-run", action="store_true", help="report candidates, change nothing")
     sub.add_parser("reconcile")
     sub.add_parser("status")
+    r = sub.add_parser("router-check")
+    r.add_argument("--dry-run", action="store_true", help="print what is available, send and store nothing")
     args = p.parse_args()
     cfg = load_config()
     return {"auto-update": cmd_auto_update, "track": cmd_track,
-            "reconcile": cmd_reconcile, "status": cmd_status}[args.cmd](cfg, args)
+            "reconcile": cmd_reconcile, "status": cmd_status,
+            "router-check": cmd_router_check}[args.cmd](cfg, args)
 
 
 if __name__ == "__main__":

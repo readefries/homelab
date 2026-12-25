@@ -1,0 +1,11 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Daily check for new releases of the router's container images
+
+[Timer]
+OnCalendar=*-*-* 09:15:00 Europe/Amsterdam
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

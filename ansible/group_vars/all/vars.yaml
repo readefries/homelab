@@ -53,25 +53,19 @@ caldav_soverin_relays:
     user: elizabeth
 
 # ------------------------------------------------------------- RB5009 container images
-# The image tags the router's containers run (router/rb5009-containers.rsc, router/README.md
-# "Containers"). The router can't be read from here, so this is the repo's record of what's
-# pinned. Bump here, in the .rsc and on the router together. Nothing reports new releases:
-# the daily check ran on the FreeBSD edge host and went with it.
+# The images the router's containers run or are built FROM (router/README.md,
+# "Updating the images"). The router isn't asked, so keep this equal to what it really
+# runs. homelab-router-images.timer on the edge (linux/scripts/image-update.py
+# router-check) looks for newer releases daily and reports each one once on ntfy. Full
+# names, with registry: podman resolves nothing else.
 router_container_images:
-  adguard: "adguard/adguardhome:v1.0.0"
-  mosquitto: "eclipse-mosquitto:2.1.4-alpine"
-  # Base image of our own codeberg.org/readefries/p1meter and .../automations
-  # (router/p1meter/Containerfile, router/automations/Containerfile — static Go binaries
-  # on plain Alpine); a new tag here means: bump both Containerfiles, `build.sh push`,
-  # repull on the router.
-  p1meter: "alpine:3.24.4"
-  # Upstream release our own codeberg.org/readefries/zigbee2mqtt is built FROM
-  # (router/zigbee2mqtt/Containerfile, tag <upstream>-<build date>).
-  zigbee2mqtt: "koenkk/zigbee2mqtt:2.14.3"
-  # Base image of the router's backup container (router/backup/Containerfile).
-  backup: "rclone/rclone:1.76.0"
-  # Base image of the router's shell container (router/shell/Containerfile).
-  shell: "alpine:3.24.4"
+  adguard: "docker.io/adguard/adguardhome:v1.0.2"
+  mosquitto: "docker.io/library/eclipse-mosquitto:2.1.4-alpine"
+  zigbee2mqtt: "docker.io/koenkk/zigbee2mqtt:2.14.3"
+  backup: "docker.io/rclone/rclone:1.76.0"
+  # p1meter, automations and shell, all on the same Alpine.
+  alpine: "docker.io/library/alpine:3.24.4"
+  envoy: "docker.io/library/python:3.14.10-alpine"
 
 # nest-schedules (router/nest-schedules): Nest heating schedules daemon on the RB5009.
 # client_id/client_secret/api_token/refresh_token are vaulted (group_vars/all/vault.yaml);

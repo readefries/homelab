@@ -1,0 +1,10 @@
+# Managed by Ansible (linux-edge role); edit the template, not this file.
+[Unit]
+Description=Report new releases of the router's container images (image-update.py router-check)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ linux_stack_dir }}/scripts/image-update.py router-check
+TimeoutStartSec=30min

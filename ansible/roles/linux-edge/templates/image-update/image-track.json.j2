@@ -7,4 +7,6 @@
 {{ {'quadlet_dir': linux_quadlet_dir,
     'secrets_file': linux_repo ~ '/.env.secrets',
     'state_file': linux_home ~ '/.local/state/homelab/image-track.json',
-    'images': images} | to_nice_json }}
+    'images': images,
+    'router_state_file': linux_home ~ '/.local/state/homelab/router-images.json',
+    'router_images': router_container_images} | to_nice_json }}

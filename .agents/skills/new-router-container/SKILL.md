@@ -58,7 +58,9 @@ and a section in `router/README.md`. Before writing anything, read
 
 Add the container's **base image** (or upstream image) to
 `router_container_images` in `ansible/group_vars/all/vars.yaml`: the repo's
-record of what's pinned. Nothing reports new releases at the moment. Bumping a
+record of what's pinned, with registry and full path (`docker.io/library/…`). The
+edge compares it with the registry daily and reports new releases on ntfy
+(`image-update.py router-check`); redeploy the `linux` role to add one. Bumping a
 version means three places together: this var, the Containerfile, and the
 running container.
 
