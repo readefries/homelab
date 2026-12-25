@@ -31,18 +31,24 @@
 /ip dhcp-server enable lan
 
 # --------------------------------------------------------------------- IPv6
-# The LAN /64 has to be subnet 0 of the /48 (2a02:a457:f2c0::/64): the containers'
-# static addresses (AdGuard's ::7) live in it. KPN's /48 is
-# fixed, so this is a static address rather than from-pool (which only *usually*
-# picks subnet 0).
+# Two prefixes on the LAN. The ULA fd6d:b845:4ec3::/64 is ours and never changes: the
+# containers' static addresses (AdGuard's ::7) live in it, so they don't depend on the
+# provider. The global /64 is for internet access only.
 #
 # RA only, no DHCPv6: SLAAC for addresses (managed=no), RDNSS for DNS (other=no — no
 # DHCPv6 server to ask for "other" config either). DNS is AdGuard (::7).
 /ipv6 settings set accept-router-advertisements=no
 /ipv6 dhcp-client enable [find comment="KPN /48 prefix delegation"]
 /ipv6 address add address=2a02:a457:f2c0::1/64 interface=bridge advertise=yes comment="LAN /64 (subnet 0 of the KPN /48)"
+/ipv6 address add address=fd6d:b845:4ec3::1/64 interface=bridge advertise=yes comment="LAN ULA /64"
+# A ULA source can't be answered from the internet: refuse at once instead of a timeout.
+/ipv6 firewall filter add chain=forward action=reject reject-with=icmp-no-route src-address=fd6d:b845:4ec3::/48 \
+    out-interface-list=WAN comment="fwd: ULA never to the internet" place-before=[find comment="fwd: all ICMPv6"]
 /ipv6 nd add interface=bridge managed-address-configuration=no other-configuration=no \
-    advertise-dns=yes dns=2a02:a457:f2c0::7 advertise-mac-address=yes hop-limit=64
+    advertise-dns=yes dns=fd6d:b845:4ec3::7 advertise-mac-address=yes hop-limit=64
+
+# Not the default (infinity): clients must forget a provider prefix that is gone.
+/ipv6 nd prefix default set preferred-lifetime=1h valid-lifetime=2h
 
 # ------------------------------------------------------------------ last
 # Drop the old management address. Done last because this is what ends the

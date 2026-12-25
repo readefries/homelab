@@ -10,6 +10,8 @@ scripts below are applied and validated. It doubles as the PoE switch it was bef
 | [`rb5009-prestage.rsc`](rb5009-prestage.rsc) | Any time while the UCG still routes. Changes nothing on the LAN. |
 | [`rb5009-cutover.rsc`](rb5009-cutover.rsc) | During the swap, after the UCG is off. |
 | [`rb5009-wan-ether1.rsc`](rb5009-wan-ether1.rsc) | **Applied 2026-12-25.** One-off move of the WAN from the SFP module to `ether1` on the running router. Not needed after a reset. |
+| [`rb5009-ddns.rsc`](rb5009-ddns.rsc) | **Applied 2026-12-25.** Updates `mnemonic.xs4some.nl` at deSEC when the WAN gets an address. Needs a deSEC token on the router. |
+| [`rb5009-wan-ziggo.rsc`](rb5009-wan-ziggo.rsc) | **Not run yet.** Moves the WAN from KPN to Ziggo — see "Move to Ziggo" below. |
 | [`rb5009-dns-redirect.rsc`](rb5009-dns-redirect.rsc) | After the cutover. Sends plain DNS to Google (`8.8.8.8`, `8.8.4.4` and their IPv6 addresses) to AdGuard. Add more resolvers via the `hijacked-dns` address lists. |
 | [`rb5009-guest-vlan.rsc`](rb5009-guest-vlan.rsc) | Any time after the cutover. Adds the isolated guest WiFi VLAN — see "Guest WiFi" below. |
 | [`rb5009-wireguard.rsc`](rb5009-wireguard.rsc) | Any time after the cutover. WireGuard remote access (`wg-home`) — see "WireGuard" below. |
@@ -31,7 +33,8 @@ rebuild from this repository instead (not tested on a real reset yet):
 2. Upload and import `rb5009-prestage.rsc`, then `rb5009-cutover.rsc`, with KPN's fibre
    box cabled to `ether1`. Reconnect on `172.16.3.254`.
 3. Import the other scripts from the table that are in use, not
-   `rb5009-wan-ether1.rsc`: that was a one-off move.
+   `rb5009-wan-ether1.rsc`: that was a one-off move. `rb5009-wan-ziggo.rsc` only once the
+   WAN is Ziggo.
 
 Not in any script: the admin password and SSH keys, NTP servers, static DHCP leases, and
 the `limit-200mbit-upload` queue.
@@ -43,7 +46,7 @@ The WireGuard scripts generate new keys, so the phone, laptop and edge need them
 which stays on autonegotiation with PoE off. The SFP+ cage is unused; it held the WAN on
 an S-RJ01 module until `rb5009-wan-ether1.rsc`. PPPoE on VLAN 6 with baby jumbo
 frames: port MTU 1512, VLAN 1508, PPPoE 1500, so there's no 1492 MSS penalty. MSS
-clamping is there only as a fallback. Fixed IPv4 `86.83.157.220`. IPv6 `/48`
+clamping is there only as a fallback. IPv4 `86.83.157.220`, not guaranteed. IPv6 `/48`
 (`2a02:a457:f2c0::/48`) via DHCPv6 prefix delegation. This is the only DHCPv6 in the
 setup, and it's WAN-side.
 
@@ -54,10 +57,14 @@ setup, and it's WAN-side.
   DNS `172.16.3.7`, option 43 → UniFi controller `172.16.31.1`; the temporary
   `10.20.0.22:8080` DNAT bridge is managed by
   `rb5009-unifi-controller.rsc`.
-- **IPv6**: `2a02:a457:f2c0::/64` (subnet 0 of the /48), router at `::1`.
-  - **RA only**: SLAAC, managed and other flags off, RDNSS `2a02:a457:f2c0::7`. No
-    DHCPv6 server.
-  - The /64 must stay subnet 0. AdGuard's `::7` lives in it.
+- **IPv6**: two prefixes, router at `::1` in both.
+  - `fd6d:b845:4ec3::/64`, from our own ULA `fd6d:b845:4ec3::/48`. Never changes with the
+    provider; the containers' addresses and AdGuard's `::7` live in it. The firewall
+    refuses it towards the internet.
+  - `2a02:a457:f2c0::/64` (subnet 0 of KPN's /48), for internet access only.
+  - **RA only**: SLAAC, managed and other flags off, RDNSS `fd6d:b845:4ec3::7`. No
+    DHCPv6 server. Prefixes are valid for 2 hours (preferred 1), so clients drop an old
+    provider prefix soon.
 
 **DNS for clients**: AdGuard, a container on the router (`.7` / `::7`).
 
@@ -187,20 +194,21 @@ LAN, terminated on the router so it depends on no other host. It replaces
 Tailscale and, once everyone has moved, Back To Home. The design notes are in the
 script's header. In short:
 
-- UDP **51820** on the fixed IPv4 `86.83.157.220` and over IPv6.
-- Tunnel `172.16.30.0/24` + `2a02:a457:f2c0:30::/64`, router `.254` / `::1`.
-- **Split tunnel**: clients route `172.16.0.0/22`, `172.16.30.0/24` and the `/48`
-  only. DNS is AdGuard (`.7` / `::7`), so filtering and LAN-only names work.
+- UDP **51820** on `mnemonic.xs4some.nl`. The router updates that name at deSEC itself
+  ([`rb5009-ddns.rsc`](rb5009-ddns.rsc)), so a new home address needs no new configs.
+- Tunnel `172.16.30.0/24` + `fd6d:b845:4ec3:30::/64`, router `.254` / `::1`.
+- **Split tunnel**: clients route `172.16.0.0/22`, `172.16.30.0/24`,
+  `172.16.31.0/24` and the ULA `/48` only. DNS is AdGuard (`.7` / `::7`), so filtering and LAN-only names work.
 - `wg-home` is in the `LAN` interface list. `172.16.30.0/24` is added to the Caddy
-  `@lan` matchers and AdGuard's `allowed_clients`; the IPv6 range was already covered by
-  the `/48`.
+  `@lan` matchers and AdGuard's `allowed_clients`; the IPv6 range is covered there by
+  the ULA `/48`.
 
 **Peers** (one per device, keys generated on the router):
 
 | Peer | IPv4 | IPv6 |
 |---|---|---|
-| `hendrik-phone` | `172.16.30.2` | `2a02:a457:f2c0:30::2` |
-| `hendrik-laptop` | `172.16.30.3` | `2a02:a457:f2c0:30::3` |
+| `hendrik-phone` | `172.16.30.2` | `fd6d:b845:4ec3:30::2` |
+| `hendrik-laptop` | `172.16.30.3` | `fd6d:b845:4ec3:30::3` |
 
 Hand a config to a device: run [`wg-client-config.sh`](wg-client-config.sh) `<peer>`
 in your own terminal. It writes `<peer>.conf` (mode 600) for the WireGuard app's
@@ -220,6 +228,31 @@ loads (LAN-only, so this proves both DNS and the `@lan` matcher), and
 of the script). Its client private key was printed to a terminal session on
 2026-11-11 (`/ip cloud print` shows it), so `revoked-and-disabled` rather than just
 `disabled`.
+
+## Move to Ziggo
+
+Ziggo gives DHCP on an untagged port, no fixed IPv4 and a `/56` by prefix delegation, also
+with the modem in bridge mode. Everything internal is already independent of the provider
+(the ULA, the outgoing `wg-edge`, `mnemonic.xs4some.nl`). What is left for the day itself:
+
+1. Put the modem in bridge mode. Check it hands out a public IPv4 (not `100.64.0.0/10`):
+   behind CGNAT `wg-home` is only reachable over IPv6.
+2. `rb5009-ddns.rsc` is applied and has worked on KPN. Make a backup on Filen, and upload `rb5009-wan-ziggo.rsc`.
+3. From the LAN: `/import file=rb5009-wan-ziggo.rsc verbose=yes`. Then move `ether1` from
+   KPN's box to the modem. Restart the modem if there is no lease: it can stick to the first
+   MAC address it saw.
+4. Verify:
+   - `/ip dhcp-client print` and `/ipv6 dhcp-client print`: bound, a `/56`.
+   - `/log print where message~"ddns"`: updated; `dig mnemonic.xs4some.nl` gives the new address.
+   - `/interface wireguard peers print`: `edge` has a recent handshake.
+   - From a LAN host: `ping 9.9.9.9`, `ping 2620:fe::fe`.
+   - From outside: `dig @<new IPv4> example.com` times out, and `wg-home` connects.
+5. Remove `2a02:a457:f2c0::/48` from `allowed_clients` in the live AdGuard config and in
+   [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml), with the container stopped.
+6. In `linux/grafana/dashboards/router.json`, replace `pppoe-kpn` with `ether1` and deploy.
+7. Adjust the two 200 Mbit queues to the new speed.
+8. Once it is stable: fold the Ziggo setup into `rb5009-prestage.rsc` and
+   `rb5009-cutover.rsc`, and remove the disabled KPN interfaces.
 
 ## Containers
 
@@ -441,7 +474,7 @@ admin UI at `dns.xs4some.nl` to `.7:3000`, for the LAN and WireGuard only.
    `/container print` shows both `stopped` (pulled and extracted), then
    `/container start adguard,mosquitto`. Logs: `/log print where topics~"container"`.
 5. **Verify**, from the LAN and WireGuard:
-   - `dig @172.16.3.7 codeberg.org` and `dig @2a02:a457:f2c0::7 codeberg.org` answer.
+   - `dig @172.16.3.7 codeberg.org` and `dig @fd6d:b845:4ec3::7 codeberg.org` answer.
    - A blocklisted name returns `0.0.0.0`, and a rewrite works:
      `dig @172.16.3.7 grafana.xs4some.nl` gives `172.16.3.50`.
    - `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` (DoH via Caddy).
@@ -487,7 +520,7 @@ Expect under a minute without DNS (AdGuard) or MQTT (Mosquitto).
    for `download/extract done` (a few seconds), then `/container start adguard` right
    away; DNS is down until you do. On 2026-11-20 it took 12 minutes because nobody
    started it. For Mosquitto, the same with `mosquitto`.
-5. Verify. AdGuard: `dig @172.16.3.7 codeberg.org` and `@2a02:a457:f2c0::7`, a
+5. Verify. AdGuard: `dig @172.16.3.7 codeberg.org` and `@fd6d:b845:4ec3::7`, a
    blocklisted name returns `0.0.0.0`, and
    `curl https://dns.xs4some.nl/dns-query?name=codeberg.org` works (DoH). The web UI's
    footer shows the version. Mosquitto: zigbee2mqtt's bridge is online

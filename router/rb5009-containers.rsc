@@ -33,10 +33,10 @@ add name=usb1/containers/layers type=directory
 
 # --- Network ---------------------------------------------------------------------
 /interface veth
-add name=veth-adguard address=172.16.3.7/22,2a02:a457:f2c0::7/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: adguard"
-add name=veth-mosquitto address=172.16.3.15/22,2a02:a457:f2c0::15/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: mosquitto"
+add name=veth-adguard address=172.16.3.7/22,fd6d:b845:4ec3::7/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: adguard"
+add name=veth-mosquitto address=172.16.3.15/22,fd6d:b845:4ec3::15/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: mosquitto"
 
 /interface bridge port
 add bridge=bridge interface=veth-adguard pvid=1 comment="container: adguard"

@@ -12,8 +12,8 @@
 # isn't in the backup jobs; the config lives in this repo.
 
 /interface veth
-add name=veth-automations address=172.16.3.44/22,2a02:a457:f2c0::44/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: automations"
+add name=veth-automations address=172.16.3.44/22,fd6d:b845:4ec3::44/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: automations"
 /interface bridge port
 add bridge=bridge interface=veth-automations pvid=1 comment="container: automations"
 /container mounts

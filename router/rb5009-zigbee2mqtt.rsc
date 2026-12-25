@@ -13,8 +13,8 @@
 # The address is fixed: Caddy proxies zigbee.xs4some.nl to it.
 
 /interface veth
-add name=veth-z2m address=172.16.3.16/22,2a02:a457:f2c0::16/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: zigbee2mqtt"
+add name=veth-z2m address=172.16.3.16/22,fd6d:b845:4ec3::16/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: zigbee2mqtt"
 /interface bridge port
 add bridge=bridge interface=veth-z2m pvid=1 comment="container: zigbee2mqtt"
 /container mounts

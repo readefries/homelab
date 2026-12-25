@@ -6,11 +6,12 @@
 # Run-once like the other scripts (`add` lines aren't idempotent).
 #
 # Design:
-# - wg-home on UDP 51820, reachable on the fixed IPv4 (86.83.157.220) and over IPv6.
-# - Tunnel addresses 172.16.30.0/24 and 2a02:a457:f2c0:30::/64, router at .254 / ::1 —
-#   same shape as the guest VLAN's 172.16.20.0/24. The IPv6 /64 is subnet 0x30 of the
-#   KPN /48, so it already matches every "2a02:a457:f2c0::/48 = LAN" check (Caddy @lan,
-#   AdGuard allowed_clients). The IPv4 /24 is outside the LAN /22, so those checks list it
+# - wg-home on UDP 51820, reachable on mnemonic.xs4some.nl, which the router keeps up
+#   to date at deSEC (rb5009-ddns.rsc), because the home address may change.
+# - Tunnel addresses 172.16.30.0/24 and fd6d:b845:4ec3:30::/64, router at .254 / ::1 —
+#   same shape as the guest VLAN's 172.16.20.0/24. The IPv6 /64 is subnet 0x30 of
+#   the home ULA /48 (README, "Design"), so it already matches the "fd6d:b845:4ec3::/48 = LAN" check in
+#   AdGuard's allowed_clients. The IPv4 /24 is outside the LAN /22, so those checks list it
 #   explicitly (linux/caddy/Caddyfile, router/adguard/AdGuardHome.yaml).
 # - SPLIT tunnel: clients route only the LAN, the tunnel range and the /48 through home.
 #   Plus the edge tunnel 172.16.31.0/24, for Syncthing on the edge. LAN-only names on the
@@ -29,7 +30,7 @@
 # ---------------------------------------------------------------- interface
 /interface wireguard add name=wg-home listen-port=51820 mtu=1420 comment="remote access (see router/README.md)"
 /ip address add address=172.16.30.254/24 interface=wg-home comment="WireGuard clients"
-/ipv6 address add address=2a02:a457:f2c0:30::1/64 interface=wg-home advertise=no comment="WireGuard clients (subnet 0x30 of the KPN /48)"
+/ipv6 address add address=fd6d:b845:4ec3:30::1/64 interface=wg-home advertise=no comment="WireGuard clients (subnet 0x30 of the ULA)"
 /interface list member add interface=wg-home list=LAN comment="WireGuard clients = LAN"
 
 # ----------------------------------------------------------------- firewall
@@ -49,14 +50,14 @@ add chain=forward action=accept in-interface=wg-home out-interface=bridge commen
 # Get a device's config file for the WireGuard app (run on your own machine):
 #   router/wg-client-config.sh hendrik-phone
 /interface wireguard peers
-add interface=wg-home name=hendrik-phone private-key=auto allowed-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
-    client-address=172.16.30.2/32,2a02:a457:f2c0:30::2/128 \
-    client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,2a02:a457:f2c0::/48
-add interface=wg-home name=hendrik-laptop private-key=auto allowed-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
-    client-address=172.16.30.3/32,2a02:a457:f2c0:30::3/128 \
-    client-dns=172.16.3.7,2a02:a457:f2c0::7 client-endpoint=86.83.157.220 \
-    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,2a02:a457:f2c0::/48
+add interface=wg-home name=hendrik-phone private-key=auto allowed-address=172.16.30.2/32,fd6d:b845:4ec3:30::2/128 \
+    client-address=172.16.30.2/32,fd6d:b845:4ec3:30::2/128 \
+    client-dns=172.16.3.7,fd6d:b845:4ec3::7 client-endpoint=mnemonic.xs4some.nl \
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,fd6d:b845:4ec3::/48
+add interface=wg-home name=hendrik-laptop private-key=auto allowed-address=172.16.30.3/32,fd6d:b845:4ec3:30::3/128 \
+    client-address=172.16.30.3/32,fd6d:b845:4ec3:30::3/128 \
+    client-dns=172.16.3.7,fd6d:b845:4ec3::7 client-endpoint=mnemonic.xs4some.nl \
+    client-allowed-address=172.16.0.0/22,172.16.30.0/24,172.16.31.0/24,fd6d:b845:4ec3::/48
 
 # ------------------------------------------------------- later: Back To Home
 # Only once every device is on wg-home and Tailscale is retired. Not run by this import.

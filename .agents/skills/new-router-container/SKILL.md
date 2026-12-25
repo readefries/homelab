@@ -41,7 +41,7 @@ and a section in `router/README.md`. Before writing anything, read
   and any device/DHCP prerequisites.
 - Blocks, in the shape of `rb5009-envoy.rsc`:
   1. `/interface veth add` — own address (a free `172.16.3.x/22` + IPv6
-     `...::x/64`), `gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1`,
+     `...::x/64`), `gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1`,
      comment `container: <name>`.
   2. `/interface bridge port add` — bridge port with `pvid=1`.
   3. `/container mounts add` — `src=usb1/<name> dst=/config`.

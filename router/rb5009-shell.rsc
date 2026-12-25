@@ -23,8 +23,8 @@
 # including the edge over wg-edge. Treat the key like one that opens the network.
 
 /interface veth
-add name=veth-shell address=172.16.3.46/22,2a02:a457:f2c0::46/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: shell"
+add name=veth-shell address=172.16.3.46/22,fd6d:b845:4ec3::46/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: shell"
 /interface bridge port
 add bridge=bridge interface=veth-shell pvid=1 comment="container: shell"
 /container mounts

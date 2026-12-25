@@ -32,13 +32,14 @@ add list=hijacked-dns address=2001:4860:4860::8888/128 comment="Google DNS"
 add list=hijacked-dns address=2001:4860:4860::8844/128 comment="Google DNS"
 
 /ipv6 firewall nat
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> AdGuard"
-add chain=dstnat action=dst-nat in-interface=bridge src-address=!2a02:a457:f2c0::7/128 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-address=2a02:a457:f2c0::7/128 comment="redirect Google DNS -> AdGuard"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!fd6d:b845:4ec3::7/128 dst-address-list=hijacked-dns protocol=udp dst-port=53 to-address=fd6d:b845:4ec3::7/128 comment="redirect Google DNS -> AdGuard"
+add chain=dstnat action=dst-nat in-interface=bridge src-address=!fd6d:b845:4ec3::7/128 dst-address-list=hijacked-dns protocol=tcp dst-port=53 to-address=fd6d:b845:4ec3::7/128 comment="redirect Google DNS -> AdGuard"
 # IPv6 has no hairpin rule yet (nothing else needed one): without this, ::7 would answer
 # the client directly from ::7 and the client would drop a reply it expected from Google.
 # Only redirected traffic is routed back out the bridge; ordinary LAN -> ::7 is bridged
-# and never reaches this rule.
-add chain=srcnat action=masquerade src-address=2a02:a457:f2c0::/64 dst-address=2a02:a457:f2c0::7/128 out-interface=bridge comment="hairpin for the DNS redirect"
+# and never reaches this rule. Matching on "not ULA" keeps it independent of the provider's
+# prefix, and leaves WireGuard clients (ULA) their own address in AdGuard's log.
+add chain=srcnat action=masquerade src-address=!fd6d:b845:4ec3::/48 dst-address=fd6d:b845:4ec3::7/128 out-interface=bridge comment="hairpin for the DNS redirect"
 
 # The IPv6 forward chain only lets LAN -> WAN through before its final drop. The
 # redirected traffic goes LAN -> LAN through the router, so it needs its own accept,

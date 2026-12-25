@@ -17,8 +17,8 @@
 # envoy/state and envoy/inverter/<serial> from Mosquitto.
 
 /interface veth
-add name=veth-envoy address=172.16.3.47/22,2a02:a457:f2c0::47/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: envoy"
+add name=veth-envoy address=172.16.3.47/22,fd6d:b845:4ec3::47/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: envoy"
 /interface bridge port
 add bridge=bridge interface=veth-envoy pvid=1 comment="container: envoy"
 /container mounts

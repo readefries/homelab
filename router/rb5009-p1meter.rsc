@@ -13,8 +13,8 @@
 # The veth gets its own address (nothing connects *to* p1meter).
 
 /interface veth
-add name=veth-p1meter address=172.16.3.42/22,2a02:a457:f2c0::42/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: p1meter"
+add name=veth-p1meter address=172.16.3.42/22,fd6d:b845:4ec3::42/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: p1meter"
 /interface bridge port
 add bridge=bridge interface=veth-p1meter pvid=1 comment="container: p1meter"
 /container mounts

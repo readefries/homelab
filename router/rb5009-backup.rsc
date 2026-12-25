@@ -19,8 +19,8 @@
 # The veth gets its own address (nothing connects *to* the backup container).
 
 /interface veth
-add name=veth-backup address=172.16.3.48/22,2a02:a457:f2c0::48/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: backup"
+add name=veth-backup address=172.16.3.48/22,fd6d:b845:4ec3::48/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: backup"
 /interface bridge port
 add bridge=bridge interface=veth-backup pvid=1 comment="container: backup"
 /container mounts

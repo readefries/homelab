@@ -20,8 +20,8 @@
 # the container needs WAN for googleapis.com, so the forward chain must NAT it.
 
 /interface veth
-add name=veth-nest-schedules address=172.16.3.45/22,2a02:a457:f2c0::45/64 \
-    gateway=172.16.3.254 gateway6=2a02:a457:f2c0::1 comment="container: nest-schedules"
+add name=veth-nest-schedules address=172.16.3.45/22,fd6d:b845:4ec3::45/64 \
+    gateway=172.16.3.254 gateway6=fd6d:b845:4ec3::1 comment="container: nest-schedules"
 /interface bridge port
 add bridge=bridge interface=veth-nest-schedules pvid=1 comment="container: nest-schedules"
 /container mounts
