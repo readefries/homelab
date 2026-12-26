@@ -1,12 +1,16 @@
 # What a phone away from home may do (listener 9001 in mosquitto.conf): see the Zigbee devices,
 # switch them, ask how they are and edit the light schedules. No pairing, removing or settings
 # (zigbee2mqtt/bridge/request), and nothing of the other clients. bridge/info has zigbee2mqtt's
-# settings, so not that either.
-topic deny zigbee2mqtt/bridge/info
-topic deny zigbee2mqtt/bridge/logging
-topic deny zigbee2mqtt/bridge/request/#
-topic deny zigbee2mqtt/bridge/response/#
-topic read zigbee2mqtt/#
-topic write zigbee2mqtt/+/set
-topic write zigbee2mqtt/+/get
-topic readwrite automations/schedules
+# settings, so not that either; bridge/definitions is just large (250 kB), and Lampje has no use for it.
+#
+# "pattern" and not "topic": topic lines before a "user" line only hold for clients without a
+# user name, and the phone gives one.
+pattern deny zigbee2mqtt/bridge/info
+pattern deny zigbee2mqtt/bridge/logging
+pattern deny zigbee2mqtt/bridge/definitions
+pattern deny zigbee2mqtt/bridge/request/#
+pattern deny zigbee2mqtt/bridge/response/#
+pattern read zigbee2mqtt/#
+pattern write zigbee2mqtt/+/set
+pattern write zigbee2mqtt/+/get
+pattern readwrite automations/schedules
