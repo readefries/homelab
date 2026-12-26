@@ -10,7 +10,7 @@
 #   - the 2.5" WD disk is formatted ext4 and shows as usb1 in /disk print
 #   - the two config files are uploaded:
 #       scp router/adguard/AdGuardHome.yaml router:usb1/adguard/conf/AdGuardHome.yaml
-#       scp router/mosquitto/mosquitto.conf  router:usb1/mosquitto/config/mosquitto.conf
+#       scp router/mosquitto/{mosquitto.conf,remote.acl}  router:usb1/mosquitto/config/
 #
 # Run once:  /import file=rb5009-containers.rsc verbose=yes
 # `add` lines aren't idempotent; to re-run, remove the containers, mounts, veths and

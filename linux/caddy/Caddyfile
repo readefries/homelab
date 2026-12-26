@@ -154,6 +154,21 @@ byld.readefries.nl {
 	}
 }
 
+# Zigbee lights for Lampje on the phone when it's away from home: MQTT over WebSocket, to the
+# limited listener of Mosquitto on the RB5009 (router/mosquitto/remote.acl). Certificate only;
+# at home the app talks to Mosquitto directly.
+ljocht.readefries.nl {
+	import client_certs
+	@device vars {http.request.tls.client.fingerprint} \
+		077c92f64b988dd697b583786bc7782c84576b062b1cd5817b04a16cd0588f1b # phone-lampje, until 2027-12-26
+	handle @device {
+		reverse_proxy 172.16.3.15:9001
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 edge.xs4some.nl {
 	import security_headers
 	respond "edge ingress OK" 200

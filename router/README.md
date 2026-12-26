@@ -270,6 +270,11 @@ and MQTT depend on no other host.
 - **Config**: [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml) (its
   header explains the choices) and
   [`mosquitto/mosquitto.conf`](mosquitto/mosquitto.conf).
+- **Lampje away from home**: Mosquitto also listens on 9001 (MQTT over WebSocket), where
+  [`mosquitto/remote.acl`](mosquitto/remote.acl) only allows seeing and switching the Zigbee
+  devices. Caddy on the edge passes `ljocht.readefries.nl` on to it, for the phone's client
+  certificate only (`ansible/client-cert.sh`). At home the app uses 1883 directly, so the lights
+  don't need the internet.
 - **Images** are pinned: `adguard/adguardhome:v1.0.3` (since 2026-12-25) and `eclipse-mosquitto:2.1.4-alpine` (since 2026-11-27;
   `-alpine` is the base image, the 2.1 series has no other tags). A daily
   check alerts when there are newer ones; see [Updating the images](#updating-the-images).
@@ -357,8 +362,9 @@ OAuth tokens mounted from `usb1/nest-schedules` ([`nest-schedules/config.example
 secrets). Applied with [`nest-schedules/rb5009-nest-schedules.rsc`](nest-schedules/rb5009-nest-schedules.rsc).
 Fronted by Caddy as `nest.xs4some.nl` (`linux/caddy/Caddyfile`, LAN or a listed
 client certificate, `reverse_proxy 172.16.3.45:8080`), with the AdGuard rewrite to `172.16.3.50` in
-[`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261219`; updates via
-`nest-schedules/update.sh` on the router.
+[`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261226-3`; updates via
+`nest-schedules/update.sh` on the router. Nest Control on the phone does everything through this
+service; only the service talks to Google.
 
 ### Solar (Envoy) (2026-12-02)
 
@@ -467,7 +473,7 @@ admin UI at `dns.xs4some.nl` to `.7:3000`, for the LAN and WireGuard only.
 3. **Upload** the config and script (from the repo root):
    ```
    scp router/adguard/AdGuardHome.yaml admin@172.16.3.254:usb1/adguard/conf/AdGuardHome.yaml
-   scp router/mosquitto/mosquitto.conf admin@172.16.3.254:usb1/mosquitto/config/mosquitto.conf
+   scp router/mosquitto/mosquitto.conf router/mosquitto/remote.acl admin@172.16.3.254:usb1/mosquitto/config/
    scp router/rb5009-containers.rsc admin@172.16.3.254:
    ```
 4. **Deploy**: `/import file=rb5009-containers.rsc verbose=yes`. Wait until
