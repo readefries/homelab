@@ -25,6 +25,21 @@
 	}
 }
 
+# Lets a device in from outside the LAN with a certificate from our own CA
+# (ansible/client-cert.sh). Optional at the TLS layer, so the LAN needs none; the site
+# itself must check the fingerprint, see byld.readefries.nl. A certificate from another
+# CA fails the handshake.
+(client_certs) {
+	tls {
+		client_auth {
+			mode verify_if_given
+			trust_pool file {
+				pem_file /etc/caddy/client-ca.pem
+			}
+		}
+	}
+}
+
 vaultwarden.xs4some.nl {
 	@admin_wan {
 		path /admin /admin/*
@@ -110,12 +125,20 @@ unifi.xs4some.nl {
 	}
 }
 
-# Immich photo library — LAN-only like grafana/syncthing (large attack surface,
-# own login is not a WAN trust model). WireGuard clients (172.16.30.0/24) count
-# as LAN. No ML container on the edge: smart search / face detection stay off.
+# Immich photo library: the LAN, or a device with a certificate listed here (large
+# attack surface, own login is not a WAN trust model). WireGuard clients
+# (172.16.30.0/24) count as LAN. No ML container on the edge: smart search / face
+# detection stay off.
 byld.readefries.nl {
+	import client_certs
 	@lan remote_ip 172.16.0.0/22 172.16.30.0/24 172.16.31.0/24
 	handle @lan {
+		reverse_proxy 127.0.0.1:2283
+	}
+	# One SHA-256 fingerprint per device; to revoke a lost one, remove its line.
+	@device vars {http.request.tls.client.fingerprint} \
+		305c22e6b44c3d36b16df1605c67bbad3c772af3adabf1fbdc4dbeaee52aba21 # phone-immich, until 2027-12-26
+	handle @device {
 		reverse_proxy 127.0.0.1:2283
 	}
 	handle {
