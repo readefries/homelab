@@ -355,8 +355,8 @@ built by `container/build.sh` in [codeberg.org/readefries/nest-schedules](https:
 runs the Nest thermostat's schedules through Google's SDM API, on veth `172.16.3.45`, config and
 OAuth tokens mounted from `usb1/nest-schedules` ([`nest-schedules/config.example.json`](nest-schedules/config.example.json);
 secrets). Applied with [`nest-schedules/rb5009-nest-schedules.rsc`](nest-schedules/rb5009-nest-schedules.rsc).
-Fronted by Caddy as `nest.xs4some.nl` (`linux/caddy/Caddyfile`, `@lan` guard, `reverse_proxy
-172.16.3.45:8080`), with the AdGuard rewrite to `172.16.3.50` in
+Fronted by Caddy as `nest.xs4some.nl` (`linux/caddy/Caddyfile`, LAN or a listed
+client certificate, `reverse_proxy 172.16.3.45:8080`), with the AdGuard rewrite to `172.16.3.50` in
 [`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261219`; updates via
 `nest-schedules/update.sh` on the router.
 
