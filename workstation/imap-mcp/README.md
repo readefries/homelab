@@ -34,6 +34,29 @@ claude mcp add --scope user mail -- podman run -i --rm --read-only --cap-drop=al
 Other clients take the same command in their JSON configuration (`"command": "podman"`,
 the rest as `"args"`).
 
+### With a local model
+
+[`../ollama/ollama.container`](../ollama/ollama.container) runs Ollama as a user Quadlet,
+so mail stays on the laptop. It does not start at login.
+
+```sh
+mkdir -p ~/.config/containers/systemd
+ln -s "$PWD/workstation/ollama/ollama.container" ~/.config/containers/systemd/
+systemctl --user daemon-reload
+systemctl --user start ollama && ollama pull qwen3:30b
+```
+
+`~/.bin/mail-mcp` starts it and then the client. `~/.config/mail-mcp.json` holds the
+command above under `mcpServers.mail`:
+
+```sh
+systemctl --user start ollama.service
+exec uvx ollmcp --servers-json ~/.config/mail-mcp.json --model qwen3:30b
+```
+
+Ollama keeps running afterwards, but unloads the model after five idle minutes.
+`systemctl --user stop ollama` stops it.
+
 ## Limits
 
 - Six tools: search, read, latest, list folders, find thread, download attachment.

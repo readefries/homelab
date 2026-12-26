@@ -1,0 +1,34 @@
+# Local models for the mail client, on the Radeon iGPU. No [Install] section on purpose:
+# ~/.bin/mail-mcp starts it. See workstation/imap-mcp/README.md.
+[Unit]
+Description=Ollama
+
+[Container]
+Image=docker.io/ollama/ollama:0.40.26
+ContainerName=ollama
+# No login on this API, so only on loopback.
+PublishPort=127.0.0.1:11434:11434
+# Only the models: ~/.ollama itself also holds a private key.
+Volume=%h/.ollama/models:/root/.ollama/models:z
+Tmpfs=/root/.ollama
+# Vulkan. ROCm is some 20% faster, but SELinux blocks /dev/kfd in a container.
+AddDevice=/dev/dri/renderD128
+# Mail threads don't fit in a small context, tool calls then fail.
+Environment=OLLAMA_CONTEXT_LENGTH=32768
+# Integrated GPUs are skipped by default.
+Environment=OLLAMA_IGPU_ENABLE=1
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=512
+# "systemctl start" returns once the API answers.
+Notify=healthy
+HealthCmd=ollama list
+HealthInterval=60s
+HealthStartupCmd=ollama list
+HealthStartupInterval=1s
+HealthStartupRetries=60
+
+[Service]
+# The first start pulls the image.
+TimeoutStartSec=900
