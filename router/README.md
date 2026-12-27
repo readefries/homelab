@@ -370,7 +370,8 @@ service; only the service talks to Google.
 
 The Enphase Envoy (IQ Gateway, `172.16.0.83`, static lease, firmware D8, not metered: 10 microinverters,
 no CTs) is read by an eighth container, `codeberg.org/readefries/envoy` ([`envoy/`](envoy/), applied with
-[`rb5009-envoy.rsc`](rb5009-envoy.rsc)), at `172.16.3.47`. Standard library plus paho; it polls
+[`rb5009-envoy.rsc`](rb5009-envoy.rsc)), at `172.16.3.47`. A static Go binary on the same
+Alpine image and tag as p1meter (bump the Containerfiles together); it polls
 `/api/v1/production` and `/api/v1/production/inverters` every minute with an Entrez **owner token**
 (`usb1/envoy/token`, a year; `ENVOY_TOKEN` in `.env.secrets`) and publishes retained JSON to Mosquitto:
 `envoy/state` (watts_now, wh_today, wh_7days, wh_lifetime, inverters_total/reporting, last_report,
