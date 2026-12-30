@@ -362,9 +362,12 @@ OAuth tokens mounted from `usb1/nest-schedules` ([`nest-schedules/config.example
 secrets). Applied with [`nest-schedules/rb5009-nest-schedules.rsc`](nest-schedules/rb5009-nest-schedules.rsc).
 Fronted by Caddy as `nest.xs4some.nl` (`linux/caddy/Caddyfile`, LAN or a listed
 client certificate, `reverse_proxy 172.16.3.45:8080`), with the AdGuard rewrite to `172.16.3.50` in
-[`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261226-3`; updates via
+[`adguard/AdGuardHome.yaml`](adguard/AdGuardHome.yaml). Image tag `20261230`; updates via
 `nest-schedules/update.sh` on the router. Nest Control on the phone does everything through this
 service; only the service talks to Google.
+`morning` and `evening` have `preheat`: their time is when the room should be warm, and the service
+learns how early to start (`GET /heating` shows it). The app edits the live config on the router;
+`nest_schedules_schedules` in the Ansible vars is a copy, so update it before rendering a new config.
 
 ### Solar (Envoy) (2026-12-02)
 
