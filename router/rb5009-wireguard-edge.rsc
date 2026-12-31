@@ -48,6 +48,10 @@ add chain=input action=accept protocol=udp in-interface=wg-edge src-address=172.
 #   /interface wireguard print where name=wg-edge
 #   -> public-key into edge_wg_router_pubkey in ansible/host_vars/edge_linux.yaml
 #   ansible-playbook -i inventory site.yaml --tags linux --limit edge_linux
+# And the preshared key the role generated, so that recorded traffic stays protected
+# against a break of WireGuard's own key exchange (not post-quantum). Both ends must match:
+#   sudo cat /etc/wireguard/wg0.psk        (on the edge)
+#   /interface wireguard peers set [find name=edge] preshared-key="..."
 # Verify: /interface wireguard peers print where interface=wg-edge shows a recent
 # last-handshake, `ping 172.16.31.1` from the router, and from the edge
 # `ping 172.16.31.254` and `nc -zv 172.16.3.15 1883` (Mosquitto).

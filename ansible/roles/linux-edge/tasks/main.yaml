@@ -144,17 +144,35 @@
     owner: root
     group: root
     mode: "0700"
+  tags: [wireguard]
 
 - name: Generate WireGuard private key
   ansible.builtin.shell:
     cmd: umask 077; wg genkey > /etc/wireguard/wg0.key
     creates: /etc/wireguard/wg0.key
+  tags: [wireguard]
 
 - name: Read WireGuard private key
   ansible.builtin.slurp:
     src: /etc/wireguard/wg0.key
   register: linux_edge_wg_private
   no_log: true
+  tags: [wireguard]
+
+# WireGuard's own key exchange isn't post-quantum; a preshared key protects recorded
+# traffic. The router's `edge` peer needs the same one (router/rb5009-wireguard-edge.rsc).
+- name: Generate WireGuard preshared key
+  ansible.builtin.shell:
+    cmd: umask 077; wg genpsk > /etc/wireguard/wg0.psk
+    creates: /etc/wireguard/wg0.psk
+  tags: [wireguard]
+
+- name: Read WireGuard preshared key
+  ansible.builtin.slurp:
+    src: /etc/wireguard/wg0.psk
+  register: linux_edge_wg_psk
+  no_log: true
+  tags: [wireguard]
 
 - name: Render WireGuard configuration
   ansible.builtin.template:
@@ -165,12 +183,14 @@
     mode: "0600"
   no_log: true
   notify: Restart WireGuard
+  tags: [wireguard]
 
 - name: Enable WireGuard
   ansible.builtin.systemd_service:
     name: wg-quick@wg0
     enabled: true
     state: started
+  tags: [wireguard]
 
 - name: Install Linux user systemd units
   become: false

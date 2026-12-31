@@ -216,6 +216,16 @@ import-from-file. For a QR code instead: `qrencode -t ansiutf8 < <peer>.conf`. T
 holds the device's private key, so delete it once imported. Lost device:
 `/interface wireguard peers remove [find name=<peer>]`.
 
+**Preshared keys**: WireGuard's key exchange isn't post-quantum, so give every peer a
+preshared key as well; recorded traffic then stays protected. `edge` and `hendrik-laptop` have
+one since 2026-12-31. Set it on the peer, then hand the device its config again (it can't
+connect until it has the new one):
+
+```
+ssh -J readefries@172.16.3.46 admin@172.16.3.254 \
+  "/interface wireguard peers set [find name=<peer>] preshared-key=\"$(openssl rand -base64 32)\""
+```
+
 **Phones with the AdGuard app**: Android and iOS allow one active VPN, and AdGuard
 uses that slot. With WireGuard on, filtering comes from AdGuard at home instead;
 switch WireGuard off and AdGuard back on when you don't need home.

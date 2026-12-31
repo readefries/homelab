@@ -5,4 +5,5 @@ PrivateKey = {{ linux_edge_wg_private.content | b64decode | trim }}
 
 [Peer]
 PublicKey = {{ edge_wg_router_pubkey }}
+PresharedKey = {{ linux_edge_wg_psk.content | b64decode | trim }}
 AllowedIPs = {{ linux_edge_wg_allowed_ips | join(', ') }}
