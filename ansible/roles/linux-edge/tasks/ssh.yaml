@@ -14,13 +14,16 @@
 
 # sshd keeps the first value it reads, and the image's 50-cloud-init.conf turns
 # passwords on, so this has to sort before it.
-- name: Allow key logins only
+# Clients need OpenSSH 10.6 or later for the hybrid host key.
+- name: Allow key logins only, with a post-quantum host key
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/00-homelab.conf
     content: |
       # Managed by Ansible (linux-edge role).
       PasswordAuthentication no
       KbdInteractiveAuthentication no
+      # Naming one HostKey drops the default ones (ed25519, ecdsa, rsa).
+      HostKey /etc/ssh/ssh_host_mldsa44_ed25519_key
     owner: root
     group: root
     mode: "0644"
@@ -39,7 +42,8 @@
     linux_sshd_effective.rc != 0 or
     linux_sshd_effective.stdout is not search('(?im)^pubkeyacceptedalgorithms .*ssh-mldsa44-ed25519(,|$)') or
     linux_sshd_effective.stdout is not search('(?im)^passwordauthentication no$') or
-    linux_sshd_effective.stdout is not search('(?im)^kbdinteractiveauthentication no$')
+    linux_sshd_effective.stdout is not search('(?im)^kbdinteractiveauthentication no$') or
+    linux_sshd_effective.stdout | regex_findall('(?im)^hostkey (.+)$') != ['/etc/ssh/ssh_host_mldsa44_ed25519_key']
   when: not ansible_check_mode
 
 - name: Apply pending sshd reloads

@@ -2,7 +2,8 @@
 # (entrypoint.sh). Forwarding stays on: this container is a jump host, `ssh -J` and
 # `-L` are the point of it.
 Port 22
-HostKey /config/ssh/ssh_host_ed25519_key
+# Hybrid post-quantum (ML-DSA-44 + Ed25519); clients need OpenSSH 10.6 or later.
+HostKey /config/ssh/ssh_host_mldsa44_ed25519_key
 AllowUsers readefries
 PermitRootLogin no
 PubkeyAuthentication yes

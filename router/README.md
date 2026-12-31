@@ -436,6 +436,17 @@ update: bump the Containerfile, `shell/build.sh push`, `/container set shell rem
 Found while building it: sshd refuses a home directory that is group/other-writable, which is how
 RouterOS creates mounted directories, so the entrypoint sets the mode.
 
+Since 2026-12-31 the shell and the edge only take the hybrid post-quantum key type
+`ssh-mldsa44-ed25519`, for the login key and the host key, so clients need OpenSSH 10.6 or later.
+Fedora leaves the type out of its client policy; allow it in
+`/etc/ssh/ssh_config.d/10-mldsa44.conf` with `PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519`
+(not in `~/.ssh/config`: distroboxes share that file and an older ssh refuses to run with it).
+The router itself still has the Ed25519 key for `admin`.
+
+If the shell is down, the router also takes ssh straight from the LAN, but a laptop with WireGuard up
+sends that through the tunnel, which the router refuses. Turn WireGuard off, or use the LAN IPv6
+address: `ssh -B <wifi interface> admin@fd6d:b845:4ec3::1`.
+
 ### Edge services on a LAN address (2026-12-02)
 
 The edge's services used to be in `10.20.0.0/24`, and a phone on mobile data has a carrier address like

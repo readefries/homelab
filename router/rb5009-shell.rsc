@@ -12,7 +12,7 @@
 #       /file add name=usb1/shell type=directory
 #       /file add name=usb1/shell/config type=directory
 #       /file add name=usb1/shell/home type=directory
-#       scp ~/.ssh/id_ed25519.pub admin@172.16.3.254:usb1/shell/config/authorized_keys
+#       scp ~/.ssh/id_mldsa44_ed25519.pub admin@172.16.3.254:usb1/shell/config/authorized_keys
 #     The host key is generated into usb1/shell/config/ssh on first start and then kept.
 #
 # Who can reach it: the whole LAN and the WireGuard clients (they are in the LAN list), but
@@ -31,7 +31,7 @@ add bridge=bridge interface=veth-shell pvid=1 comment="container: shell"
 add list=shell src=usb1/shell/config dst=/config comment="shell: authorized_keys + sshd host key"
 add list=shell src=usb1/shell/home dst=/home/readefries comment="shell: the user's home (known_hosts, history)"
 /container
-add name=shell remote-image=codeberg.org/readefries/router-shell:3.25.1-20261225 interface=veth-shell \
+add name=shell remote-image=codeberg.org/readefries/router-shell:3.25.1-20261231 interface=veth-shell \
     root-dir=usb1/containers/shell mountlists=shell hostname=router-shell dns=9.9.9.9 \
     start-on-boot=yes restart-policy=always logging=yes memory-high=128M \
     comment="ssh shell on the network - see router/README.md"

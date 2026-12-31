@@ -39,8 +39,9 @@ systemctl --user status homelab.target
 systemctl --user restart mail.service
 ```
 
-The old `develop` distrobox command is acceptable on workstations without a native
-Ansible installation.
+On workstations without a native Ansible installation, use the `ansible` distrobox
+(Fedora 45). The edge only accepts `ssh-mldsa44-ed25519` keys, so it needs OpenSSH 10.6
+or later, which the old `develop` distrobox doesn't have.
 
 ## Architecture
 
