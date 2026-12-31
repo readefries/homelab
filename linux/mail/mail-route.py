@@ -47,11 +47,31 @@ def header_addresses(headers, *names: str) -> list[str]:
     return [address.strip().lower() for _, address in getaddresses(values)]
 
 
+def envelope_recipient(headers) -> str:
+    """The address Soverin accepted the message for, or "" when it didn't note one.
+
+    Soverin keeps all our addresses in one mailbox, so mail forwarded from elsewhere (To is
+    the other address) or sent as Bcc has the real one only here. The first header by
+    mx.soverin.net is Soverin's own; anything below it is written by the sender.
+    """
+    for received in headers.get_all("Received", []):
+        if not re.search(r"\sby\s+mx\.soverin\.net\s", received):
+            continue
+        match = re.search(r"\sfor\s+<([^<>\s]+@[^<>\s]+)>\s*;[^;]*$", received)
+        if match and ours(match.group(1)):
+            return match.group(1).lower()
+        return ""
+    return ""
+
+
 def pick_recipient(headers) -> str:
     delivered = [address for address in header_addresses(headers, "Delivered-To") if ours(address)]
     recipient = delivered[-1] if delivered else CONFIG["fallback"]
     if recipient != CONFIG["fallback"]:
         return recipient
+    envelope = envelope_recipient(headers)
+    if envelope:
+        return envelope
 
     header_recipients = [
         address

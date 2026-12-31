@@ -117,6 +117,31 @@ wait_for route-known "$maildir/new"
 wait_for route-forged "$maildir/.Junk"
 wait_for route-spam "$maildir/.Junk"
 
+# Forwarded mail names the other address in To: only Soverin's own Received line has ours.
+podman exec -i "$container" python3 - <<'PY'
+from importlib.machinery import SourceFileLoader
+
+route = SourceFileLoader("route", "/usr/local/libexec/mail-route").load_module()
+
+
+def pick(*received, to="someone@outlook.com", delivered="readefries@xs4some.nl"):
+    lines = [f"Delivered-To: {delivered}", *(f"Received: {line}" for line in received), f"To: {to}"]
+    return route.pick_recipient(route.BytesHeaderParser().parsebytes("\n".join(lines).encode() + b"\n\n"))
+
+
+STORAGE = "from mx.soverin.net ([10.0.0.1]) by storage.soverin.net with LMTP\n\tfor <readefries@xs4some.nl>; Wed, 30 Dec 2026 18:28:32 +0000"
+MX = "from mail.outlook.com (mail.outlook.com [8.8.4.4])\n\t(No client certificate requested)\n\tby mx.soverin.net (Postfix) with ESMTPS id 4jz%s; Wed, 30 Dec 2026 18:28:32 +0000 (UTC)"
+FOR = "\n\tfor <%s>"
+geertje = MX % (FOR % "geertje@xs4some.nl")
+assert pick(STORAGE, geertje) == "geertje@xs4some.nl"
+assert pick(STORAGE, geertje, delivered="obe@xs4some.nl") == "obe@xs4some.nl"
+# Older lines are the sender's: not used, also when Soverin noted no address.
+assert pick(STORAGE, MX % (FOR % "obe@xs4some.nl"), geertje) == "obe@xs4some.nl"
+assert pick(STORAGE, MX % "", geertje) == "readefries@xs4some.nl"
+assert pick(STORAGE, MX % (FOR % "x@elsewhere.invalid")) == "readefries@xs4some.nl"
+assert pick(STORAGE, MX % "", to="hannah@xs4some.nl") == "hannah@xs4some.nl"
+PY
+
 # blocked_senders: Junk for that mailbox only, whichever way the mail came in.
 for login in geertje readefries; do
   printf 'From: a@news.voordeelpakkers.com\nTo: %s@xs4some.nl\nSubject: blocked-%s\n\nbody\n' "$login" "$login" |
