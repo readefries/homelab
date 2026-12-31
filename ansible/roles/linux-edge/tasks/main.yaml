@@ -6,6 +6,10 @@
     name: "{{ linux_packages }}"
     state: present
 
+- name: Install OpenSSH with post-quantum keys
+  ansible.builtin.import_tasks: ssh.yaml
+  tags: [ssh]
+
 - name: Enable low rootless ports
   ansible.posix.sysctl:
     name: net.ipv4.ip_unprivileged_port_start
@@ -218,3 +222,4 @@
 
 - name: Configure fail2ban
   ansible.builtin.import_tasks: fail2ban.yaml
+  tags: [fail2ban]

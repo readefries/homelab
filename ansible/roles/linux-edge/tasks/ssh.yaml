@@ -1,0 +1,46 @@
+---
+# Debian 13 ships OpenSSH 10.0, which doesn't know the hybrid post-quantum key type
+# ssh-mldsa44-ed25519; the backport (10.6) does. unattended-upgrades doesn't follow
+# backports, so `latest` picks up its security fixes at every deploy.
+- name: Install OpenSSH from backports
+  ansible.builtin.apt:
+    name:
+      - openssh-client
+      - openssh-server
+      - openssh-sftp-server
+    state: latest
+    default_release: trixie-backports
+    update_cache: true
+
+# sshd keeps the first value it reads, and the image's 50-cloud-init.conf turns
+# passwords on, so this has to sort before it.
+- name: Allow key logins only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-homelab.conf
+    content: |
+      # Managed by Ansible (linux-edge role).
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload sshd
+
+- name: Verify the sshd configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Verify sshd takes hybrid post-quantum keys and no passwords
+  ansible.builtin.command: /usr/sbin/sshd -T
+  changed_when: false
+  register: linux_sshd_effective
+  failed_when: >-
+    linux_sshd_effective.rc != 0 or
+    linux_sshd_effective.stdout is not search('(?im)^pubkeyacceptedalgorithms .*ssh-mldsa44-ed25519(,|$)') or
+    linux_sshd_effective.stdout is not search('(?im)^passwordauthentication no$') or
+    linux_sshd_effective.stdout is not search('(?im)^kbdinteractiveauthentication no$')
+  when: not ansible_check_mode
+
+- name: Apply pending sshd reloads
+  ansible.builtin.meta: flush_handlers
